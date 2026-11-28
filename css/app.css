@@ -3092,3 +3092,9 @@ html[data-zoomin] .gplan > *:nth-child(n+4) { animation-delay: .12s; }
 @keyframes swbIn { from { scale: .3; opacity: 0; } }
 .reduce .swb, .reduce .swlinks line { animation: none; }
 @media (prefers-reduced-motion: reduce) { .swb, .swlinks line { animation: none; } }
+/* v0.34.1: badge linksonder op de pil, zodat de zwever (die schuin boven de pil hangt) leesbaar blijft */
+.swwrap { position: relative; display: inline-flex; }
+.swwrap > .swb { top: auto; right: auto; bottom: -7px; left: -8px; }
+/* rolkleur links in de pil blijft zichtbaar naast de wisselrand */
+.field .spot.sw-out .pill.acc { box-shadow: inset 3px 0 0 #fff, inset 8px 0 0 var(--acc), 0 0 0 2.5px #F59E0B, 0 6px 16px -8px rgba(232,89,12,.8); }
+.field .spot.sw-sh .pill.acc { box-shadow: inset 3px 0 0 #fff, inset 8px 0 0 var(--acc), 0 0 0 2px #7FA6FF, 0 2px 6px rgba(0,0,0,.22); }

@@ -677,8 +677,7 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
       ${goalMark(id)}
       ${ghost}
       <span class=${'sp-in' + (en ? ' entering' : '')}>
-        ${isNeon && !picking && !en ? html`<${Neon}>${pill}</${Neon}>` : pill}
-        ${swb}
+        ${sw ? html`<span class="swwrap">${pill}${swb}</span>` : isNeon && !picking && !en ? html`<${Neon}>${pill}</${Neon}>` : pill}
         ${sub && id && sub(id) ? html`<span class="time">${goalDot(id)}${sub(id)}</span>` : null}
         ${below && id ? below(id) : null}
       </span>
