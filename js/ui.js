@@ -595,7 +595,10 @@ export function Icon({ name, size = 22 }) {
 const landing = {};
 const LANE_NAMES = { V: 'voor', M: 'midden', A: 'achter' };
 
-export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty = null, emptyHot = false, neon = [], marked = [], dashed = [], muted = [], selected = null, sub, below, height = 330, compact = false, picking = false, hot = null, hotKey = 0, ghosts = null, animate = false, accent = null, badges = null, cheer = null, formable = false, keeperDrag = false, deco = null }) {
+const SW_DOWN = html`<svg viewBox="0 0 12 12" width="11" height="11"><path d="M6 2v7.5M2.6 6.2L6 9.6l3.4-3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
+const SW_MOVE = html`<svg viewBox="0 0 12 12" width="11" height="11"><path d="M2.5 10V7.2a3.2 3.2 0 0 1 3.2-3.2H9.6M7.2 1.6L9.6 4 7.2 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
+const SW_UP = html`<svg viewBox="0 0 12 12" width="11" height="11"><path d="M6 10V2.5M2.6 5.8L6 2.4l3.4 3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
+export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty = null, emptyHot = false, neon = [], marked = [], dashed = [], muted = [], selected = null, sub, below, height = 330, compact = false, picking = false, hot = null, hotKey = 0, ghosts = null, animate = false, accent = null, badges = null, cheer = null, formable = false, keeperDrag = false, deco = null, swaps = null }) {
   // bij slepen (formable) blijft ook een lege linie zichtbaar, zodat je er iemand naartoe kunt slepen
   lines = { V: lines.V || 0, M: lines.M || 0, A: lines.A || 0 };
   const rows = ['V', 'M', 'A'].filter((l) => lines[l] > 0 || formable);
@@ -661,15 +664,21 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
         <span class="sp-in"><span class="pill empty" style=${pillStyle}>+</span></span></button>`;
     }
     const pill = html`<span class=${'pill ' + pillKind(id) + (acc ? ' acc' : '')} style=${pillStyle + acc}>${name}</span>`;
-    const ghost = g ? html`<span class=${'ghost ' + g.kind + (g.hot ? ' hot' : '') + (right ? ' right' : '')} aria-hidden="true"><b>${g.name}${g.dir ? html`<small>${g.dir}</small>` : ''}</b></span>` : null;
+    const ghost = g ? html`<span class=${'ghost ' + g.kind + (g.hot ? ' hot' : '') + (right ? ' right' : '')} aria-hidden="true"><b>${/^in\b/.test(g.kind) && swaps ? html`<i class="gb">${SW_UP}</i>` : ''}${g.name}${g.dir ? html`<small>${g.dir}</small>` : ''}</b></span>` : null;
+    // volgende wissel: vaste badge op de pil (oranje omlaag = eruit, blauw = schuift door), net als op tv
+    const sw = swaps && id ? swaps.marks[id] : null;
+    // de doorschuiver krijgt een ander teken (gebogen pijl), zodat blauw nooit lijkt op 'eruit'
+    const swb = sw ? html`<span class=${'swb ' + sw.k} aria-hidden="true">${sw.k === 'out' ? SW_DOWN : SW_MOVE}</span>` : null;
+    const swDim = swaps && swaps.focus && id && swaps.involved.indexOf(id) === -1;
     // 'e' blijft staan zodat de binnenkom-animatie niet terugvalt op de pop-animatie
-    const cls = 'spot' + (hot && hot === id ? ' scored' : '') + (id && mem.current.ever[id] ? ' e' : '') + (right ? ' from-left' : '') + (g ? ' has-ghost' : '') + (id && landing[id] && now - landing[id] < 900 ? ' landing' : '');
+    const cls = 'spot' + (hot && hot === id ? ' scored' : '') + (id && mem.current.ever[id] ? ' e' : '') + (right ? ' from-left' : '') + (g ? ' has-ghost' : '') + (id && landing[id] && now - landing[id] < 900 ? ' landing' : '') + (sw ? ' swm sw-' + sw.k : '') + (swDim ? ' swdim' : '');
     return html`<button type="button" class=${cls} key=${(id || key) + (hot === id ? ':' + hotKey : '')} data-pid=${id || ''} data-line=${key[0]} data-ci=${key.slice(1)}
       style=${`left:${left};top:${top};--ci:${key.slice(1)}` + (en ? `;--d:${(0.3 + en.i * 0.18).toFixed(2)}s` : '')} disabled=${!onTap || !id} onClick=${() => onTap && id && onTap(id)} aria-label=${name}>
       ${goalMark(id)}
       ${ghost}
       <span class=${'sp-in' + (en ? ' entering' : '')}>
         ${isNeon && !picking && !en ? html`<${Neon}>${pill}</${Neon}>` : pill}
+        ${swb}
         ${sub && id && sub(id) ? html`<span class="time">${goalDot(id)}${sub(id)}</span>` : null}
         ${below && id ? below(id) : null}
       </span>
@@ -683,6 +692,12 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
     <span class="arc top"></span>
     <span class="arc bottom"></span>
     ${deco}
+    ${swaps && swaps.links && swaps.links.length ? html`<svg class="swlinks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${swaps.links.map(([a, b]) => {
+      const ka = Object.keys(slots).find((k) => slots[k] === a), kb = Object.keys(slots).find((k) => slots[k] === b);
+      const wa = ka && where(ka), wb = kb && where(kb);
+      if (!wa || !wb) return null;
+      return html`<line key=${a + b} x1=${parseFloat(wa.left)} y1=${parseFloat(wa.top)} x2=${parseFloat(wb.left)} y2=${parseFloat(wb.top)} vector-effect="non-scaling-stroke" />`;
+    })}</svg>` : null}
     ${formable && rows.map((l, r) => html`<span class="lane" key=${'ln' + l} data-l=${l} style=${`top:${(START + r * band).toFixed(2)}%;height:${band.toFixed(2)}%;--r:${r}`} aria-hidden="true"><b>${LANE_NAMES[l]}</b></span>`)}
     ${formable && rows.filter((l) => !lines[l]).map((l) => html`<span class="lane-empty" key=${'le' + l} style=${`top:${tops[rows.indexOf(l)]}`} aria-hidden="true">${LANE_NAMES[l][0].toUpperCase() + LANE_NAMES[l].slice(1)} leeg · sleep hierheen</span>`)}
     ${formable && rows.flatMap((l, r) => Array.from({ length: lines[l] + 1 }, (_, k) => html`<span class="addslot" key=${'ad' + l + k + ':' + lines[l]} data-pid=${'line:' + l + ':' + k} data-l=${l}
@@ -692,7 +707,7 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
       const n = lines[l];
       return Array.from({ length: n }, (_, i) => spot(slots[l + i], `${((i + 1) / (n + 1)) * 100}%`, tops[r], l + i));
     })}
-    ${keeperId && html`<button type="button" class=${'spot keeperspot' + (hot && hot === keeperId ? ' scored' : '')} key=${'k' + keeperId + (hot === keeperId ? ':' + hotKey : '')} style="left:50%;bottom:16px;top:auto" disabled=${!onKeeper && !keeperDrag} data-pid=${keeperDrag ? keeperId : undefined} onClick=${() => onKeeper && onKeeper(keeperId)} aria-label=${'Keeper ' + nick(keeperId)}>${goalMark(keeperId, true)}<${KeeperPill} name=${nick(keeperId)} /></button>`}
+    ${keeperId && html`<button type="button" class=${'spot keeperspot' + (hot && hot === keeperId ? ' scored' : '') + (swaps && swaps.focus && swaps.involved.indexOf(keeperId) === -1 ? ' swdim' : '')} key=${'k' + keeperId + (hot === keeperId ? ':' + hotKey : '')} style="left:50%;bottom:16px;top:auto" disabled=${!onKeeper && !keeperDrag} data-pid=${keeperDrag ? keeperId : undefined} onClick=${() => onKeeper && onKeeper(keeperId)} aria-label=${'Keeper ' + nick(keeperId)}>${goalMark(keeperId, true)}<${KeeperPill} name=${nick(keeperId)} /></button>`}
   </div>`;
 }
 

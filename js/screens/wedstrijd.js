@@ -986,6 +986,23 @@ function LiveView({ match, team }) {
       } else ghosts[s.out] = { name: nick(s.in), kind: 'in', hot };
     }
   }
+  // badges op de pillen (oranje omlaag = eruit, blauw = schuift door). In de laatste minuut dimt de rest
+  // en loopt er een stippellijn van de doorschuiver naar zijn nieuwe plek.
+  let swaps = null;
+  if (floating) {
+    const hot = countdown <= 60;
+    const marks = {}, involved = [], links = [];
+    for (const s of group) {
+      marks[s.out] = { k: 'out' }; involved.push(s.out);
+      if (s.shift && s.shift.id in d.state.pos) {
+        const from = d.state.pos[s.shift.id], to = s.shift.to;
+        marks[s.shift.id] = { k: 'sh', d: LORD[to] < LORD[from] ? '↑' : LORD[to] > LORD[from] ? '↓' : '↔' };
+        involved.push(s.shift.id);
+        links.push([s.shift.id, s.out]);
+      }
+    }
+    swaps = { marks, involved, links: hot ? links : [], focus: hot };
+  }
   // wie net naar de bank ging, valt erin
   const benchMem = useRef({ ids: d.state.bench, at: {} });
   for (const id of d.state.bench) if (benchMem.current.ids.indexOf(id) === -1) benchMem.current.at[id] = Date.now();
@@ -1035,7 +1052,7 @@ function LiveView({ match, team }) {
         <${Field} slots=${restLu ? restLu.slots : d.state.slots} lines=${restLu ? restLu.lines : M.linesOf(match, team)} keeperId=${d.state.keeper} nick=${nick} height="auto" formable=${!goal}
           onTap=${tapField} onKeeper=${goal === 'scorer' ? (id) => scoreFor(id) : () => setSheet({ type: 'keeper' })}
           picking=${goal === 'scorer'} hot=${cele && cele.us ? cele.id : null} hotKey=${cele ? cele.key : 0}
-          neon=${floating ? group.map((s) => s.out) : []} sub=${(id) => M.fmt(d.state.played[id])}
+          sub=${(id) => M.fmt(d.state.played[id])} swaps=${swaps}
           ghosts=${ghosts} animate accent=${accent} badges=${d.goals} cheer=${cheer} />
         ${!goal && !pending && html`<${FocusRail} stand=${shownStand} auto=${team.rules.autoStand && match.standMode !== 'manual'} canAuto=${!!team.rules.autoStand}
           onSet=${(v) => mutate((m, t) => M.setStand(m, t, 'manual', v))} onAuto=${(on) => mutate((m, t) => M.setStand(m, t, on ? 'auto' : 'manual', stand))} />`}

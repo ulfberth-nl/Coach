@@ -111,6 +111,17 @@ export function ghostsFor(next, pos, nick) {
   return g;
 }
 
+// Zelfde badges als live: oranje omlaag op wie eruit gaat, blauw op de doorschuiver (in de planner zonder dimmen)
+export function swapsFor(next, pos) {
+  if (!next || next.kind !== 'swap') return null;
+  const marks = {}, involved = [];
+  for (const p of next.pairs || [{ out: next.out, in: next.in, shift: next.shift }]) {
+    marks[p.out] = { k: 'out' }; involved.push(p.out);
+    if (p.shift && p.shift.id in pos) { marks[p.shift.id] = { k: 'sh' }; involved.push(p.shift.id); }
+  }
+  return { marks, involved, links: [], focus: false };
+}
+
 // Paren van een moment na slepen in de planner: het nieuwe paar komt erbij, paren met dezelfde spelers vervallen.
 export function pairsAfterDrag(next, out, inn, perMoment) {
   const cur = (next && next.pairs) || [];
@@ -195,7 +206,6 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
   const nxPairs = nx && nx.kind === 'swap' ? nx.pairs || [{ out: nx.out, in: nx.in }] : [];
   // planner: op een opstelling (start van een periode) staat alleen die opstelling, nog zonder zwevers
   const calm = planner && c.kind === 'lineup';
-  const nxOuts = calm ? [] : nxPairs.map((p) => p.out);
   const nxIns = calm ? [] : nxPairs.map((p) => p.in);
   // klikje bij elk wisselmoment dat je passeert (trillen op Android, klikgeluid op de iPhone)
   const lastI = useRef(i);
@@ -435,7 +445,7 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
           ? html`<${Field} slots=${nx.slots} lines=${nx.lines || lines} keeperId=${nx.keeper || match.keeperId} nick=${nick} height=${compact ? 'auto' : 'clamp(380px, 56dvh, 560px)'}
               onTap=${() => {}} neon=${changes(cards, i + 1).in} accent=${accentFor(team)} />`
           : html`<${Field} slots=${c.slots} lines=${lines} animate=${false} formable=${canEdit || canPinHere} keeperDrag=${canEdit && !!match.keeperId} keeperId=${c.keeper || match.keeperId} nick=${nick} height=${compact ? 'auto' : 'clamp(380px, 56dvh, 560px)'}
-              onTap=${() => {}} neon=${planner ? nxOuts : []} marked=${planner ? [] : ch.in} dashed=${!planner && ch.shift ? [ch.shift.id] : []} accent=${accentFor(team)} ghosts=${planner && !peek && !calm ? ghostsFor(nx, c.pos, nick) : null} below=${eqBelow}
+              onTap=${() => {}} swaps=${planner && !peek && !calm ? swapsFor(nx, c.pos) : null} marked=${planner ? [] : ch.in} dashed=${!planner && ch.shift ? [ch.shift.id] : []} accent=${accentFor(team)} ghosts=${planner && !peek && !calm ? ghostsFor(nx, c.pos, nick) : null} below=${eqBelow}
               deco=${eq ? html`<svg class=${'nwsvg' + (eq === 'done' ? ' off' : '')} ref=${netRef} aria-hidden="true"></svg>` : null} />`}
         ${compact && !peek && cards.length > 1 && html`<button type="button" class=${'fstep prev' + (i === 0 ? ' off' : '')} key="fsp" aria-label="Moment ervoor" disabled=${i === 0}
             onClick=${() => { haptic('select'); setF(Math.round(getF()) - 1, true); }}><${Icon} name="chev" size=${18} /></button>
