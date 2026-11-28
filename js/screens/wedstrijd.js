@@ -815,8 +815,8 @@ function LiveView({ match, team }) {
     else { setPeek(!p.was); haptic('select'); }
   };
   const canPeek = !!next && !moNow && !pending && !goal && !timeUp && !calmNext;
-  // na de aftrap (en na de rust) eerst rust op het veld: de wissel zweeft pas na anderhalve minuut mee
-  const early = !pending && el < 90 && countdown != null && countdown > 60;
+  // na de aftrap (en na de rust) heel even rust op het veld: de volgende wissel zweeft na 10 seconden al mee
+  const early = !pending && el < 10 && countdown != null && countdown > 60;
   const floating = !!next && !moNow && !pending && !goal && !timeUp && !calmNext && !early;
   // het lipje van de uitleg valt af en toe op met een rimpeling: zodra de nieuwe zwevers er zijn, en daarna zo nu en dan
   const [rip, setRip] = useState(0);
