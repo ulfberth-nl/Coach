@@ -9,7 +9,7 @@ import { compute } from '../compute.js';
 import { scheduleRefresh } from '../refresh.js';
 import { pinOpenUntil } from './spelers.js';
 
-export const APP_VERSION = '0.34.1';
+export const APP_VERSION = '0.34.2';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];

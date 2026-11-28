@@ -14,6 +14,10 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), onderaan de Team-pagina (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
 
+## Uitleg altijd vers (v0.34.2)
+
+De service worker haalt installeren.html, de plaatjes in uitleg/ en het linkvoorbeeld (icons/og-image.jpg) altijd eerst vers van de server; de opslag gebruikt hij alleen zonder bereik. De rest van de app blijft cache-first (de bestanden van één versie horen bij elkaar). Daarvoor kon een telefoon die de app al kende een oude uitleg blijven tonen achter de gedeelde link.
+
 ## Demoteam (v0.33)
 
 Een nieuwe installatie opent met het **Demoteam Oranje**: negen voornamen uit de Oranje-selecties met hun plek als dominante rol. Keeper Pirmin; achter Lisa en Jip; midden Pien, Yibbi en Jorrit; voor Guusje, Duco en Thierry. Pien en Yibbi hebben achter als tweede plek, zodat 2-1-2 goed uitkomt. De kracht verschilt alleen zodat Autopilot iets te verdelen heeft, en staat altijd op een van de 9 niveaus (v0.33.1): Pien en Guusje Vaste Waarde; Pirmin, Lisa en Thierry Bepalende Speler; Jip, Yibbi en Duco Motor van het Team; Jorrit Draagt Het Hele Team. In v0.33.0 lagen sommige waarden tussen twee niveaus, waardoor *Bepalende Speler* soms blauw en soms groen was; een demoteam van toen wordt bij het openen rechtgezet. Het team heeft een oranje badge met *NL* en een *Demo*-label in de wedstrijdkop; bij een goal heet het *Oranje*.
