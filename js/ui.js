@@ -31,7 +31,7 @@ export const appInfo = { updateReady: false };
 
 // ---------- over deze app: gebruiksvoorwaarden in gewone taal (eerste start, Team-pagina, uitlegpagina) ----------
 export const TERMS = [
-  ['Van coaches, voor coaches', 'Gratis en geen commerciële app. Niet verkopen, doorverkopen of er geld voor vragen.'],
+  ['Van coaches, voor coaches', 'Geen officiële app van een club of van de KNHB. Gratis en niet commercieel: niet verkopen, doorverkopen of er geld voor vragen.'],
   ['Gebruik op eigen risico', 'De app doet voorstellen; jij beslist langs het veld. Er is geen garantie dat alles foutloos werkt of dat de app blijft bestaan.'],
   ['Je gegevens blijven op je telefoon', 'Niemand anders kan ze zien, ook de maker niet. Maak af en toe zelf een back-up.'],
   ['Zorgvuldig met kinderen', 'Gebruik voornamen, houd de beoordelingen voor de staf en volg de privacyregels van je club.'],
@@ -42,11 +42,10 @@ export function Terms() {
 }
 // eerste keer op deze telefoon: één keer laten zien, met 'Begrepen'
 export function TermsSheet({ onDone }) {
-  return html`<${Sheet} onClose=${onDone} label="Goed om te weten">
+  return html`<${Sheet} onClose=${onDone} label="Goed om te weten" footer=${html`<button type="button" class="btn primary block" onClick=${onDone}>Begrepen</button>`}>
     <span class="h2" style="font-size:22px">Goed om te weten</span>
     <span class="sub">SpaBo Coach helpt je eerlijk en slim wisselen. Vier dingen vooraf.</span>
     <${Terms} />
-    <button type="button" class="btn primary block" onClick=${onDone}>Begrepen</button>
   </${Sheet}>`;
 }
 

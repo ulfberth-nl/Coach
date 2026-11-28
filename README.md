@@ -7,7 +7,7 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 ## Over deze app
 
-- **Van coaches, voor coaches.** Gratis en geen commerciële app. Niet verkopen, doorverkopen of er geld voor vragen.
+- **Van coaches, voor coaches.** Geen officiële app van een club of van de KNHB (v0.33.3). Gratis en niet commercieel: niet verkopen, doorverkopen of er geld voor vragen.
 - **Gebruik op eigen risico.** De app doet voorstellen; de coach beslist langs het veld. Er is geen garantie dat alles foutloos werkt of dat de app blijft bestaan.
 - **Gegevens blijven op de telefoon.** Er is geen server; spelers, beoordelingen en wedstrijden staan alleen in de opslag van de browser op de eigen telefoon.
 - **Zorgvuldig met kinderen.** Gebruik voornamen, houd de beoordelingen voor de staf en volg de privacyregels van de club.
