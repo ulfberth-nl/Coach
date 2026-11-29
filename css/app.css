@@ -3098,3 +3098,7 @@ html[data-zoomin] .gplan > *:nth-child(n+4) { animation-delay: .12s; }
 /* rolkleur links in de pil blijft zichtbaar naast de wisselrand */
 .field .spot.sw-out .pill.acc { box-shadow: inset 3px 0 0 #fff, inset 8px 0 0 var(--acc), 0 0 0 2.5px #F59E0B, 0 6px 16px -8px rgba(232,89,12,.8); }
 .field .spot.sw-sh .pill.acc { box-shadow: inset 3px 0 0 #fff, inset 8px 0 0 var(--acc), 0 0 0 2px #7FA6FF, 0 2px 6px rgba(0,0,0,.22); }
+
+/* ===== v0.35: wissels van en naar de bank vliegen mee bij het bladeren ===== */
+.benchrow .scroll { position: relative; }
+[data-fly] { opacity: 0 !important; }

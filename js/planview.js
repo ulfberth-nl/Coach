@@ -39,6 +39,153 @@ export function useAnimatedF(initial, maxF) {
   return [f, setF, () => fr.current];
 }
 
+// Wissels van en naar de bank bij het bladeren: wie eruit gaat vliegt in een boog van het veld naar zijn plek op
+// de bank, de invaller tegelijk van de bank naar het veld. Veld en bank zijn twee aparte vlakken, dus een kopie
+// van de pil vliegt over beide heen en de echte pil verschijnt pas als de kopie geland is (FLIP).
+// Zonder haperen: alleen bij één stap tegelijk, niet als de stappen elkaar snel opvolgen (vlot vegen), niet bij
+// Minder beweging. Gemeten wordt alleen op het moment dat de stap valt (geen metingen per beeldje tijdens het vegen),
+// en de vlucht zelf is één WAAPI-animatie op transform (compositor), zonder layout.
+const FLY_MS = 420;
+const FLY_GAP = 170; // sneller achter elkaar = vlot vegen: dan springen
+const FLY_CSS = ['display', 'alignItems', 'justifyContent', 'gap', 'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+  'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+  'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor',
+  'backgroundColor', 'backgroundImage', 'color', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'textTransform', 'whiteSpace', 'boxShadow',
+  'position', 'top', 'right', 'bottom', 'left', 'width', 'height', 'marginLeft', 'marginRight', 'opacity', 'transform', 'translate', 'textAlign', 'verticalAlign'];
+function snapshot(src) {
+  const dst = src.cloneNode(true);
+  const a = [src, ...src.querySelectorAll('*')], b = [dst, ...dst.querySelectorAll('*')];
+  for (let k = 0; k < a.length; k++) {
+    const cs = getComputedStyle(a[k]);
+    for (const p of FLY_CSS) b[k].style[p] = cs[p];
+    b[k].removeAttribute('class');
+    b[k].removeAttribute('data-pid');
+  }
+  return dst;
+}
+// Gemeten wordt de plek waar een pil uitkomt (layout), niet waar hij nu getekend wordt: een doorschuiver die nog
+// glijdt (transition) of een bankpil die nog opzij schuift (FLIP) staat zo al op zijn eindplek.
+function offIn(el, root) {
+  let x = 0, y = 0, n = el;
+  while (n && n !== root) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+  return { x, y };
+}
+function measureSpots(zone) {
+  const map = {};
+  const field = zone.querySelector('.field');
+  const sc = zone.querySelector('.benchrow .scroll') || zone.querySelector('.benchrow');
+  if (field) {
+    const fr = field.getBoundingClientRect();
+    for (const sp of field.querySelectorAll('.spot[data-pid]:not(.keeperspot)')) {
+      const id = sp.dataset.pid;
+      if (!id || id.indexOf(':') !== -1) continue;
+      const p = sp.querySelector('.pill');
+      if (!p) continue;
+      const L = parseFloat(sp.style.left), T = parseFloat(sp.style.top);
+      if (!isFinite(L) || !isFinite(T)) continue;
+      const o = offIn(p, sp);
+      const wd = p.offsetWidth, ht = p.offsetHeight;
+      // de plek staat met translate (bijv. -50% -50%) om zijn punt heen; die verschuiving rekenen we mee
+      const tr = (getComputedStyle(sp).translate || '').split(' ');
+      const tv = (v, size) => (!v || v === 'none' ? 0 : v.slice(-1) === '%' ? (parseFloat(v) / 100) * size : parseFloat(v) || 0);
+      const tx = tv(tr[0], sp.offsetWidth), ty = tv(tr[1], sp.offsetHeight);
+      map[id] = { w: 'f', cx: (L / 100) * fr.width + tx + o.x + wd / 2, cy: (T / 100) * fr.height + ty + o.y + ht / 2, wd, ht, el: p, sp };
+    }
+  }
+  if (sc) {
+    for (const p of sc.querySelectorAll('[data-pid]')) {
+      const id = p.dataset.pid;
+      if (!id) continue;
+      const o = offIn(p, sc); // .scroll staat relative: de bankplek binnen de rij, los van het scrollen
+      const wd = p.offsetWidth, ht = p.offsetHeight;
+      map[id] = { w: 'b', cx: o.x + wd / 2, cy: o.y + ht / 2, wd, ht, el: p };
+    }
+  }
+  return map;
+}
+function useBenchFly(zoneRef, i, on, key) {
+  const prev = useRef(null);
+  const lastI = useRef(i);
+  const lastKey = useRef(key);
+  const lastAt = useRef(0);
+  const live = useRef([]);
+  const land = () => { for (const x of live.current) x.done(); live.current = []; };
+  useEffect(() => land, []);
+  useLayoutEffect(() => {
+    const zone = zoneRef.current;
+    if (!zone) return;
+    // ander plan of ander veld (bijv. opnieuw doorgerekend, spieken): opnieuw meten, niet vliegen
+    if (lastKey.current !== key) { lastKey.current = key; lastI.current = i; prev.current = measureSpots(zone); return; }
+    if (lastI.current === i && prev.current) return;
+    const step = i - lastI.current;
+    lastI.current = i;
+    const now = performance.now();
+    const quick = now - lastAt.current < FLY_GAP;
+    lastAt.current = now;
+    const before = prev.current;
+    const after = measureSpots(zone);
+    prev.current = after;
+    land();
+    if (!on || !before || Math.abs(step) !== 1 || quick || reduced() || typeof Element.prototype.animate !== 'function') return;
+    const field = zone.querySelector('.field');
+    const sc = zone.querySelector('.benchrow .scroll') || zone.querySelector('.benchrow');
+    if (!field || !sc) return;
+    const fr = field.getBoundingClientRect(), br = sc.getBoundingClientRect();
+    const abs = (m) => (m.w === 'f' ? { x: fr.left + m.cx - m.wd / 2, y: fr.top + m.cy - m.ht / 2 } : { x: br.left + sc.clientLeft + m.cx - m.wd / 2 - sc.scrollLeft, y: br.top + sc.clientTop + m.cy - m.ht / 2 });
+    let n = 0;
+    // naar een andere linie in het veld: de plek wordt in een andere rij gezet, en dan glijdt hij niet (geen
+    // transition) maar verschijnt hij op zijn nieuwe plek. Die laten we ook vliegen. Wie wel glijdt, blijft glijden.
+    // Hooguit twee, anders (nieuwe opstelling na de rust) wordt het druk.
+    const glides = (sp) => { try { return sp.getAnimations().some((x) => x.transitionProperty === 'left' || x.transitionProperty === 'top'); } catch (e) { return true; } };
+    const relink = Object.keys(after).filter((id) => {
+      const a = before[id], b = after[id];
+      return a && a.w === 'f' && b.w === 'f' && Math.hypot(a.cx - b.cx, a.cy - b.cy) > 4 && (a.el !== b.el || !glides(b.sp));
+    });
+    for (const id of Object.keys(after)) {
+      const a = before[id], b = after[id];
+      if (!a) continue;
+      if (a.w === b.w && !(relink.length <= 2 && relink.indexOf(id) !== -1)) continue;
+      const from = abs(a), to = abs(b);
+      // bankplek buiten beeld (volle bank): naar de rand van de bank vliegen en daar vervagen
+      let fade = false;
+      if (b.w === 'b' && (to.x < br.left - 4 || to.x + b.wd > br.right + 4)) { to.x = Math.max(br.left, Math.min(br.right - b.wd, to.x)); fade = true; }
+      const out = b.w === 'b' && a.w === 'f';
+      const shift = a.w === b.w;
+      const fly = snapshot(b.el);
+      Object.assign(fly.style, { position: 'fixed', left: to.x + 'px', top: to.y + 'px', width: b.wd + 'px', height: b.ht + 'px', margin: '0', zIndex: '60', pointerEvents: 'none', translate: 'none', transform: 'none', opacity: '1', willChange: 'transform' });
+      const ring = shift ? '0 0 0 2px #7FA6FF' : out ? '0 0 0 2.5px #F59E0B' : '0 0 0 2.5px #22C55E';
+      const own = fly.style.boxShadow && fly.style.boxShadow !== 'none' ? ', ' + fly.style.boxShadow : '';
+      fly.style.boxShadow = ring + ', 0 12px 26px -10px rgba(17,24,39,.55)' + own;
+      document.body.appendChild(fly);
+      b.el.setAttribute('data-fly', '1');
+      // verschil tussen de middens (de pil schaalt om zijn midden van de oude naar de nieuwe maat)
+      const dx = (from.x + a.wd / 2) - (to.x + b.wd / 2), dy = (from.y + a.ht / 2) - (to.y + b.ht / 2);
+      const sx = a.wd / b.wd, sy = a.ht / b.ht;
+      // lichte boog: halverwege een stukje opzij, weg van het midden van het veld
+      const bend = (from.x + a.wd / 2 < fr.left + fr.width / 2 ? -1 : 1) * Math.min(26, Math.abs(dy) * 0.12);
+      const delay = n * 60;
+      n++;
+      let anim = null;
+      const done = () => {
+        if (!fly.isConnected) return;
+        try { if (anim) anim.cancel(); } catch (e) { /* al klaar */ }
+        fly.remove();
+        b.el.removeAttribute('data-fly');
+      };
+      try {
+        anim = fly.animate([
+          { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 1 },
+          { transform: `translate(${dx * 0.45 + bend}px, ${dy * 0.45}px) scale(${(sx + 1) / 2 * 1.06}, ${(sy + 1) / 2 * 1.06})`, opacity: 1, offset: 0.5 },
+          { transform: 'translate(0, 0) scale(1, 1)', opacity: fade ? 0 : 1 }
+        ], { duration: FLY_MS, delay, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' });
+        anim.onfinish = done;
+        anim.oncancel = done;
+      } catch (e) { done(); continue; }
+      live.current.push({ done });
+    }
+  });
+}
+
 // horizontaal vegen verandert f; pillen blijven sleepbaar als dat aan staat
 export function useScrub(ref, fns) {
   const cur = useRef(fns);
@@ -397,6 +544,7 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
   // 'done': de lijnen doven en de spelers ploppen van achter naar voor terug. Niet na eigen sleepwerk (dan is
   // thinking null) en niet bij Minder beweging.
   const eq = compact && !reduced() ? thinking : null;
+  useBenchFly(zone, i, !peek && !eq, peek ? null : cards);
   const eqBelow = useMemo(() => (eq ? () => html`<span class="apx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d=${SPARK} /></svg></span>` : null), [eq]);
   const netRef = useRef(null);
   const netCtl = useRef(null);

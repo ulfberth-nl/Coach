@@ -14,6 +14,14 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), onderaan de Team-pagina (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
 
+## Bladeren: wissels vliegen van en naar de bank (v0.35)
+
+Bij het bladeren door de wisselmomenten (homescherm en planner) vliegt wie eruit gaat in een lichte boog van zijn plek naar zijn plek op de bank (oranje rand), en tegelijk de invaller van de bank naar het veld (groene rand), in ±0,42 s. Een tweede wissel op hetzelfde moment start 60 ms later. Wie naar een andere linie doorschuift, vliegt ook (blauwe rand); daarvoor verscheen hij op zijn nieuwe plek in plaats van te glijden (zijn plek komt in een andere rij). Wie binnen zijn linie schuift, glijdt zoals voorheen. Terug bladeren draait het om.
+
+- **Zonder haperen:** alleen bij één stap tegelijk; komen stappen sneller dan 170 ms na elkaar (vlot vegen), dan springen ze. Gemeten wordt alleen als de stap valt (niet per beeldje), op de plek waar een pil uitkomt (layout), en de vlucht is één WAAPI-animatie op transform en opacity. Kosten bij een stap: ±2 ms (gemeten op 4× trager: 1 ms meten, 5–9 ms vliegers maken). Start en landing kloppen tot op de pixel (getest op 390×844 en 375×667).
+- **Techniek:** veld en bank zijn twee vlakken, dus een kopie van de pil (met de berekende stijl) vliegt over beide heen (position: fixed); de echte pil staat zolang op onzichtbaar (`data-fly`) en verschijnt bij de landing. Een bankplek buiten beeld (volle bank): de pil vliegt naar de rand en vervaagt.
+- Niet bij Minder beweging, niet tijdens spieken of doorrekenen; nieuwe opstelling na de rust: hooguit twee vliegende doorschuivers.
+
 ## Uitleg altijd vers (v0.34.2)
 
 De service worker haalt installeren.html, de plaatjes in uitleg/ en het linkvoorbeeld (icons/og-image.jpg) altijd eerst vers van de server; de opslag gebruikt hij alleen zonder bereik. De rest van de app blijft cache-first (de bestanden van één versie horen bij elkaar). Daarvoor kon een telefoon die de app al kende een oude uitleg blijven tonen achter de gedeelde link.
