@@ -45,7 +45,7 @@ export function useAnimatedF(initial, maxF) {
 // Zonder haperen: alleen bij één stap tegelijk, niet als de stappen elkaar snel opvolgen (vlot vegen), niet bij
 // Minder beweging. Gemeten wordt alleen op het moment dat de stap valt (geen metingen per beeldje tijdens het vegen),
 // en de vlucht zelf is één WAAPI-animatie op transform (compositor), zonder layout.
-const FLY_MS = 420;
+const FLY_MS = 650; // v0.35.1: was 420 (Raymond: te snel); iets langer dan het glijden binnen het veld (.55 s)
 const FLY_GAP = 170; // sneller achter elkaar = vlot vegen: dan springen
 const FLY_CSS = ['display', 'alignItems', 'justifyContent', 'gap', 'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
   'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
@@ -163,7 +163,7 @@ function useBenchFly(zoneRef, i, on, key) {
       const sx = a.wd / b.wd, sy = a.ht / b.ht;
       // lichte boog: halverwege een stukje opzij, weg van het midden van het veld
       const bend = (from.x + a.wd / 2 < fr.left + fr.width / 2 ? -1 : 1) * Math.min(26, Math.abs(dy) * 0.12);
-      const delay = n * 60;
+      const delay = n * 90;
       n++;
       let anim = null;
       const done = () => {
@@ -177,7 +177,7 @@ function useBenchFly(zoneRef, i, on, key) {
           { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 1 },
           { transform: `translate(${dx * 0.45 + bend}px, ${dy * 0.45}px) scale(${(sx + 1) / 2 * 1.06}, ${(sy + 1) / 2 * 1.06})`, opacity: 1, offset: 0.5 },
           { transform: 'translate(0, 0) scale(1, 1)', opacity: fade ? 0 : 1 }
-        ], { duration: FLY_MS, delay, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' });
+        ], { duration: FLY_MS, delay, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'backwards' });
         anim.onfinish = done;
         anim.oncancel = done;
       } catch (e) { done(); continue; }
