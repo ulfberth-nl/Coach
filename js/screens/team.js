@@ -9,7 +9,7 @@ import { compute } from '../compute.js';
 import { scheduleRefresh } from '../refresh.js';
 import { pinOpenUntil } from './spelers.js';
 
-export const APP_VERSION = '0.37.0';
+export const APP_VERSION = '0.38.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -171,6 +171,54 @@ function PlayersTile({ team, state }) {
   </a>`;
 }
 
+// Teamwisselaar: alle teams op deze telefoon, tik om te wisselen; onderaan een nieuw team, met eerst de naam.
+// Zoals wisselen van account in Gmail of WhatsApp: kiezen en toevoegen op één plek.
+function TeamSwitcher({ state, startNew = false, onClose }) {
+  const [adding, setAdding] = useState(startNew);
+  const [name, setName] = useState('');
+  const [err, setErr] = useState('');
+  const inp = useRef(null);
+  useEffect(() => { if (adding && inp.current) setTimeout(() => inp.current && inp.current.focus(), 320); }, [adding]);
+  const pick = (id) => {
+    haptic('select');
+    if (id !== state.activeTeamId) { update((d) => { d.activeTeamId = id; }); scheduleRefresh({ force: true }); }
+    onClose();
+  };
+  const create = () => {
+    const n = name.trim();
+    if (!n) { setErr('Geef je team een naam'); haptic('no'); return; }
+    if (state.teams.some((t) => t.name.toLowerCase() === n.toLowerCase())) { setErr('Er is al een team met deze naam'); haptic('no'); return; }
+    haptic('success');
+    update((d) => { const t = newTeam(n, false); d.teams.push(t); d.activeTeamId = t.id; });
+    setDevicePref('seenDemo', true);
+    onClose();
+    toast(`Team ${n} staat klaar · voeg je spelers toe`);
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+  };
+  return html`<${Sheet} onClose=${onClose} label="Team kiezen">
+    <span class="h2" style="font-size:22px">${adding && startNew ? 'Nieuw team' : 'Je teams'}</span>
+    ${!(adding && startNew) && html`<div class="tsw-list" role="radiogroup" aria-label="Actief team">${state.teams.map((t) => {
+      const n = t.players.filter((p) => p.active !== false).length;
+      const on = t.id === state.activeTeamId;
+      return html`<button type="button" key=${t.id} class=${'tsw-row' + (on ? ' on' : '')} role="radio" aria-checked=${on ? 'true' : 'false'} onClick=${() => pick(t.id)}>
+        <${TeamBadge} team=${t} size=${42} />
+        <span class="tsw-t"><b>${t.name}</b><small>${n} ${n === 1 ? 'speler' : 'spelers'}${t.demo ? html` · <span class="demo-tag">Demo</span>` : ''}</small></span>
+        <span class="tsw-check" aria-hidden="true">${on ? html`<${Icon} name="check" size=${18} />` : ''}</span>
+      </button>`;
+    })}</div>`}
+    ${adding
+      ? html`<form class="tsw-new" onSubmit=${(e) => { e.preventDefault(); create(); }}>
+          <label class="label" for="tsw-name">Naam van je nieuwe team</label>
+          <input id="tsw-name" ref=${inp} class=${'input' + (err ? ' bad' : '')} maxLength="30" placeholder="Bijv. JO10-Blauw" autocomplete="off" value=${name}
+            onInput=${(e) => { setName(e.target.value); if (err) setErr(''); }} />
+          ${err && html`<span class="tsw-err" role="alert">${err}</span>`}
+          <button type="submit" class="btn primary block">Team aanmaken</button>
+          <button type="button" class="btn plain block" onClick=${() => (startNew ? onClose() : setAdding(false))}>Annuleren</button>
+        </form>`
+      : html`<button type="button" class="tsw-add" onClick=${() => { haptic('select'); setAdding(true); }}><span class="tsw-plus" aria-hidden="true"><${Icon} name="plus" size=${20} /></span><b>Nieuw team</b></button>`}
+  </${Sheet}>`;
+}
+
 // Eerste keer op het demoteam: wat het is en hoe je je eigen team begint
 function DemoSheet({ onStart, onClose, own }) {
   return html`<${Sheet} onClose=${onClose} label="Het demoteam">
@@ -259,13 +307,14 @@ export function Team({ state, sub = null }) {
   const [demoInfo, setDemoInfo] = useState(false);
   useEffect(() => { if (team.demo && !devicePrefs().seenDemo && !navigator.webdriver) setDemoInfo(true); }, [team.id]);
   const closeDemo = () => { setDevicePref('seenDemo', true); setDemoInfo(false); };
+  // teamwisselaar: null = dicht, 'pick' = kiezen, 'new' = meteen een nieuw team (vanuit het demoteam)
+  const [switcher, setSwitcher] = useState(null);
   const startOwn = () => {
-    haptic('success');
+    haptic('select');
     setDevicePref('seenDemo', true);
     setDemoInfo(false);
-    if (own) { update((d) => { d.activeTeamId = own.id; }); toast('Terug naar ' + own.name); }
-    else { update((d) => { const t = newTeam('Mijn team', false); d.teams.push(t); d.activeTeamId = t.id; }); toast('Je eigen team staat klaar'); }
-    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    if (own) { update((d) => { d.activeTeamId = own.id; }); toast('Terug naar ' + own.name); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); } }
+    else setSwitcher('new');
   };
   const askReset = () => setConfirm({ title: 'Demoteam herstellen?', text: 'Spelers, instellingen en oefenwedstrijden van het demoteam gaan terug naar het begin.', yes: 'Herstellen', run: () => { update((d) => resetDemo(d, team.id)); scheduleRefresh({ force: true }); toast('Demoteam hersteld'); } });
   const askDrop = () => setConfirm({ title: 'Demoteam weghalen?', text: 'De oefenwedstrijden gaan ook weg. Terugzetten kan altijd bij Instellingen → De app delen.', yes: 'Weghalen', danger: true, run: () => { update((d) => dropTeam(d, team.id)); toast('Demoteam weggehaald'); } });
@@ -401,18 +450,14 @@ export function Team({ state, sub = null }) {
     <span class="trow-go" aria-hidden="true"><${Icon} name="chev" size=${18} /></span>
   </a>`;
   return html`<main class="screen with-tabs">
-    <div class="topbar">
-      ${state.teams.length > 1
-        ? html`<select class="input" style="width:auto;height:40px;max-width:58%" value=${team.id} aria-label="Team kiezen" onChange=${(e) => update((d) => { d.activeTeamId = e.target.value; })}>
-            ${state.teams.map((t) => html`<option value=${t.id}>${t.name}</option>`)}
-          </select>`
-        : html`<span class="badge">${team.name}</span>`}
-      <span class="row" style="gap:6px">
-        <button type="button" class="link" onClick=${() => update((d) => { const t = newTeam('Nieuw team', false); d.teams.push(t); d.activeTeamId = t.id; })}><${Icon} name="plus" size=${16} /> Team</button>
-        <a class="iconbtn gearbtn" href="#/instellingen" aria-label="Instellingen" onClick=${() => haptic('select')}><${Icon} name="gear" size=${22} /></a>
-      </span>
+    <div class="tsw-head">
+      <button type="button" class="tswitch" aria-haspopup="dialog" aria-label=${'Actief team: ' + team.name + '. Tik om te wisselen of een team toe te voegen'} onClick=${() => { haptic('select'); setSwitcher('pick'); }}>
+        <${TeamBadge} team=${team} size=${44} />
+        <span class="tsw-name">${team.name}</span>
+        <span class="tsw-chev" aria-hidden="true"><${Icon} name="chev" size=${20} /></span>
+      </button>
+      <a class="iconbtn gearbtn" href="#/instellingen" aria-label="Instellingen" onClick=${() => haptic('select')}><${Icon} name="gear" size=${22} /></a>
     </div>
-    <h1 class="h1">Team</h1>
 
     ${team.demo && html`<section class="card demo-card">
       <div class="dm-top"><${TeamBadge} team=${team} size=${44} /><div class="col" style="gap:2px"><b>Dit is het demoteam</b><span>Oefen gerust: zet Duco op de bank of Yibbi voorin. Je eigen team blijft er los van.</span></div></div>
@@ -422,7 +467,7 @@ export function Team({ state, sub = null }) {
     ${fresh && html`<section class="card start-card">
       <span class="h2">Zo begin je</span>
       <ol class="st-steps">
-        <li class=${named ? 'done' : ''}><i>${named ? html`<${Icon} name="check" size=${14} />` : '1'}</i><span><b>Geef je team een naam</b>hieronder bij Naam</span></li>
+        <li class=${named ? 'done' : ''}><i>${named ? html`<${Icon} name="check" size=${14} />` : '1'}</i><span><b>Geef je team een naam</b>aanpassen kan bij Naam en logo</span></li>
         <li><i>2</i><span><b>Voeg je spelers toe</b>met de tegel hieronder, achter een pincode</span></li>
         <li><i>3</i><span><b>Spelvorm en wissels</b>tik ze verderop aan</span></li>
       </ol>
@@ -441,10 +486,11 @@ export function Team({ state, sub = null }) {
     </section>
 
     <section class="card">
+      <span class="h2">Naam en logo</span>
       <div class="row" style="gap:14px">
-        <${TeamBadge} team=${team} size=${64} />
+        <${TeamBadge} team=${team} size=${48} />
         <div class="col grow">
-          <label class="label" for="tname">Naam</label>
+          <label class="sr" for="tname">Naam</label>
           <input id="tname" class="input" value=${team.name} maxLength="30" onChange=${(e) => set((t) => { t.name = e.target.value.trim() || t.name; })} />
         </div>
       </div>
@@ -462,6 +508,7 @@ export function Team({ state, sub = null }) {
     <a class="tset" href="#/instellingen" onClick=${() => haptic('select')}><${Icon} name="gear" size=${18} /> Instellingen van de app <span class="small">telefoon, back-up, pincode, delen, versie ${APP_VERSION}</span></a>
 
     ${demoInfo && html`<${DemoSheet} own=${own} onStart=${startOwn} onClose=${closeDemo} />`}
+    ${switcher && html`<${TeamSwitcher} state=${state} startNew=${switcher === 'new'} onClose=${() => setSwitcher(null)} />`}
     ${confirmEl}
   </main>`;
 }

@@ -16,7 +16,8 @@ In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Beg
 
 ## Team en Instellingen (v0.37)
 
-- **Team** (tabblad) gaat over het actieve team: bovenin de teamkeuze, *+ Team* en het tandwiel. Daaronder (eventueel) de demobalk of *Zo begin je*, de tegel *Spelers en beoordeling*, en een lijst met per onderdeel één regel met een samenvatting:
+- **Teamwisselaar (v0.38):** bovenin Team staat het actieve team als kop: logo, naam en een pijltje (⌄). Tik = venster *Je teams* met per team logo, naam, aantal spelers (en *Demo*), een vinkje bij het actieve; tik op een team om te wisselen. Onderaan *Nieuw team*: eerst de naam (verplicht, niet dubbel), dan *Team aanmaken*; daarna *Zo begin je*. *Start mijn eigen team* op het demoteam opent hetzelfde venster meteen bij de naam. De oude keuzelijst (zag eruit als een invulveld) en de knop *+ Team* (maakte meteen een naamloos team aan) zijn weg, net als de kop *Team* (dat zegt de menubalk al).
+- **Team** (tabblad) gaat over het actieve team: bovenin de teamwisselaar en het tandwiel. Daaronder (eventueel) de demobalk of *Zo begin je*, de tegel *Spelers en beoordeling*, en een lijst met per onderdeel één regel met een samenvatting:
   - **Spelvorm** › bijv. *Veld · 5 + keeper · 2-1-2 · 2× 25 min* (tijdens een wedstrijd: *vast tijdens de wedstrijd*);
   - **Wisselen** › bijv. *Autopilot · In balans (vast)*: waarmee een nieuwe wedstrijd begint, de wisselprofielen met speld, nieuwe opstelling na de rust en de eigen instellingen;
   - **Opstelling en stand** › bijv. *Volgt de stand · achter: verdedigen, voor: balans*;

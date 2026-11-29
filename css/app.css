@@ -3123,6 +3123,30 @@ a.trow:active { background: var(--blue-tint); }
 .tsub-team svg, .tsub-team img { flex: none; }
 .screen.tsub { padding-bottom: calc(28px + var(--safe-b)); }
 
+/* ===== v0.38: teamwisselaar ===== */
+.tsw-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; }
+.tswitch { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 52px; padding: 4px 12px 4px 4px; margin-left: -4px; border: none; border-radius: 999px; background: none; color: var(--ink); text-align: left; transition: background .15s ease; }
+.tswitch:active { background: var(--blue-tint); }
+.tswitch > svg, .tswitch > img { flex: none; }
+.tsw-name { min-width: 0; font-size: clamp(21px, 6.8vw, 27px); font-weight: 900; letter-spacing: -.01em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsw-chev { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--blue-tint); color: var(--blue); }
+.tsw-chev svg { rotate: 90deg; }
+.tsw-list { display: flex; flex-direction: column; gap: 8px; }
+.tsw-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); text-align: left; }
+.tsw-row.on { border-color: var(--blue-2); background: var(--blue-tint); }
+.tsw-row > svg, .tsw-row > img { flex: none; }
+.tsw-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tsw-t b { font-size: 16.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsw-t small { font-size: 13px; font-weight: 700; color: var(--muted); }
+.tsw-check { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; }
+.tsw-row.on .tsw-check { background: var(--blue-2); }
+.tsw-add { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border-radius: 16px; border: 1.5px dashed var(--line-3, #C9D3E6); background: none; color: var(--blue); text-align: left; font-size: 16px; }
+.tsw-add b { font-weight: 900; }
+.tsw-plus { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--blue-tint); color: var(--blue); }
+.tsw-new { display: flex; flex-direction: column; gap: 8px; }
+.tsw-new .input.bad { border-color: #DC2626; box-shadow: 0 0 0 3px rgba(220,38,38,.15); }
+.tsw-err { font-size: 13px; font-weight: 800; color: #B42318; }
+
 /* ===== v0.36: startscherm met de quote van de dag (v0.36.1: langer en aangekleed) ===== */
 .splash { position: fixed; inset: 0; z-index: 95; overflow: hidden; cursor: pointer; background: #0B1736; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; animation: spIn .35s ease both; -webkit-tap-highlight-color: transparent; }
 .sp-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; opacity: 0; transform-origin: 42% 38%; transition: opacity .5s ease; }
