@@ -72,7 +72,7 @@ function iosTick() {
 }
 // ---------- klikgeluid ----------
 // Bij schuiven en scrollen kan een iPhone geen tikje geven (alleen bij een echte tik). Daar klinkt dan
-// een heel kort, zacht klikje, zoals bij een draaiwieltje. Uit te zetten bij Team → Deze telefoon.
+// een heel kort, zacht klikje, zoals bij een draaiwieltje. Uit te zetten bij Instellingen → Deze telefoon.
 let ac = null;
 let lastClick = 0;
 export function audioCtx() { return ac; }

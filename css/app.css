@@ -3103,6 +3103,26 @@ html[data-zoomin] .gplan > *:nth-child(n+4) { animation-delay: .12s; }
 .benchrow .scroll { position: relative; }
 [data-fly] { opacity: 0 !important; }
 
+/* ===== v0.37: Team als overzicht, detailschermen en Instellingen ===== */
+.tlist { gap: 0; padding: 4px 0; }
+.trow { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px; color: var(--ink); text-decoration: none; background: none; border: none; width: 100%; text-align: left; transition: background .15s ease; }
+.trow + .trow { box-shadow: inset 0 1px 0 var(--line); }
+a.trow:active { background: var(--blue-tint); }
+.trow-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: var(--blue); background: var(--blue-tint); }
+.trow-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.trow-t b { font-size: 16px; font-weight: 900; }
+.trow-t small { font-size: 13px; font-weight: 700; color: var(--muted); line-height: 1.3; }
+.trow-go { flex: none; color: var(--muted); display: grid; place-items: center; }
+.trow-sw .trow-ic { color: #1f8a3a; background: #E7F6EC; }
+.tdel { align-self: center; min-height: 40px; }
+.tset { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px 8px; padding: 10px 12px 2px; color: var(--blue); font-weight: 900; font-size: 14.5px; text-decoration: none; text-align: center; }
+.tset .small { flex-basis: 100%; font-weight: 700; }
+.gearbtn { color: var(--ink); }
+.backlink { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 0 10px 0 2px; margin-left: -4px; color: var(--blue); font-weight: 900; font-size: 16px; text-decoration: none; }
+.tsub-team { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsub-team svg, .tsub-team img { flex: none; }
+.screen.tsub { padding-bottom: calc(28px + var(--safe-b)); }
+
 /* ===== v0.36: startscherm met de quote van de dag (v0.36.1: langer en aangekleed) ===== */
 .splash { position: fixed; inset: 0; z-index: 95; overflow: hidden; cursor: pointer; background: #0B1736; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; animation: spIn .35s ease both; -webkit-tap-highlight-color: transparent; }
 .sp-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; opacity: 0; transform-origin: 42% 38%; transition: opacity .5s ease; }
@@ -3162,3 +3182,5 @@ html[data-zoomin] .gplan > *:nth-child(n+4) { animation-delay: .12s; }
 .reduce .splash.out { animation: spOut .2s ease forwards; }
 @media (prefers-reduced-motion: reduce) { .sp-streaks, .sp-pix, .sp-sheen { display: none; } .splash.loaded .sp-img, .sp-q .w, .sp-kick, .sp-q figcaption { animation: none; } .sp-q .w.hl { animation: none; background-size: 100% 100%; } }
 @media (orientation: landscape) and (max-height: 540px) { .sp-img { object-position: 50% 22%; } .sp-q { margin-bottom: calc(env(safe-area-inset-bottom) + 46px); } .sp-foot { bottom: calc(env(safe-area-inset-bottom) + 14px); } }
+/* smalle telefoon (iPhone SE): de spelerstegel zonder het grote icoon, zodat titel en aantal passen */
+@media (max-width: 360px) { .pl-ico { display: none; } .pltile { padding-left: 14px; } }

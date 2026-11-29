@@ -81,28 +81,31 @@ function PinPad({ title, sub, onComplete, onDone, footer }) {
   </div>`;
 }
 
-function PinScreen({ children }) {
+function PinScreen({ children, back = '#/team' }) {
   return html`<main class="pinscreen">
     <div class="pin-bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
-    <div class="pin-top"><a class="pin-back" href="#/team" aria-label="Terug"><${Icon} name="back" /></a></div>
+    <div class="pin-top"><a class="pin-back" href=${back} aria-label="Terug"><${Icon} name="back" /></a></div>
     ${children}
   </main>`;
 }
 
-export function Spelers({ state }) {
+export function Spelers({ state, sub = null }) {
   const team = activeTeam(state);
   const [, force] = useState(0);
-  const [stage, setStage] = useState(null); // instellen: { first }
+  // vanuit Instellingen → Pincode wijzigen (#/spelers/pin): eerst ontgrendelen, dan meteen de nieuwe pincode
+  const viaPin = sub === 'pin';
+  const [stage, setStage] = useState(() => (viaPin && state.pinHash && Date.now() < unlockedUntil ? { change: true } : null)); // instellen: { first }
   const newHash = useRef(null);
   const [edit, setEdit] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const unlocked = state.pinHash && Date.now() < unlockedUntil;
 
-  const back = html`<a class="iconbtn" href="#/team" aria-label="Terug"><${Icon} name="back" /></a>`;
+  const backTo = viaPin ? '#/instellingen' : '#/team';
+  const back = html`<a class="iconbtn" href=${backTo} aria-label="Terug"><${Icon} name="back" /></a>`;
 
   if (!state.pinHash || stage && stage.change) {
     const second = !!(stage && stage.first);
-    return html`<${PinScreen}>
+    return html`<${PinScreen} back=${backTo}>
       <${PinPad} key=${second ? 'b' : 'a'}
         title=${second ? 'Herhaal de pincode' : (stage && stage.change ? 'Nieuwe pincode' : 'Kies een pincode')}
         sub=${second ? 'Nog een keer, ter controle.' : '4 cijfers. Zo zien de spelers (en anderen) de beoordelingen niet.'}
@@ -113,15 +116,15 @@ export function Spelers({ state }) {
           newHash.current = await hashPin(pin);
           return 'ok';
         }}
-        onDone=${() => { const h = newHash.current; unlockedUntil = Date.now() + 15 * 60 * 1000; update((d) => { d.pinHash = h; }); setStage(null); toast('Pincode ingesteld'); }} />
+        onDone=${() => { const h = newHash.current; unlockedUntil = Date.now() + 15 * 60 * 1000; update((d) => { d.pinHash = h; }); setStage(null); toast('Pincode ingesteld'); if (viaPin) location.hash = '#/instellingen'; }} />
     </${PinScreen}>`;
   }
 
   if (!unlocked) {
-    return html`<${PinScreen}>
-      <${PinPad} title="Spelers en beoordeling" sub="Voer je pincode in"
+    return html`<${PinScreen} back=${backTo}>
+      <${PinPad} title=${viaPin ? 'Huidige pincode' : 'Spelers en beoordeling'} sub=${viaPin ? 'Eerst je huidige pincode, dan kies je een nieuwe' : 'Voer je pincode in'}
         onComplete=${async (pin) => ((await hashPin(pin)) === state.pinHash ? 'ok' : { error: 'Onjuiste pincode' })}
-        onDone=${() => { unlockedUntil = Date.now() + 15 * 60 * 1000; force((x) => x + 1); }}
+        onDone=${() => { unlockedUntil = Date.now() + 15 * 60 * 1000; if (viaPin) setStage({ change: true }); else force((x) => x + 1); }}
         footer=${html`<button type="button" class="pin-key text small" data-press="none" onClick=${() => setConfirm({
           title: 'Pincode vergeten?', text: 'Je kunt een nieuwe pincode kiezen. Dan worden alle beoordelingen en voorkeursposities gewist; namen en wedstrijden blijven.', yes: 'Wissen en nieuwe pincode', danger: true,
           run: () => update((d) => { d.pinHash = null; for (const t of d.teams) for (const p of t.players) { p.kracht = 50; p.prefs = []; p.strengths = []; } })

@@ -9,7 +9,7 @@ import { compute } from '../compute.js';
 import { scheduleRefresh } from '../refresh.js';
 import { pinOpenUntil } from './spelers.js';
 
-export const APP_VERSION = '0.36.1';
+export const APP_VERSION = '0.37.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -187,7 +187,7 @@ function DemoSheet({ onStart, onClose, own }) {
   </${Sheet}>`;
 }
 
-export function Team({ state }) {
+export function Team({ state, sub = null }) {
   const team = activeTeam(state);
   const r = team.rules;
   const running = currentMatch(state);
@@ -195,8 +195,6 @@ export function Team({ state }) {
   const [confirm, setConfirm] = useState(null);
   const pw = periodWord(team);
   const [more, setMore] = useState(false);
-  const [dev, setDev] = useState(devicePrefs());
-  useEffect(() => onDevicePrefs((p) => setDev({ ...p })), []);
   const prof = profileOf(r);
   const squad = team.players.filter((p) => p.active !== false).map((p) => p.id);
   const squadKeeper = team.keeper ? suggestKeeper(team, squad, {}) : null;
@@ -270,95 +268,26 @@ export function Team({ state }) {
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
   };
   const askReset = () => setConfirm({ title: 'Demoteam herstellen?', text: 'Spelers, instellingen en oefenwedstrijden van het demoteam gaan terug naar het begin.', yes: 'Herstellen', run: () => { update((d) => resetDemo(d, team.id)); scheduleRefresh({ force: true }); toast('Demoteam hersteld'); } });
-  const askDrop = () => setConfirm({ title: 'Demoteam weghalen?', text: 'De oefenwedstrijden gaan ook weg. Terugzetten kan altijd bij De app delen.', yes: 'Weghalen', danger: true, run: () => { update((d) => dropTeam(d, team.id)); toast('Demoteam weggehaald'); } });
-  const showDemo = () => { haptic('select'); update((d) => addDemo(d)); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); } };
+  const askDrop = () => setConfirm({ title: 'Demoteam weghalen?', text: 'De oefenwedstrijden gaan ook weg. Terugzetten kan altijd bij Instellingen → De app delen.', yes: 'Weghalen', danger: true, run: () => { update((d) => dropTeam(d, team.id)); toast('Demoteam weggehaald'); } });
   const fresh = !team.demo && team.players.length === 0;
   const named = team.name !== 'Mijn team' && team.name !== 'Nieuw team';
 
-  const download = () => {
-    const blob = new Blob([exportData()], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'spabo-coach-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    update((d) => { d.lastBackupAt = Date.now(); });
-  };
-  // wanneer was de laatste back-up (alles staat alleen op deze telefoon)
-  const bk = state.lastBackupAt ? Math.floor((Date.now() - state.lastBackupAt) / 864e5) : null;
-  const bkText = bk == null ? 'Nog nooit een back-up gemaakt' : bk === 0 ? 'Laatste back-up: vandaag' : bk === 1 ? 'Laatste back-up: gisteren' : `Laatste back-up: ${bk} dagen geleden`;
-  const bkWarn = (bk == null || bk > 14) && state.matches.some((m) => m.finished);
-  const upload = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    file.text().then((txt) => {
-      setConfirm({ title: 'Back-up terugzetten?', text: 'Alles op deze telefoon wordt vervangen door de back-up.', yes: 'Terugzetten', danger: true, run: () => {
-        try { importData(txt); toast('Back-up teruggezet'); } catch (err) { toast(err.message || 'Dit bestand herken ik niet'); }
-      } });
-    });
-    e.target.value = '';
-  };
   const pickLogo = (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     readLogo(file).then((url) => { set((t) => { t.logo = url; }); toast('Logo ingesteld'); }).catch(() => toast('Dit plaatje kan ik niet lezen'));
     e.target.value = '';
   };
-
-  // uitlegpagina (installeren en tips) delen met een nieuwe coach
-  const shareGuide = async () => {
-    const url = new URL('installeren.html', location.href.split('#')[0]).href;
-    const text = 'SpaBo Coach: zo zet je de app op je telefoon en zo begin je. Eerst even bondscoach spelen? Het demoteam staat klaar: Pirmin op doel, Yibbi op het middenveld en Duco in de spits. Jij bepaalt wie er naar de bank gaat.';
-    try { if (navigator.share) { await navigator.share({ title: 'SpaBo Coach installeren', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text + ' ' + url); toast('Link gekopieerd · plak hem in een bericht'); } catch (e) { toast(url); }
+  const stLabel = (v) => ((STANDS.find((x) => x[0] === v) || [null, ''])[1] || '').toLowerCase();
+  const profLabel = prof === 'eigen' ? 'eigen instellingen' : PROFILES[prof] ? PROFILES[prof].label : '';
+  const sums = {
+    spelvorm: `${team.type === 'zaal' ? 'Zaal' : 'Veld'} · ${F}${team.keeper ? ' + keeper' : ' veldspelers'} · ${fKey(team.lines)} · ${team.periods}× ${team.periodMin} min`,
+    wisselen: `${r.planMode === 'eigen' ? 'Zelf plannen' : 'Autopilot'} · ${profLabel}${team.defaultProfile && team.defaultProfile === prof ? ' (vast)' : ''}`,
+    opstelling: r.autoStand ? `Volgt de stand · achter: ${stLabel(r.standAchter)}, voor: ${stLabel(r.standVoor)}` : 'Volgt de stand niet'
   };
-  return html`<main class="screen with-tabs">
-    <div class="topbar">
-      ${state.teams.length > 1
-        ? html`<select class="input" style="width:auto;height:40px" value=${team.id} aria-label="Team kiezen" onChange=${(e) => update((d) => { d.activeTeamId = e.target.value; })}>
-            ${state.teams.map((t) => html`<option value=${t.id}>${t.name}</option>`)}
-          </select>`
-        : html`<span class="badge">${team.name}</span>`}
-      <button type="button" class="link" onClick=${() => update((d) => { const t = newTeam('Nieuw team', false); d.teams.push(t); d.activeTeamId = t.id; })}><${Icon} name="plus" size=${16} /> Team</button>
-    </div>
-    <h1 class="h1">Team instellen</h1>
 
-    ${team.demo && html`<section class="card demo-card">
-      <div class="dm-top"><${TeamBadge} team=${team} size=${44} /><div class="col" style="gap:2px"><b>Dit is het demoteam</b><span>Oefen gerust: zet Duco op de bank of Yibbi voorin. Je eigen team blijft er los van.</span></div></div>
-      <button type="button" class="btn primary block" onClick=${startOwn}>${own ? 'Naar ' + own.name : 'Start mijn eigen team'}</button>
-      <div class="dm-links"><button type="button" class="link" onClick=${() => { haptic('select'); setDemoInfo(true); }}>Hoe begin ik?</button><button type="button" class="link" onClick=${askReset}>Herstellen</button>${state.teams.length > 1 && html`<button type="button" class="link dm-drop" onClick=${askDrop}>Weghalen</button>`}</div>
-    </section>`}
-    ${fresh && html`<section class="card start-card">
-      <span class="h2">Zo begin je</span>
-      <ol class="st-steps">
-        <li class=${named ? 'done' : ''}><i>${named ? html`<${Icon} name="check" size=${14} />` : '1'}</i><span><b>Geef je team een naam</b>verderop bij Team</span></li>
-        <li><i>2</i><span><b>Voeg je spelers toe</b>met de tegel hieronder, achter een pincode</span></li>
-        <li><i>3</i><span><b>Spelvorm en wissels</b>verderop op deze pagina</span></li>
-      </ol>
-    </section>`}
-    <${PlayersTile} team=${team} state=${state} />
-
-    <section class="card">
-      <span class="h2">Team</span>
-      <div class="row" style="gap:14px">
-        <${TeamBadge} team=${team} size=${64} />
-        <div class="col grow">
-          <label class="label" for="tname">Naam</label>
-          <input id="tname" class="input" value=${team.name} maxLength="30" onChange=${(e) => set((t) => { t.name = e.target.value.trim() || t.name; })} />
-        </div>
-      </div>
-      <div class="row">
-        <label class="btn plain grow" style="cursor:pointer">${team.logo ? 'Ander logo' : 'Logo kiezen'}<input type="file" accept="image/*" class="sr" onChange=${pickLogo} /></label>
-        ${team.logo
-          ? html`<button type="button" class="btn plain" onClick=${() => set((t) => { delete t.logo; })}>Weghalen</button>`
-          : html`<input class="input" style="width:96px" maxLength="4" aria-label="Afkorting op het logo" placeholder="SB" value=${team.short || ''} onChange=${(e) => set((t) => { t.short = e.target.value.trim(); })} />`}
-      </div>
-      <span class="small">Het logo zie je als je een doelpunt invoert. Het blijft op deze telefoon.</span>
-    </section>
-
-    <section class="card">
-      <span class="h2">Spelvorm</span>
+  // ---------- onderdelen (op een eigen scherm) ----------
+  const spelvorm = html`<section class="card">
       ${locked && html`<span class="small" style="color:var(--ink)">Tijdens een wedstrijd kun je de spelvorm niet aanpassen.</span>`}
       <fieldset disabled=${locked} style="border:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">
         <${Seg} label="Veld of zaal" value=${team.type} onChange=${(v) => set((t) => { t.type = v; const f = t.lines.A + t.lines.M + t.lines.V; t.rules.perMoment = v === 'zaal' ? Math.min(5, f) : 1; })} options=${[['veld', 'Veld'], ['zaal', 'Zaal']]} />
@@ -381,16 +310,17 @@ export function Team({ state }) {
         <${Setting} title="Aantal periodes" sub=${team.periods === 2 ? 'helften' : team.periods === 4 ? 'kwarten' : 'periodes'}><${Stepper} label="Aantal periodes" value=${team.periods} min=${1} max=${4} onChange=${(v) => set((t) => { t.periods = v; })} /></${Setting}>
         <${Setting} title="Minuten per periode"><${Stepper} label="Minuten per periode" value=${team.periodMin} min=${5} max=${45} onChange=${(v) => set((t) => { t.periodMin = v; })} /></${Setting}>
       </fieldset>
-    </section>
+    </section>`;
 
-    <section class="card">
-      <span class="h2">Wisselen</span>
+  const wisselen = html`<section class="card">
       <span class="label">Nieuwe wedstrijd begint met</span>
       <${Seg} label="Nieuwe wedstrijd begint met" value=${r.planMode === 'eigen' ? 'eigen' : 'app'} onChange=${(v) => setRule('planMode', v)} options=${[['app', 'Autopilot'], ['eigen', 'Zelf plannen']]} />
       <span class="small">${r.planMode === 'eigen'
         ? 'Je legt per wedstrijd zelf de puzzel op het liniebord: startopstelling, dan wie waar speelt per blok. De app rekent mee en kan een voorzet doen.'
         : 'De app maakt het plan volgens de instellingen hieronder. Per wedstrijd kun je ook zelf plannen.'}</span>
-      <span class="label">Wisselprofiel</span>
+    </section>
+    <section class="card">
+      <span class="h2">Wisselprofiel</span>
       <span class="sub">Kies hoe je wilt wisselen. De app rekent het door voor je ${squad.length} spelers, en per wedstrijd opnieuw met wie er is. Op het wedstrijdscherm wissel je het profiel per wedstrijd; dat staat hier dan ook aan.</span>
       <span class=${'prof-defnote' + (team.defaultProfile ? ' set' : '')}><${Icon} name="pin" size=${14} />${team.defaultProfile
         ? html`<span>Een nieuwe wedstrijd begint met <b>${PROFILES[team.defaultProfile].label}</b>.</span>`
@@ -438,10 +368,9 @@ export function Team({ state }) {
           <span class="small">${preview.turns}${!preview.ok ? ' · niet alles past precies, dit is de eerlijkste verdeling' : ''}</span>
         </div>`}
       </div></${Reveal}>
-    </section>
+    </section>`;
 
-    <section class="card">
-      <span class="h2">Opstelling en stand</span>
+  const opstelling = html`<section class="card">
       <${Setting} title="Opstelling volgt de stand" sub="Past de stand automatisch aan bij een goal"><${Switch} label="Opstelling volgt de stand" on=${r.autoStand} onChange=${(v) => setRule('autoStand', v)} /></${Setting}>
       <${Reveal} open=${!!r.autoStand}><div class="col" style="gap:10px">
         <span class="label">Bij achterstand</span>
@@ -452,12 +381,131 @@ export function Team({ state }) {
         <${Seg} label="Bij voorsprong" value=${r.standVoor} onChange=${(v) => setRule('standVoor', v)} options=${STANDS} />
       </div></${Reveal}>
       <span class="small">Verdedigen: sterkere wissels achterin. Aanvallen: sterkere wissels voorin. Het midden blijft altijd sterk.</span>
+    </section>`;
+
+  const confirmEl = confirm && html`<${Confirm} title=${confirm.title} text=${confirm.text} yes=${confirm.yes} danger=${confirm.danger} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`;
+  const SUBS = { spelvorm: ['Spelvorm', spelvorm], wisselen: ['Wisselen', wisselen], opstelling: ['Opstelling en stand', opstelling] };
+  if (sub && SUBS[sub]) {
+    return html`<main class="screen tsub">
+      <div class="topbar"><a class="backlink" href="#/team"><${Icon} name="back" size=${20} /> Team</a><span class="tsub-team"><${TeamBadge} team=${team} size=${26} />${team.name}</span></div>
+      <h1 class="h1">${SUBS[sub][0]}</h1>
+      ${SUBS[sub][1]}
+      ${confirmEl}
+    </main>`;
+  }
+
+  // ---------- overzicht ----------
+  const Row = ({ to, icon, title, sum }) => html`<a class="trow" href=${'#/team/' + to} onClick=${() => haptic('select')}>
+    <span class="trow-ic" aria-hidden="true"><${Icon} name=${icon} size=${20} /></span>
+    <span class="trow-t"><b>${title}</b><small>${sum}</small></span>
+    <span class="trow-go" aria-hidden="true"><${Icon} name="chev" size=${18} /></span>
+  </a>`;
+  return html`<main class="screen with-tabs">
+    <div class="topbar">
+      ${state.teams.length > 1
+        ? html`<select class="input" style="width:auto;height:40px;max-width:58%" value=${team.id} aria-label="Team kiezen" onChange=${(e) => update((d) => { d.activeTeamId = e.target.value; })}>
+            ${state.teams.map((t) => html`<option value=${t.id}>${t.name}</option>`)}
+          </select>`
+        : html`<span class="badge">${team.name}</span>`}
+      <span class="row" style="gap:6px">
+        <button type="button" class="link" onClick=${() => update((d) => { const t = newTeam('Nieuw team', false); d.teams.push(t); d.activeTeamId = t.id; })}><${Icon} name="plus" size=${16} /> Team</button>
+        <a class="iconbtn gearbtn" href="#/instellingen" aria-label="Instellingen" onClick=${() => haptic('select')}><${Icon} name="gear" size=${22} /></a>
+      </span>
+    </div>
+    <h1 class="h1">Team</h1>
+
+    ${team.demo && html`<section class="card demo-card">
+      <div class="dm-top"><${TeamBadge} team=${team} size=${44} /><div class="col" style="gap:2px"><b>Dit is het demoteam</b><span>Oefen gerust: zet Duco op de bank of Yibbi voorin. Je eigen team blijft er los van.</span></div></div>
+      <button type="button" class="btn primary block" onClick=${startOwn}>${own ? 'Naar ' + own.name : 'Start mijn eigen team'}</button>
+      <div class="dm-links"><button type="button" class="link" onClick=${() => { haptic('select'); setDemoInfo(true); }}>Hoe begin ik?</button><button type="button" class="link" onClick=${askReset}>Herstellen</button>${state.teams.length > 1 && html`<button type="button" class="link dm-drop" onClick=${askDrop}>Weghalen</button>`}</div>
+    </section>`}
+    ${fresh && html`<section class="card start-card">
+      <span class="h2">Zo begin je</span>
+      <ol class="st-steps">
+        <li class=${named ? 'done' : ''}><i>${named ? html`<${Icon} name="check" size=${14} />` : '1'}</i><span><b>Geef je team een naam</b>hieronder bij Naam</span></li>
+        <li><i>2</i><span><b>Voeg je spelers toe</b>met de tegel hieronder, achter een pincode</span></li>
+        <li><i>3</i><span><b>Spelvorm en wissels</b>tik ze verderop aan</span></li>
+      </ol>
+    </section>`}
+    <${PlayersTile} team=${team} state=${state} />
+
+    <section class="card tlist">
+      <${Row} to="spelvorm" icon="field" title="Spelvorm" sum=${sums.spelvorm + (locked ? ' · vast tijdens de wedstrijd' : '')} />
+      <${Row} to="wisselen" icon="swaparrows" title="Wisselen" sum=${sums.wisselen} />
+      <${Row} to="opstelling" icon="shield" title="Opstelling en stand" sum=${sums.opstelling} />
+      <div class="trow trow-sw">
+        <span class="trow-ic" aria-hidden="true"><${Icon} name="clock" size=${20} /></span>
+        <span class="trow-t"><b>Keepertijd telt mee</b><small>${r.keeperCounts ? 'Keepen telt als speeltijd' : 'Keepen telt niet als speeltijd'}</small></span>
+        <${Switch} label="Keepertijd telt mee" on=${r.keeperCounts} onChange=${(v) => setRule('keeperCounts', v)} />
+      </div>
     </section>
 
     <section class="card">
-      <span class="h2">Overzichten</span>
-      <${Setting} title="Keepertijd telt mee" sub="Uit: keepertijd telt niet als speeltijd"><${Switch} label="Keepertijd telt mee" on=${r.keeperCounts} onChange=${(v) => setRule('keeperCounts', v)} /></${Setting}>
+      <div class="row" style="gap:14px">
+        <${TeamBadge} team=${team} size=${64} />
+        <div class="col grow">
+          <label class="label" for="tname">Naam</label>
+          <input id="tname" class="input" value=${team.name} maxLength="30" onChange=${(e) => set((t) => { t.name = e.target.value.trim() || t.name; })} />
+        </div>
+      </div>
+      <div class="row">
+        <label class="btn plain grow" style="cursor:pointer">${team.logo ? 'Ander logo' : 'Logo kiezen'}<input type="file" accept="image/*" class="sr" onChange=${pickLogo} /></label>
+        ${team.logo
+          ? html`<button type="button" class="btn plain" onClick=${() => set((t) => { delete t.logo; })}>Weghalen</button>`
+          : html`<input class="input" style="width:96px" maxLength="4" aria-label="Afkorting op het logo" placeholder="SB" value=${team.short || ''} onChange=${(e) => set((t) => { t.short = e.target.value.trim(); })} />`}
+      </div>
+      <span class="small">Het logo zie je als je een doelpunt invoert. Het blijft op deze telefoon.</span>
     </section>
+
+    ${state.teams.length > 1 && html`<button type="button" class="link danger tdel" onClick=${() => setConfirm({ title: 'Team ' + team.name + ' verwijderen?', text: 'De spelers en wedstrijden van dit team worden ook verwijderd.', yes: 'Verwijderen', danger: true, run: () => update((d) => dropTeam(d, team.id)) })}>Team ${team.name} verwijderen</button>`}
+
+    <a class="tset" href="#/instellingen" onClick=${() => haptic('select')}><${Icon} name="gear" size=${18} /> Instellingen van de app <span class="small">telefoon, back-up, pincode, delen, versie ${APP_VERSION}</span></a>
+
+    ${demoInfo && html`<${DemoSheet} own=${own} onStart=${startOwn} onClose=${closeDemo} />`}
+    ${confirmEl}
+  </main>`;
+}
+
+// ---------- Instellingen: alles wat voor de hele app en deze telefoon geldt ----------
+export function Instellingen({ state }) {
+  const [confirm, setConfirm] = useState(null);
+  const [dev, setDev] = useState(devicePrefs());
+  useEffect(() => onDevicePrefs((p) => setDev({ ...p })), []);
+  const download = () => {
+    const blob = new Blob([exportData()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'spabo-coach-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    update((d) => { d.lastBackupAt = Date.now(); });
+  };
+  // wanneer was de laatste back-up (alles staat alleen op deze telefoon)
+  const bk = state.lastBackupAt ? Math.floor((Date.now() - state.lastBackupAt) / 864e5) : null;
+  const bkText = bk == null ? 'Nog nooit een back-up gemaakt' : bk === 0 ? 'Laatste back-up: vandaag' : bk === 1 ? 'Laatste back-up: gisteren' : `Laatste back-up: ${bk} dagen geleden`;
+  const bkWarn = (bk == null || bk > 14) && state.matches.some((m) => m.finished);
+  const upload = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    file.text().then((txt) => {
+      setConfirm({ title: 'Back-up terugzetten?', text: 'Alles op deze telefoon wordt vervangen door de back-up.', yes: 'Terugzetten', danger: true, run: () => {
+        try { importData(txt); toast('Back-up teruggezet'); } catch (err) { toast(err.message || 'Dit bestand herken ik niet'); }
+      } });
+    });
+    e.target.value = '';
+  };
+  // uitlegpagina (installeren en tips) delen met een nieuwe coach
+  const shareGuide = async () => {
+    const url = new URL('installeren.html', location.href.split('#')[0]).href;
+    const text = 'SpaBo Coach: zo zet je de app op je telefoon en zo begin je. Eerst even bondscoach spelen? Het demoteam staat klaar: Pirmin op doel, Yibbi op het middenveld en Duco in de spits. Jij bepaalt wie er naar de bank gaat.';
+    try { if (navigator.share) { await navigator.share({ title: 'SpaBo Coach installeren', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text + ' ' + url); toast('Link gekopieerd · plak hem in een bericht'); } catch (e) { toast(url); }
+  };
+  const showDemo = () => { haptic('select'); update((d) => addDemo(d)); location.hash = '#/team'; };
+  return html`<main class="screen tsub">
+    <div class="topbar"><a class="backlink" href="#/team"><${Icon} name="back" size=${20} /> Team</a></div>
+    <h1 class="h1">Instellingen</h1>
 
     <section class="card">
       <span class="h2">Deze telefoon</span>
@@ -468,12 +516,18 @@ export function Team({ state }) {
     </section>
 
     <section class="card">
+      <span class="h2">Pincode</span>
+      <${Setting} title=${state.pinHash ? 'Pincode staat aan' : 'Nog geen pincode'} sub="Speelkracht en voorkeursposities staan achter de pincode. Voor alle teams op deze telefoon.">
+        <a class="btn plain" style="text-decoration:none;min-height:40px;padding:0 14px" href=${state.pinHash ? '#/spelers/pin' : '#/spelers'}>${state.pinHash ? 'Wijzigen' : 'Instellen'}</a>
+      </${Setting}>
+    </section>
+
+    <section class="card">
       <span class="h2">Gegevens</span>
-      <span class="small">Alles staat nu alleen op deze telefoon. Maak af en toe een back-up, bijvoorbeeld naar je bestanden of mail.</span>
+      <span class="small">Alles staat alleen op deze telefoon. Maak af en toe een back-up, bijvoorbeeld naar je bestanden of mail.</span>
       <span class=${'bk-when' + (bkWarn ? ' warn' : '')}>${bkText}</span>
       <button type="button" class="btn plain block" onClick=${download}>Back-up maken</button>
       <label class="btn plain block" style="cursor:pointer">Back-up terugzetten<input type="file" accept="application/json,.json" class="sr" onChange=${upload} /></label>
-      ${state.teams.length > 1 && html`<button type="button" class="btn danger block" onClick=${() => setConfirm({ title: 'Team ' + team.name + ' verwijderen?', text: 'De spelers en wedstrijden van dit team worden ook verwijderd.', yes: 'Verwijderen', danger: true, run: () => update((d) => dropTeam(d, team.id)) })}>Team verwijderen</button>`}
     </section>
 
     <section class="card">
@@ -499,8 +553,6 @@ export function Team({ state }) {
         ? html`<button type="button" class="link" onClick=${() => location.reload()}>Nieuwe versie klaar · Vernieuwen</button>`
         : html`<${UpdateCheck} />`}
     </footer>
-
-    ${demoInfo && html`<${DemoSheet} own=${own} onStart=${startOwn} onClose=${closeDemo} />`}
     ${confirm && html`<${Confirm} title=${confirm.title} text=${confirm.text} yes=${confirm.yes} danger=${confirm.danger} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`}
   </main>`;
 }

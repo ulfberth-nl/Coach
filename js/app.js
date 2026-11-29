@@ -6,7 +6,7 @@ import { Wedstrijd } from './screens/wedstrijd.js';
 import { Plan } from './screens/plan.js';
 import { Afloop } from './screens/afloop.js';
 import { Seizoen } from './screens/seizoen.js';
-import { Team } from './screens/team.js';
+import { Team, Instellingen } from './screens/team.js';
 import { Spelers } from './screens/spelers.js';
 import { Splash, splashDue, markSplashSeen } from './splash.js';
 import { getState } from './store.js';
@@ -17,7 +17,8 @@ const TABS = { '': 0, seizoen: 1, team: 2 };
 function kindOf(a, b) {
   const x = a[0] || '', y = b[0] || '';
   if (a.join('/') === b.join('/')) return null;
-  if (x === y) return 'fade';
+  // binnen een tabblad een laag dieper (Team → Spelvorm) of terug
+  if (x === y) return b.length > a.length ? 'push' : b.length < a.length ? 'pop' : 'fade';
   const xt = x in TABS, yt = y in TABS;
   if (xt && yt) return TABS[y] > TABS[x] ? 'tab-r' : 'tab-l';
   if (xt && !yt) return 'push';
@@ -73,7 +74,7 @@ function App() {
   const [splash, setSplash] = useState(() => splashDue(state));
   useEffect(() => {
     const vis = () => { if (document.visibilityState === 'visible' && splashDue(getState())) setSplash(true); };
-    const now = () => setSplash(true); // Team → 'Bekijk die van vandaag'
+    const now = () => setSplash(true); // Instellingen → 'Bekijk die van vandaag'
     document.addEventListener('visibilitychange', vis);
     window.addEventListener('spabo-splash', now);
     return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('spabo-splash', now); };
@@ -86,8 +87,9 @@ function App() {
     case 'plan': screen = html`<${Plan} state=${state} />`; break;
     case 'afloop': screen = html`<${Afloop} state=${state} matchId=${r1} />`; break;
     case 'seizoen': screen = html`<${Seizoen} state=${state} />`; tab = 'seizoen'; break;
-    case 'team': screen = html`<${Team} state=${state} />`; tab = 'team'; break;
-    case 'spelers': screen = html`<${Spelers} state=${state} />`; break;
+    case 'team': screen = html`<${Team} state=${state} sub=${r1 || null} />`; tab = r1 ? null : 'team'; break;
+    case 'spelers': screen = html`<${Spelers} state=${state} sub=${r1 || null} />`; break;
+    case 'instellingen': screen = html`<${Instellingen} state=${state} />`; break;
     // voorbereiden: geen menubalk maar een dock naast de startknop, zodat het veld groter kan
     default: screen = html`<${Wedstrijd} state=${state} />`; tab = liveNow || (cur && !cur.started && !cur.finished) ? null : 'wedstrijd';
   }

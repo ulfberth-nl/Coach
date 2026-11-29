@@ -12,7 +12,19 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 - **Gegevens blijven op de telefoon.** Er is geen server; spelers, beoordelingen en wedstrijden staan alleen in de opslag van de browser op de eigen telefoon.
 - **Zorgvuldig met kinderen.** Gebruik voornamen, houd de beoordelingen voor de staf en volg de privacyregels van de club.
 
-In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), onderaan de Team-pagina (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
+In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), bij Instellingen (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
+
+## Team en Instellingen (v0.37)
+
+- **Team** (tabblad) gaat over het actieve team: bovenin de teamkeuze, *+ Team* en het tandwiel. Daaronder (eventueel) de demobalk of *Zo begin je*, de tegel *Spelers en beoordeling*, en een lijst met per onderdeel één regel met een samenvatting:
+  - **Spelvorm** › bijv. *Veld · 5 + keeper · 2-1-2 · 2× 25 min* (tijdens een wedstrijd: *vast tijdens de wedstrijd*);
+  - **Wisselen** › bijv. *Autopilot · In balans (vast)*: waarmee een nieuwe wedstrijd begint, de wisselprofielen met speld, nieuwe opstelling na de rust en de eigen instellingen;
+  - **Opstelling en stand** › bijv. *Volgt de stand · achter: verdedigen, voor: balans*;
+  - **Keepertijd telt mee** staat als schakelaar direct in de lijst (één instelling, geen eigen scherm).
+
+  Daaronder naam en logo, *Team … verwijderen* (als er meer teams zijn) en een link naar Instellingen. Een onderdeel opent als eigen scherm (#/team/spelvorm, #/team/wisselen, #/team/opstelling) met *‹ Team* linksboven en het team rechtsboven; de overgang is een iOS-push, terug een pop. Daar is de menubalk weg, net als bij Spelers.
+- **Instellingen** (tandwiel, #/instellingen) gaat over de app en deze telefoon: *Deze telefoon* (tikje, klikgeluid, minder beweging, quote van de dag), *Pincode* (instellen, of wijzigen: #/spelers/pin vraagt eerst de huidige pincode als het slot dicht is en gaat daarna terug naar Instellingen), *Gegevens* (back-up), *De app delen* (uitleglink, demoteam toevoegen) en *Over deze app* met de versie en *Zoek nu*.
+- Het profielvenster op het wedstrijdscherm linkt naar *Team → Wisselen* (die link deed eerder niets: het venster sloot voordat de link kon werken).
 
 ## Startscherm: quote van de dag (v0.36)
 
@@ -22,7 +34,7 @@ Eén keer per dag bij het openen (ook als de app de volgende dag uit de achtergr
 
 - **Quotes** (js/quotes.js): 64 eigen, over-de-top inspirerende zinnen, bijna grappig, zonder scheldwoorden, met verzonnen bronnen (*de hockeygoden*, *een wijze pion*, *de sloot naast veld 3*). De datum kiest de quote: iedereen ziet dezelfde, en pas na de hele lijst komt er een terug. Aanvullen kan onderaan de lijst. Test: tests/quotes.test.mjs.
 - **Niet** de allereerste keer (dan *Goed om te weten*), niet tijdens een lopende wedstrijd, niet in automatische tests. Bij Minder beweging zonder zoom en schuiven.
-- **Team → Deze telefoon → Quote van de dag:** aan/uit (apparaatvoorkeur `splash`, gezien op `splashDay`), met *Bekijk die van vandaag*.
+- **Instellingen → Deze telefoon → Quote van de dag:** aan/uit (apparaatvoorkeur `splash`, gezien op `splashDay`), met *Bekijk die van vandaag*.
 - De plaat toont het clubshirt met embleem; dat staat bewust in de openbare repo (keuze Raymond, uitzondering op 'geen logo in de repo').
 
 ## Bladeren: wissels vliegen van en naar de bank (v0.35)
@@ -56,7 +68,7 @@ Een nieuwe installatie opent met het **Demoteam Oranje**: negen voornamen uit de
 3. Kies de branch **main** en de map **/ (root)**, en klik op **Save**.
 4. Na een minuut staat de app op `https://<jouw-account>.github.io/<repository>/`.
 
-- **Bijwerken naar een nieuwe versie (v0.31.4):** de app zoekt naar een nieuwe versie bij het opstarten, elke keer dat hij weer in beeld komt (een iPhone houdt een web-app vaak in het geheugen) en elk half uur. Een nieuwe versie haalt zijn bestanden altijd vers van de server binnen (`cache: 'reload'` in sw.js, `updateViaCache: 'none'` bij het registreren); eerder kon een update in de eerste minuten na publicatie nog oude bestanden uit de browsercache meenemen. Onderaan de Team-pagina staat *Zoek nu*; is er een nieuwe versie, dan verschijnt *Nieuwe versie klaar · Vernieuwen*.
+- **Bijwerken naar een nieuwe versie (v0.31.4):** de app zoekt naar een nieuwe versie bij het opstarten, elke keer dat hij weer in beeld komt (een iPhone houdt een web-app vaak in het geheugen) en elk half uur. Een nieuwe versie haalt zijn bestanden altijd vers van de server binnen (`cache: 'reload'` in sw.js, `updateViaCache: 'none'` bij het registreren); eerder kon een update in de eerste minuten na publicatie nog oude bestanden uit de browsercache meenemen. Onderaan Instellingen staat *Zoek nu*; is er een nieuwe versie, dan verschijnt *Nieuwe versie klaar · Vernieuwen*.
 
 ## Op je iPhone zetten
 
@@ -64,7 +76,7 @@ Een nieuwe installatie opent met het **Demoteam Oranje**: negen voornamen uit de
 2. Tik op **•••** naast de adresbalk → **Deel** (op iOS 18 of eerder: het deel-icoon onderin) → **Toon meer** → **Zet op beginscherm**, laat **Open als webapp** aan en tik **Voeg toe**.
 3. Open de app voortaan via het icoon: dan draait hij schermvullend en werkt hij ook zonder bereik.
 
-**Uitleg om te delen (v0.26):** `installeren.html` (bijv. `https://<jouw-account>.github.io/<repository>/installeren.html`) legt aan een nieuwe coach uit hoe je de app op je beginscherm zet (iPhone en Android), hoe je hem de eerste keer instelt en hoe een wedstrijddag gaat. Sinds v0.29 vooral in beeld: stappen als tegels met pictogrammen, vier kaarten voor de eerste keer (team, spelers met hun sterke punten, hoe je wilt wisselen, agenda en WhatsApp-berichten), twee schermafbeeldingen voor de wedstrijddag (Autopilot voorop, *Minder gedoe met wisselen, meer bezig met het spel*) en *Waarom deze app*. Schermafbeeldingen in `uitleg/` met voorbeeldnamen (*Speler 1* …), zonder logo of echte namen, zonder externe verbindingen. In de app: Team → *De app delen* deelt de link (of kopieert hem).
+**Uitleg om te delen (v0.26):** `installeren.html` (bijv. `https://<jouw-account>.github.io/<repository>/installeren.html`) legt aan een nieuwe coach uit hoe je de app op je beginscherm zet (iPhone en Android), hoe je hem de eerste keer instelt en hoe een wedstrijddag gaat. Sinds v0.29 vooral in beeld: stappen als tegels met pictogrammen, vier kaarten voor de eerste keer (team, spelers met hun sterke punten, hoe je wilt wisselen, agenda en WhatsApp-berichten), twee schermafbeeldingen voor de wedstrijddag (Autopilot voorop, *Minder gedoe met wisselen, meer bezig met het spel*) en *Waarom deze app*. Schermafbeeldingen in `uitleg/` met voorbeeldnamen (*Speler 1* …), zonder logo of echte namen, zonder externe verbindingen. In de app: Instellingen → *De app delen* deelt de link (of kopieert hem).
 
 Tip: zet tijdens de wedstrijd het geluid aan. Bij een wisselmoment piept de app en knippert het scherm oranje (een trilsignaal kan niet vanuit een webapp op een iPhone; Android trilt wel). Het scherm blijft aan zolang de wedstrijd loopt.
 
@@ -72,16 +84,16 @@ Tip: zet tijdens de wedstrijd het geluid aan. Bij een wisselmoment piept de app 
 
 - **Eén bewegingstaal:** vaste tempo's (tik 0,1 s, klein 0,25 s, scherm 0,45 s), weggaan gaat sneller dan binnenkomen, twee veren (zacht en speels).
 - **Indrukken:** elke knop en kaart wordt iets kleiner en donkerder als je hem aanraakt en veert terug bij loslaten. Begin je te scrollen, dan licht er niets op.
-- **Tikje bij tikken:** op een iPhone en op Android voel je een tikje bij knoppen, schakelaars en keuzes. Uit te zetten bij Team → Deze telefoon. Op de iPhone werkt dat zo: over elke knop ligt een onzichtbare iOS-schakelaar; jouw vinger zet hem om en iOS geeft het tikje (sinds iOS 26.5 mag een webpagina dat niet meer zelf doen). Daardoor voel je het bij tikken, niet bij vasthouden of slepen. Zet *Systeemhaptiek* aan bij Instellingen → Geluiden en voelbare feedback.
+- **Tikje bij tikken:** op een iPhone en op Android voel je een tikje bij knoppen, schakelaars en keuzes. Uit te zetten bij Instellingen → Deze telefoon. Op de iPhone werkt dat zo: over elke knop ligt een onzichtbare iOS-schakelaar; jouw vinger zet hem om en iOS geeft het tikje (sinds iOS 26.5 mag een webpagina dat niet meer zelf doen). Daardoor voel je het bij tikken, niet bij vasthouden of slepen. Zet *Systeemhaptiek* aan bij Instellingen → Geluiden en voelbare feedback.
 - **Schakelaar:** het bolletje rekt uit als je drukt en schiet verend naar de andere kant.
 - **− en +:** het getal rolt mee; vasthouden telt steeds sneller door; aan de grens schudt het getal 'nee'.
 - **Keuzebalk:** het blokje vloeit naar je keuze; je kunt er ook overheen vegen.
 - **Open- en dichtklappen:** instellingen die erbij komen (marge, maximaal op de bank, dominante rol, stand-opties) klappen soepel open en sneller weer dicht.
-- **Klikgeluid bij schuiven:** scrol je door de wissels in de tijdlijn, veeg je over een keuzebalk of sleep je de speelkracht-schuif, dan hoor je op de iPhone bij elk punt een zacht klikje (een tikje kan daar niet); Android trilt kort. Uit te zetten bij Team → Deze telefoon. Staat je iPhone op stil, dan hoor je het mogelijk niet.
+- **Klikgeluid bij schuiven:** scrol je door de wissels in de tijdlijn, veeg je over een keuzebalk of sleep je de speelkracht-schuif, dan hoor je op de iPhone bij elk punt een zacht klikje (een tikje kan daar niet); Android trilt kort. Uit te zetten bij Instellingen → Deze telefoon. Staat je iPhone op stil, dan hoor je het mogelijk niet.
 - **Altijd soepel:** een instelling verandert meteen op het scherm. Het rekenwerk (wedstrijdplan, wisselprofielen) doet de app in een aparte rekendraad zodra je even niets aanpast; tot die tijd blijven de vorige getallen staan.
 - **Schermovergangen** (iPhone met iOS 18 of nieuwer): tussen de tabbladen schuift het scherm in de richting van het tabblad; dieper gaan (Plan, Overzicht, Spelers) schuift erin zoals op een iPhone, terug schuift het weer weg. Bij de aftrap gaat het veld vloeiend over in het live-scherm en valt het scorebord erin; een uitslag groeit uit tot het overzicht van de wedstrijd. Oudere iPhones tonen het nieuwe scherm direct.
 - **Vensters:** het scherm erachter wijkt een stukje naar achteren, de inhoud komt rij voor rij binnen, en je sluit een venster door het omlaag te trekken (bovenaan of aan het handvat); trek je niet ver genoeg, dan veert het terug. Meldingen veeg je opzij of omlaag weg (niet tijdens de wedstrijd: daar tik je erdoorheen).
-- **Minder beweging:** staat *Beperk beweging* aan op je telefoon, of zet je *Minder beweging* aan bij Team → Deze telefoon, dan is alles rustig: geen veren, wiebels en zwevers.
+- **Minder beweging:** staat *Beperk beweging* aan op je telefoon, of zet je *Minder beweging* aan bij Instellingen → Deze telefoon, dan is alles rustig: geen veren, wiebels en zwevers.
 
 ## Eén Wedstrijd-scherm
 
@@ -238,13 +250,13 @@ Achter **LB · CV · RB** (linksback, centrale verdediger, rechtsback), midden *
 
 ## Gegevens en back-up
 
-- **Versie:** onderaan de Team-pagina (*SpaBo Coach · versie …*; staat er een nieuwe versie klaar, dan *Nieuwe versie klaar · Vernieuwen*) en onderin het ⋯-menu van het Wedstrijd-scherm.
-- **Laatste back-up:** bij Team → Gegevens staat wanneer je de laatste back-up maakte (oranje als het nooit gebeurde of langer dan 14 dagen geleden is).
+- **Versie:** onderaan Instellingen (*SpaBo Coach · versie …*; staat er een nieuwe versie klaar, dan *Nieuwe versie klaar · Vernieuwen*) en onderin het ⋯-menu van het Wedstrijd-scherm.
+- **Laatste back-up:** bij Instellingen → Gegevens staat wanneer je de laatste back-up maakte (oranje als het nooit gebeurde of langer dan 14 dagen geleden is).
 
 De app maakt geen verbinding met andere diensten: geen koppelingen, geen analytics, geen lettertypes of scripts van buitenaf. Alleen de bestanden van de app zelf worden (één keer) geladen en daarna bewaard voor gebruik zonder bereik.
 
 
-Alles staat in de browser van de telefoon. Maak af en toe een back-up via **Team → Back-up maken** (een JSON-bestand) en zet hem terug via **Back-up terugzetten**. In stap 2 komt opslag in een eigen database, zodat twee coaches tegelijk kunnen werken.
+Alles staat in de browser van de telefoon. Maak af en toe een back-up via **Instellingen → Gegevens → Back-up maken** (een JSON-bestand) en zet hem terug via **Back-up terugzetten**. In stap 2 komt opslag in een eigen database, zodat twee coaches tegelijk kunnen werken.
 
 ## Voor ontwikkelaars
 

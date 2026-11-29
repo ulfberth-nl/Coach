@@ -1471,7 +1471,7 @@ function ProfileSheet({ match, team, onKick, onClose }) {
     </div>
     ${pk === 'eigen' && html`<span class="small">Nu gelden je eigen regels van de Team-pagina.</span>`}
     ${def && def !== pk && html`<span class="small">Een nieuwe wedstrijd begint weer met ${PROFILES[def].label} (je standaard).</span>`}
-    <a class="btn plain block" href="#/team" onClick=${onClose}>Uitleg en standaard op de Team-pagina</a>
+    <a class="btn plain block" href="#/team/wisselen" onClick=${(e) => { e.preventDefault(); onClose(); location.hash = '#/team/wisselen'; }}>Uitleg en standaard bij Team → Wisselen</a>
   </${Sheet}>`;
 }
 

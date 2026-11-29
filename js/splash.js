@@ -1,6 +1,6 @@
 // Startscherm: één keer per dag de clubplaat met de quote van de dag. Nooit in de weg: tik ergens en hij is weg,
 // anders blijft hij lang genoeg staan om rustig te lezen (8 tot 12 s). Niet tijdens een lopende wedstrijd, niet de
-// allereerste keer (dan komt 'Goed om te weten'), en uit te zetten bij Team → Deze telefoon.
+// allereerste keer (dan komt 'Goed om te weten'), en uit te zetten bij Instellingen → Deze telefoon.
 // Aankleding in de stijl van de plaat: snelheidsstrepen bij binnenkomst, pixelblokjes die opspatten en twinkelen,
 // een glans over de plaat, het label als stempel, de quote woord voor woord met een markeerstift onder de laatste
 // zin, en weg met een schuine veeg. Alles op transform/opacity; bij Minder beweging alleen een fade.
