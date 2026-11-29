@@ -137,7 +137,7 @@ export function Spelers({ state, sub = null }) {
   const archived = team.players.filter((p) => p.active === false);
   const row = (p) => html`<button type="button" class="choice" key=${p.id} onClick=${() => setEdit({ ...p })}>
     <span class="col grow" style="gap:4px;min-width:0">
-      <span class="between"><span style="font-weight:800">${p.nick || p.name}</span><span class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name !== p.nick ? p.name : ''}</span></span>
+      <span class="between"><span style="font-weight:800">${p.nick || p.name}${p.review && p.active !== false ? html` <span class="revtag">nakijken</span>` : ''}</span><span class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name !== p.nick ? p.name : ''}</span></span>
       <span class="row" style="gap:8px">
         <span class="minibar" style=${`background:linear-gradient(90deg, transparent ${p.kracht}%, var(--line) ${p.kracht}%), ${KRACHT_BG}`}></span>
         <span class="row" style="gap:4px;flex-wrap:wrap">
@@ -157,6 +157,7 @@ export function Spelers({ state, sub = null }) {
       <button type="button" class="link" onClick=${() => { unlockedUntil = 0; force((x) => x + 1); }}>Vergrendel</button>
     </div>
     <span class="small">Alleen voor coaches. Speelkracht en voorkeur zie je nergens anders in de app; ze sturen alleen de wisselberekening.</span>
+    ${active.some((p) => p.review) && html`<div class="revnote"><b>Nieuw seizoen: kijk kracht en rollen even na</b><span>Kinderen groeien in een jaar. Open een speler, pas aan wat niet meer klopt en sluit; dan verdwijnt <i>nakijken</i>.</span></div>`}
     <section class="card" style="gap:8px">
       ${active.map(row)}
       ${!active.length && html`<p class="sub" style="margin:0">Nog geen spelers.</p>`}
@@ -165,13 +166,14 @@ export function Spelers({ state, sub = null }) {
     ${archived.length > 0 && html`<section class="card" style="gap:8px"><span class="label">Niet meer in de selectie</span>${archived.map(row)}</section>`}
     <button type="button" class="link" style="align-self:center" onClick=${() => setStage({ change: true })}>Pincode wijzigen</button>
 
-    ${edit && html`<${PlayerEditor} player=${edit} onClose=${() => setEdit(null)}
+    ${edit && html`<${PlayerEditor} player=${edit} onClose=${() => { const id = edit.id; if (id && edit.review) update((d) => { const q = activeTeam(d).players.find((x) => x.id === id); if (q) delete q.review; }); setEdit(null); }}
       onSave=${(p, auto) => {
         let prev = null;
         update((d) => {
           const t = activeTeam(d);
           prev = JSON.parse(JSON.stringify(t.players));
-          if (p.id) { const i = t.players.findIndex((x) => x.id === p.id); if (i !== -1) t.players[i] = p; }
+          // bewaren = nagekeken voor het nieuwe seizoen
+          if (p.id) { const i = t.players.findIndex((x) => x.id === p.id); if (i !== -1) { const q = { ...p }; delete q.review; t.players[i] = q; } }
           else t.players.push({ ...p, id: uid() });
         });
         setEdit(null);

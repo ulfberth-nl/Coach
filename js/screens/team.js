@@ -9,8 +9,9 @@ import { compute } from '../compute.js';
 import { scheduleRefresh } from '../refresh.js';
 import { pinOpenUntil } from './spelers.js';
 import { TeamSwitcher } from '../teamswitch.js';
+import { SeasonCard, ArchiveCard } from '../newseason.js';
 
-export const APP_VERSION = '0.39.0';
+export const APP_VERSION = '0.40.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -152,6 +153,7 @@ function readLogo(file) {
 function PlayersTile({ team, state }) {
   const act = team.players.filter((p) => p.active !== false);
   const off = team.players.length - act.length;
+  const rev = act.filter((p) => p.review).length;
   const empty = !team.players.length;
   const left = Math.ceil((pinOpenUntil() - Date.now()) / 60000);
   const open = !!state.pinHash && left > 0;
@@ -165,7 +167,7 @@ function PlayersTile({ team, state }) {
       ${empty
         ? html`<small>Nog geen spelers</small>`
         : html`<span class="pl-row"><span class="avs" aria-hidden="true">${show.map((p, k) => html`<i key=${p.id} style=${`--c:${p.main && POS_COLORS[p.main] ? POS_COLORS[p.main] : 'var(--blue-2)'};--k:${k}`}>${((p.nick || p.name || '?').trim()[0] || '?').toUpperCase()}</i>`)}${act.length > show.length && html`<i class="more" style=${'--k:' + show.length}>+${act.length - show.length}</i>`}</span>
-            <small class="num">${act.length} ${act.length === 1 ? 'speler' : 'spelers'}${off ? ` · ${off} doet niet mee` : ''}</small></span>`}
+            <small class="num">${act.length} ${act.length === 1 ? 'speler' : 'spelers'}${rev ? html` · <span class="pl-rev">${rev} nakijken</span>` : off ? ` · ${off} doet niet mee` : ''}</small></span>`}
       ${!empty && html`<small class=${'pl-lock' + (open ? ' open' : '')}><${Icon} name=${open ? 'unlock' : 'lock'} size=${13} />${lock}</small>`}
     </span>
     <span class="pl-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
@@ -256,7 +258,7 @@ export function Team({ state, sub = null }) {
   if (!forms.some((f) => fKey(f) === fKey(team.lines))) forms.unshift({ ...team.lines });
   const [ownForm, setOwnForm] = useState(false);
   // demoteam: de eerste keer uitleg, daarna een balk bovenaan
-  const own = state.teams.find((t) => !t.demo && t.id !== team.id) || null;
+  const own = state.teams.find((t) => !t.demo && !t.archived && t.id !== team.id) || state.teams.find((t) => !t.demo && t.id !== team.id) || null;
   const [demoInfo, setDemoInfo] = useState(false);
   useEffect(() => { if (team.demo && !devicePrefs().seenDemo && !navigator.webdriver) setDemoInfo(true); }, [team.id]);
   const closeDemo = () => { setDevicePref('seenDemo', true); setDemoInfo(false); };
@@ -412,6 +414,8 @@ export function Team({ state, sub = null }) {
       <a class="iconbtn gearbtn" href="#/instellingen" aria-label="Instellingen" onClick=${() => haptic('select')}><${Icon} name="gear" size=${22} /></a>
     </div>
 
+    <${ArchiveCard} team=${team} state=${state} />
+    <${SeasonCard} team=${team} state=${state} />
     ${team.demo && html`<section class="card demo-card">
       <div class="dm-top"><${TeamBadge} team=${team} size=${44} /><div class="col" style="gap:2px"><b>Dit is het demoteam</b><span>Oefen gerust: zet Duco op de bank of Yibbi voorin. Je eigen team blijft er los van.</span></div></div>
       <button type="button" class="btn primary block" onClick=${startOwn}>${own ? 'Naar ' + own.name : 'Start mijn eigen team'}</button>

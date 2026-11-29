@@ -14,6 +14,18 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), bij Instellingen (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
 
+## Nieuw seizoen en archief (v0.40)
+
+Seizoenen lopen vanzelf mee met de datum (1 augustus t/m 31 juli); een knop om een seizoen toe te voegen is er niet. Bij de jeugd wordt elk jaar opnieuw ingedeeld, dus de app helpt bij de overstap:
+
+- **Seizoenskaart:** vanaf 1 augustus staat op Team en Seizoen één keer *Seizoen 2027/28 is begonnen* met *Nieuw seizoen instellen* (of *Later*: dan morgen weer). Eerder kan ook, als de indeling bekend is: Seizoen → *Volgend seizoen voorbereiden* (onderaan).
+- **Nieuw team, neem spelers mee** (meestal): naam van het nieuwe team (de app stelt de volgende leeftijdsgroep voor, bijv. JO10), tik wie er meegaan, en kies of spelvorm en wisselinstellingen meegaan. Logo en afkorting gaan altijd mee (horen bij de club). Meegenomen spelers houden kracht en rollen als startpunt en staan op *nakijken*. Wedstrijden die al voor het nieuwe seizoen in het programma stonden, verhuizen mee (afmeldingen, keeper en taken alleen van spelers die meegaan). Het oude team gaat met alle uitslagen naar het archief.
+- **Zelfde team houden:** eventueel een nieuwe naam, tik wie er vertrekt (gaat uit de selectie, blijft in de uitslagen), de rest staat op *nakijken*.
+- Daarna: links naar *Spelers en kracht* en *Spelvorm*. Bij Spelers staat bovenaan *Nieuw seizoen: kijk kracht en rollen even na* en per speler *nakijken*; een speler openen en sluiten (of bewaren) haalt het weg. De spelerstegel op Team telt mee (*5 spelers · 5 nakijken*).
+- **Archief:** in *Je teams* staan oude teams ingeklapt onder *Eerdere teams*. Kies je er een, dan zegt Team *Archief · seizoen 2026/27* met *Naar [huidige team]* en *Uit het archief halen*; Seizoen opent op het seizoen van dat team.
+- **Seizoenschip:** een komend seizoen heet nu *komend* (groen) in plaats van *archief*; van mei t/m juli staat het komende seizoen er altijd bij. *Wedstrijd toevoegen* in een ander seizoen begint op de eerste zaterdag van september van dat seizoen in plaats van vandaag.
+- Bestaande teams krijgen bij het openen het huidige seizoen (geen kaart nu). Tijdens een lopende wedstrijd kan het niet.
+
 ## Duidelijkere koppen en knoppen (v0.39)
 
 - **Seizoen:** linksboven dezelfde teamwisselaar als op Team, maar compact (logo, naam, ⌄); tik = *Je teams*, wisselen of een nieuw team aanmaken zonder Seizoen te verlaten. Het seizoen is een chip naast de kop: *Seizoen* [*2026/27* ⌄]; een ouder seizoen kleurt oranje met *· archief*. Tik opent de gewone iOS-keuzelijst. De kaartkoppen *Programma* en *Uitslagen* herhalen het seizoen niet meer. Kies je een team zonder dat seizoen, dan springt de chip terug naar het huidige.

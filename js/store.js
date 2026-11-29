@@ -1,5 +1,6 @@
 // Opslag op de telefoon zelf (localStorage). Stap 2 vervangt dit door Firebase met offline-sync.
 import { useEffect, useState } from '../vendor/preact-htm.js';
+import { seasonOf, todayISO } from './season.js';
 
 const KEY = 'spabo-coach-v1';
 const listeners = new Set();
@@ -56,6 +57,7 @@ export function newTeam(name = 'Mijn team', withSamples = true) {
     periodMin: 25,
     rules: defaultRules(),
     schedule: [],
+    season: seasonOf(todayISO()),
     players: withSamples ? samplePlayers() : []
   };
 }
@@ -77,6 +79,8 @@ const DEMO_PLAYERS = [
 ];
 // demoteams uit v0.33.0 hadden krachtwaarden tussen de niveaus in: rechtzetten
 function fixDemo(s) {
+  // teams van voor v0.40 kennen hun seizoen nog niet: dat is het huidige
+  for (const t of s.teams) if (!t.season) t.season = seasonOf(todayISO());
   for (const t of s.teams) {
     if (!t.demo) continue;
     for (const p of t.players) {
@@ -101,7 +105,7 @@ export function demoTeam(id) {
 export function dropTeam(d, id) {
   d.matches = d.matches.filter((m) => m.teamId !== id);
   d.teams = d.teams.filter((t) => t.id !== id);
-  if (!d.teams.some((t) => t.id === d.activeTeamId)) d.activeTeamId = (d.teams.find((t) => !t.demo) || d.teams[0]).id;
+  if (!d.teams.some((t) => t.id === d.activeTeamId)) d.activeTeamId = (d.teams.find((t) => !t.demo && !t.archived) || d.teams.find((t) => !t.demo) || d.teams[0]).id;
   if (d.currentMatchId && !d.matches.some((m) => m.id === d.currentMatchId)) d.currentMatchId = null;
 }
 
@@ -112,6 +116,53 @@ export function resetDemo(d, id) {
   d.matches = d.matches.filter((m) => m.teamId !== id);
   if (d.currentMatchId && !d.matches.some((m) => m.id === d.currentMatchId)) d.currentMatchId = null;
   d.teams[i] = demoTeam(id);
+}
+
+// Nieuw seizoen (in een update-draft). Twee manieren:
+// - 'nieuw': er wordt opnieuw ingedeeld. Een nieuw team met de spelers die meegaan (kracht en rollen als startpunt,
+//   met 'nakijken'), zo nodig de spelvorm en instellingen; het oude team gaat met al zijn uitslagen naar het archief.
+//   Wedstrijden die al voor het nieuwe seizoen in het programma stonden, verhuizen mee.
+// - 'zelfde': hetzelfde team, eventueel een nieuwe naam; vertrekkers gaan uit de selectie (blijven in de uitslagen).
+export function startSeason(d, teamId, o) {
+  const old = d.teams.find((t) => t.id === teamId);
+  if (!old) return null;
+  const target = o.target;
+  const seasonOfEntry = (e) => e.season || seasonOf(e.date);
+  if (o.mode === 'zelfde') {
+    if (o.name && o.name.trim()) old.name = o.name.trim();
+    old.season = target;
+    for (const p of old.players) {
+      if ((o.leave || []).indexOf(p.id) !== -1) p.active = false;
+      else if (p.active !== false) p.review = true;
+    }
+    return old;
+  }
+  const t = newTeam(o.name.trim(), false);
+  t.season = target;
+  if (o.copySettings !== false) {
+    for (const k of ['type', 'keeper', 'formation', 'lines', 'periods', 'periodMin', 'rules', 'defaultProfile']) if (old[k] !== undefined) t[k] = JSON.parse(JSON.stringify(old[k]));
+  }
+  // clublogo en afkorting horen bij de club, niet bij het team
+  if (old.logo) t.logo = old.logo;
+  if (old.short) t.short = old.short;
+  const keep = o.keep || [];
+  t.players = old.players.filter((p) => keep.indexOf(p.id) !== -1).map((p) => ({ ...JSON.parse(JSON.stringify(p)), active: true, review: true }));
+  const has = (id) => keep.indexOf(id) !== -1;
+  const moving = (old.schedule || []).filter((e) => seasonOfEntry(e) >= target);
+  old.schedule = (old.schedule || []).filter((e) => seasonOfEntry(e) < target);
+  t.schedule = moving.map((e) => {
+    const n = JSON.parse(JSON.stringify(e));
+    n.absent = (n.absent || []).filter(has);
+    if (n.keeperId && !has(n.keeperId)) n.keeperId = '';
+    if (n.tasks) for (const k of Object.keys(n.tasks)) n.tasks[k] = (n.tasks[k] || []).filter(has);
+    return n;
+  });
+  old.archived = true;
+  d.teams.push(t);
+  d.activeTeamId = t.id;
+  const m = d.matches.find((x) => x.id === d.currentMatchId);
+  if (m && m.teamId === old.id && !m.started) d.currentMatchId = null;
+  return t;
 }
 
 export function addDemo(d) {

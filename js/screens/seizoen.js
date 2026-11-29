@@ -1,10 +1,13 @@
-import { html, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
+import { html, useEffect, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam, uid } from '../store.js';
 import * as M from '../match.js';
 import { Icon, Sheet, Seg, Confirm, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
 import { TeamChip } from '../teamswitch.js';
+import { todayISO, seasonOf, shiftSeason, seasonShort, seasonLabel, seasonStartDate } from '../season.js';
+import { SeasonCard, NewSeasonSheet, seasonTarget } from '../newseason.js';
 
-export const todayISO = () => new Date().toLocaleDateString('sv-SE');
+export { todayISO, seasonOf };
+
 // standaard verzamelen: een half uur voor aanvang
 export function minus30(t) {
   if (!t || !/^\d{1,2}:\d{2}/.test(t)) return '';
@@ -12,14 +15,6 @@ export function minus30(t) {
   const x = (h * 60 + m - 30 + 1440) % 1440;
   return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
 }
-// seizoen loopt van augustus t/m juli, bijv. '2026-2027'
-export function seasonOf(iso) {
-  const [y, m] = (iso || todayISO()).split('-').map(Number);
-  return m >= 8 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
-}
-const shiftSeason = (s, n) => { const y = Number(s.split('-')[0]) + n; return `${y}-${y + 1}`; };
-const seasonShort = (s) => s.replace('-', '/').replace(/\/20(\d\d)$/, '/$1');
-const seasonLabel = (s) => 'Seizoen ' + seasonShort(s);
 const TASKS = [
   { key: 'fluiten', label: 'Fluiten', emoji: '🟨', max: 2 },
   { key: 'fruit', label: 'Fruit', emoji: '🍎', max: 1 },
@@ -124,10 +119,20 @@ export function Seizoen({ state }) {
   const seasonOfEntry = (e) => e.season || seasonOf(e.date);
   const allFinished = state.matches.filter((m) => m.teamId === team.id && m.finished);
   const current = seasonOf(todayISO());
-  const seasons = Array.from(new Set([current].concat(schedAll.map(seasonOfEntry), allFinished.map(seasonOfMatch)))).sort().reverse();
-  const [pick, setSeason] = useState(current);
+  // vanaf mei staat het komende seizoen er ook bij: dan wordt ingedeeld en kun je vooruit plannen
+  const month = Number(todayISO().slice(5, 7));
+  const home = team.season && team.season > current ? team.season : current;
+  const extra = [current, home].concat(month >= 5 && month <= 7 && !team.archived ? [shiftSeason(current, 1)] : []);
+  const seasons = Array.from(new Set(extra.concat(schedAll.map(seasonOfEntry), allFinished.map(seasonOfMatch)))).sort().reverse();
+  const tag = (s) => (s === current ? '' : s > current ? 'komend' : 'archief');
+  const start = team.archived && team.season ? team.season : home;
+  const [pick, setSeason] = useState(start);
+  // ander team gekozen: begin bij zijn eigen seizoen
+  const seen = useRef(team.id);
+  useEffect(() => { if (seen.current !== team.id) { seen.current = team.id; setSeason(start); } }, [team.id]);
+  const [prep, setPrep] = useState(false);
   // ander team gekozen zonder dit seizoen: terug naar het huidige
-  const season = seasons.indexOf(pick) !== -1 ? pick : current;
+  const season = seasons.indexOf(pick) !== -1 ? pick : start;
   const finished = allFinished.filter((m) => seasonOfMatch(m) === season);
   const data = useMemo(() => {
     const per = {};
@@ -164,7 +169,8 @@ export function Seizoen({ state }) {
   const [moreR, setMoreR] = useState(false);
   const [openRes, setOpenRes] = useState(null);
   const SHOW = 4;
-  const newEntry = () => setEdit({ id: null, opponent: '', home: true, date: todayISO(), time: '', meet: '', field: '', season, keeperId: '', absent: [], tasks: { fluiten: [], fruit: [], bar: [] } });
+  // ander seizoen gekozen: begin bij de start van dat seizoen in plaats van vandaag
+  const newEntry = () => setEdit({ id: null, opponent: '', home: true, date: season === current ? todayISO() : seasonStartDate(season), time: '', meet: '', field: '', season, keeperId: '', absent: [], tasks: { fluiten: [], fruit: [], bar: [] } });
 
   const players = team.players.filter((p) => data.per[p.id] || p.active !== false);
   const avgs = players.map((p) => (data.per[p.id] && data.per[p.id].matches ? data.per[p.id].sec / data.per[p.id].matches : 0));
@@ -236,14 +242,16 @@ export function Seizoen({ state }) {
     <div class="topbar"><${TeamChip} team=${team} state=${state} /></div>
     <div class="szn-title">
       <h1 class="h1">Seizoen</h1>
-      <label class=${'szn-chip' + (season === current ? '' : ' old')}>
-        <span>${seasonShort(season)}${season === current ? '' : ' · archief'}</span>
+      <label class=${'szn-chip' + (tag(season) === 'archief' ? ' old' : tag(season) === 'komend' ? ' next' : '')}>
+        <span>${seasonShort(season)}${tag(season) ? ' · ' + tag(season) : ''}</span>
         <span class="szn-chev" aria-hidden="true"><${Icon} name="chev" size=${14} /></span>
         <select aria-label="Seizoen kiezen" value=${season} onChange=${(e) => setSeason(e.target.value)}>
-          ${seasons.map((s) => html`<option value=${s}>${seasonLabel(s)}${s === current ? '' : ' (archief)'}</option>`)}
+          ${seasons.map((s) => html`<option value=${s}>${seasonLabel(s)}${tag(s) ? ' (' + tag(s) + ')' : ''}</option>`)}
         </select>
       </label>
     </div>
+
+    <${SeasonCard} team=${team} state=${state} />
 
     <section class="kpis">
       <div><b class="num">${finished.length}</b><span>gespeeld</span></div>
@@ -292,7 +300,10 @@ export function Seizoen({ state }) {
       ${results.length > 0 && html`<div class="legend" style="margin-top:6px"><span><i style="background:var(--pos-A)"></i>Achter</span><span><i style="background:var(--pos-M)"></i>Midden</span><span><i style="background:var(--pos-V)"></i>Voor</span></div>`}
     </section>
 
+    ${!team.demo && !team.archived && html`<button type="button" class="link" style="align-self:center" onClick=${() => setPrep(true)}>${seasonTarget(team) === current ? 'Nieuw seizoen instellen' : 'Volgend seizoen voorbereiden'}</button>`}
+
     ${edit && html`<${ScheduleSheet} team=${team} matches=${state.matches} entry=${edit} onClose=${() => setEdit(null)} />`}
+    ${prep && html`<${NewSeasonSheet} team=${team} state=${state} onClose=${() => setPrep(false)} />`}
   </main>`;
 }
 

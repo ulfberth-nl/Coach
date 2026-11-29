@@ -3,6 +3,7 @@ import { update, newTeam, getState } from './store.js';
 import { Icon, Sheet, TeamBadge, toast } from './ui.js';
 import { setDevicePref, haptic } from './motion.js';
 import { scheduleRefresh } from './refresh.js';
+import { seasonOf, seasonShort, todayISO } from './season.js';
 
 // Teamwisselaar: alle teams op deze telefoon, tik om te wisselen; onderaan een nieuw team, met eerst de naam.
 // Zoals wisselen van account in Gmail of WhatsApp: kiezen en toevoegen op één plek.
@@ -28,17 +29,24 @@ export function TeamSwitcher({ state, startNew = false, onClose }) {
     toast(`Team ${n} staat klaar · voeg je spelers toe`);
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
   };
-  return html`<${Sheet} onClose=${onClose} label="Team kiezen">
-    <span class="h2" style="font-size:22px">${adding && startNew ? 'Nieuw team' : 'Je teams'}</span>
-    ${!(adding && startNew) && html`<div class="tsw-list" role="radiogroup" aria-label="Actief team">${state.teams.map((t) => {
-      const n = t.players.filter((p) => p.active !== false).length;
-      const on = t.id === state.activeTeamId;
-      return html`<button type="button" key=${t.id} class=${'tsw-row' + (on ? ' on' : '')} role="radio" aria-checked=${on ? 'true' : 'false'} onClick=${() => pick(t.id)}>
+  // teams in het archief (vorige seizoenen) staan ingeklapt onder de lopende teams
+  const old = state.teams.filter((t) => t.archived && t.id !== state.activeTeamId).sort((a, b) => (b.season || '').localeCompare(a.season || ''));
+  const [showOld, setShowOld] = useState(false);
+  const row = (t) => {
+    const n = t.players.filter((p) => p.active !== false).length;
+    const on = t.id === state.activeTeamId;
+    return html`<button type="button" key=${t.id} class=${'tsw-row' + (on ? ' on' : '') + (t.archived ? ' arch' : '')} role="radio" aria-checked=${on ? 'true' : 'false'} onClick=${() => pick(t.id)}>
         <${TeamBadge} team=${t} size=${42} />
-        <span class="tsw-t"><b>${t.name}</b><small>${n} ${n === 1 ? 'speler' : 'spelers'}${t.demo ? html` · <span class="demo-tag">Demo</span>` : ''}</small></span>
+        <span class="tsw-t"><b>${t.name}</b><small>${t.archived ? 'Archief · ' + seasonShort(t.season || seasonOf(todayISO())) : `${n} ${n === 1 ? 'speler' : 'spelers'}`}${t.demo ? html` · <span class="demo-tag">Demo</span>` : ''}</small></span>
         <span class="tsw-check" aria-hidden="true">${on ? html`<${Icon} name="check" size=${18} />` : ''}</span>
       </button>`;
-    })}</div>`}
+  };
+  return html`<${Sheet} onClose=${onClose} label="Team kiezen">
+    <span class="h2" style="font-size:22px">${adding && startNew ? 'Nieuw team' : 'Je teams'}</span>
+    ${!(adding && startNew) && html`<div class="tsw-list" role="radiogroup" aria-label="Actief team">${state.teams.filter((t) => !t.archived || t.id === state.activeTeamId).map(row)}</div>`}
+    ${!(adding && startNew) && old.length > 0 && html`<button type="button" class=${'tsw-arch' + (showOld ? ' open' : '')} aria-expanded=${showOld ? 'true' : 'false'} onClick=${() => { haptic('select'); setShowOld(!showOld); }}>
+        <span>Eerdere teams (${old.length})</span><${Icon} name="chev" size=${16} /></button>
+      ${showOld && html`<div class="tsw-list" role="radiogroup" aria-label="Eerdere teams">${old.map(row)}</div>`}`}
     ${adding
       ? html`<form class="tsw-new" onSubmit=${(e) => { e.preventDefault(); create(); }}>
           <label class="label" for="tsw-name">Naam van je nieuwe team</label>
