@@ -103,12 +103,41 @@ function measureSpots(zone) {
   }
   return map;
 }
-function useBenchFly(zoneRef, i, on, key) {
+// Zwevers (wie straks erin komt, schuin boven een pil) als losse kopieën, zodat ze bij een wissel kunnen vervagen
+// terwijl de echte invaller van de bank aan komt vliegen (de zwever zelf is dan al uit het veld verdwenen).
+// De kopie wordt gemaakt zolang de zwever er nog is (bij de wissel is hij al weg); opnieuw alleen als er iets verandert.
+function ghostShots(zone, old) {
+  const out = [];
+  for (const g of zone.querySelectorAll('.field .ghost')) {
+    const r = g.getBoundingClientRect();
+    if (!r.width) continue;
+    const sig = g.textContent + '|' + g.className + '|' + Math.round(r.left) + ',' + Math.round(r.top);
+    const prev = old.find((x) => x.sig === sig);
+    out.push(prev || { r, sig, c: snapshot(g) });
+  }
+  return out;
+}
+function fadeGhosts(list) {
+  for (const { r, c } of list) {
+    Object.assign(c.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '59', pointerEvents: 'none', translate: 'none', transform: 'none' });
+    document.body.appendChild(c);
+    try {
+      const a = c.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.86) translateY(6px)' }], { duration: FLY_MS * 0.8, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+      a.onfinish = () => c.remove();
+      a.oncancel = () => c.remove();
+    } catch (e) { c.remove(); }
+  }
+}
+
+// opts.any: ook bij meer stappen tegelijk (live: een groepswissel); opts.track: opnieuw meten bij elke tekening,
+// want live verandert de bank (volgorde, scroll) en komen er zwevers bij tussen twee wissels.
+export function useBenchFly(zoneRef, i, on, key, opts = {}) {
   const prev = useRef(null);
   const lastI = useRef(i);
   const lastKey = useRef(key);
   const lastAt = useRef(0);
   const live = useRef([]);
+  const ghosts = useRef([]);
   const land = () => { for (const x of live.current) x.done(); live.current = []; };
   useEffect(() => land, []);
   useLayoutEffect(() => {
@@ -116,7 +145,14 @@ function useBenchFly(zoneRef, i, on, key) {
     if (!zone) return;
     // ander plan of ander veld (bijv. opnieuw doorgerekend, spieken): opnieuw meten, niet vliegen
     if (lastKey.current !== key) { lastKey.current = key; lastI.current = i; prev.current = measureSpots(zone); return; }
-    if (lastI.current === i && prev.current) return;
+    if (lastI.current === i && prev.current) {
+      if (opts.track) {
+        // alleen tussen wissels opnieuw meten, niet terwijl er nog iets vliegt
+        if (!live.current.some((x) => x.fly.isConnected)) prev.current = measureSpots(zone);
+        if (opts.ghosts) ghosts.current = ghostShots(zone, ghosts.current);
+      }
+      return;
+    }
     const step = i - lastI.current;
     lastI.current = i;
     const now = performance.now();
@@ -126,7 +162,11 @@ function useBenchFly(zoneRef, i, on, key) {
     const after = measureSpots(zone);
     prev.current = after;
     land();
-    if (!on || !before || Math.abs(step) !== 1 || quick || reduced() || typeof Element.prototype.animate !== 'function') return;
+    const gs = ghosts.current;
+    ghosts.current = [];
+    if (!on || !before || (opts.any ? step === 0 : Math.abs(step) !== 1) || quick || reduced() || typeof Element.prototype.animate !== 'function') return;
+    // een wissel erbij: de zwevers van die wissel vervagen terwijl de invaller aan komt vliegen
+    if (opts.ghosts && step > 0) fadeGhosts(gs);
     const field = zone.querySelector('.field');
     const sc = zone.querySelector('.benchrow .scroll') || zone.querySelector('.benchrow');
     if (!field || !sc) return;
@@ -145,6 +185,8 @@ function useBenchFly(zoneRef, i, on, key) {
       const a = before[id], b = after[id];
       if (!a) continue;
       if (a.w === b.w && !(relink.length <= 2 && relink.indexOf(id) !== -1)) continue;
+      // net met de vinger neergezet: die landt al zelf
+      if ((b.sp && b.sp.classList.contains('landing')) || zone.dataset.dragId === id) continue;
       const from = abs(a), to = abs(b);
       // bankplek buiten beeld (volle bank): naar de rand van de bank vliegen en daar vervagen
       let fade = false;
@@ -157,12 +199,15 @@ function useBenchFly(zoneRef, i, on, key) {
       const own = fly.style.boxShadow && fly.style.boxShadow !== 'none' ? ', ' + fly.style.boxShadow : '';
       fly.style.boxShadow = ring + ', 0 12px 26px -10px rgba(17,24,39,.55)' + own;
       document.body.appendChild(fly);
-      b.el.setAttribute('data-fly', '1');
+      // in het veld de hele plek verbergen (ook de tijd eronder), op de bank de pil
+      const hid = b.w === 'f' && b.sp ? b.sp : b.el;
+      hid.setAttribute('data-fly', '1');
       // verschil tussen de middens (de pil schaalt om zijn midden van de oude naar de nieuwe maat)
       const dx = (from.x + a.wd / 2) - (to.x + b.wd / 2), dy = (from.y + a.ht / 2) - (to.y + b.ht / 2);
       const sx = a.wd / b.wd, sy = a.ht / b.ht;
-      // lichte boog: halverwege een stukje opzij, weg van het midden van het veld
-      const bend = (from.x + a.wd / 2 < fr.left + fr.width / 2 ? -1 : 1) * Math.min(26, Math.abs(dy) * 0.12);
+      // lichte boog: halverwege een stukje opzij, weg van het midden van het veld. Een doorschuiver gaat recht,
+      // langs de stippellijn die zijn looproute liet zien.
+      const bend = shift ? 0 : (from.x + a.wd / 2 < fr.left + fr.width / 2 ? -1 : 1) * Math.min(26, Math.abs(dy) * 0.12);
       const delay = n * 90;
       n++;
       let anim = null;
@@ -170,7 +215,7 @@ function useBenchFly(zoneRef, i, on, key) {
         if (!fly.isConnected) return;
         try { if (anim) anim.cancel(); } catch (e) { /* al klaar */ }
         fly.remove();
-        b.el.removeAttribute('data-fly');
+        hid.removeAttribute('data-fly');
       };
       try {
         anim = fly.animate([
@@ -181,7 +226,7 @@ function useBenchFly(zoneRef, i, on, key) {
         anim.onfinish = done;
         anim.oncancel = done;
       } catch (e) { done(); continue; }
-      live.current.push({ done });
+      live.current.push({ done, fly });
     }
   });
 }

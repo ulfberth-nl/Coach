@@ -770,7 +770,7 @@ button.duo-side[aria-expanded="true"] .duo-chev { transform: rotate(-90deg); opa
 /* ================= v0.12.2 · wissel volgen, focus met uitleg, dominante rol ================= */
 .sp-in { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 /* wissel in drie tellen: eruit zakt weg naar de bank, doorschuiver glijdt, wie erin komt stapt vanaf zijn zweefplek in */
-.matchscreen.live .field .spot { transition: left 1.15s cubic-bezier(.3,.75,.25,1) .2s, top 1.15s cubic-bezier(.3,.75,.25,1) .2s; }
+.matchscreen.live .field .spot { transition: left .65s cubic-bezier(.45,.05,.2,1), top .65s cubic-bezier(.45,.05,.2,1); }
 .field .spot.e { animation: none; }
 .sp-in.entering { animation: enterSpot 1.35s cubic-bezier(.25,.8,.3,1) var(--d, .3s) both; }
 .spot.from-left .sp-in.entering { animation-name: enterSpotL; }
@@ -3087,7 +3087,9 @@ html[data-zoomin] .gplan > *:nth-child(n+4) { animation-delay: .12s; }
 .field .spot .sp-in, .field .keeperspot > * { transition: opacity .45s ease, filter .45s ease; }
 .field .spot.swdim .sp-in, .field .keeperspot.swdim > * { opacity: .36; filter: saturate(.5); }
 .swlinks { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
-.swlinks line { stroke: #9DB8FF; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 5 6; animation: swFlow .9s linear infinite; opacity: .95; }
+.swlinks line { stroke: #9DB8FF; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 5 6; animation: swFlow 1.8s linear infinite, swLineIn .5s ease-out both; opacity: .6; transition: opacity .4s; }
+.swlinks.hot line { animation-duration: .9s, .5s; opacity: .95; }
+@keyframes swLineIn { from { opacity: 0; } }
 @keyframes swFlow { to { stroke-dashoffset: -11; } }
 @keyframes swbIn { from { scale: .3; opacity: 0; } }
 .reduce .swb, .reduce .swlinks line { animation: none; }

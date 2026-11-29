@@ -692,7 +692,7 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
     <span class="arc top"></span>
     <span class="arc bottom"></span>
     ${deco}
-    ${swaps && swaps.links && swaps.links.length ? html`<svg class="swlinks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${swaps.links.map(([a, b]) => {
+    ${swaps && swaps.links && swaps.links.length ? html`<svg class=${'swlinks' + (swaps.focus ? ' hot' : '')} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${swaps.links.map(([a, b]) => {
       const ka = Object.keys(slots).find((k) => slots[k] === a), kb = Object.keys(slots).find((k) => slots[k] === b);
       const wa = ka && where(ka), wb = kb && where(kb);
       if (!wa || !wb) return null;
@@ -941,9 +941,13 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
           to = { x: fr.left + (fr.width * (over.k + 1)) / (n + 2), y: over.y + (st.from.y - (sr.top + sr.height / 2)) };
         }
         fly(st.ghost, st.tip, to, !!over, !!(over && over.slot));
+        // wie je zelf versleepte landt al met je vinger: die hoeft niet nog eens te vliegen
+        const st0 = st.id;
+        root.dataset.dragId = st0;
         if (over) cb.current(st.id, over.id);
         root.dataset.justDragged = '1';
         setTimeout(() => { delete root.dataset.justDragged; }, 60);
+        setTimeout(() => { if (root.dataset.dragId === st0) delete root.dataset.dragId; }, 400);
       }
       st = null;
     };

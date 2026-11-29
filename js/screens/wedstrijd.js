@@ -2,7 +2,7 @@
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam, currentMatch, getState, makeGuest } from '../store.js';
 import * as M from '../match.js';
-import { PlanView } from '../planview.js';
+import { PlanView, useBenchFly } from '../planview.js';
 import { keeperCounts, suggestKeeper, WHY_TEXT } from './home.js';
 import { nextScheduled, todayISO } from './seizoen.js';
 import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfile, cachedTune } from '../profiles.js';
@@ -1023,9 +1023,16 @@ function LiveView({ match, team }) {
         links.push([s.shift.id, s.out]);
       }
     }
-    swaps = { marks, involved, links: hot ? links : [], focus: hot };
+    // de stippellijn staat er zodra de zwevers er zijn (rustig); in de laatste minuut stroomt hij en dimt de rest
+    swaps = { marks, involved, links, focus: hot };
   }
-  // wie net naar de bank ging, valt erin
+  // Wissels vliegen zoals op het homescherm: wie eruit gaat in een boogje naar zijn plek op de bank, de invaller
+  // tegelijk van de bank naar het veld, een doorschuiver naar een andere linie recht langs zijn stippellijn.
+  // De zwevers van die wissel vervagen. Ongedaan vliegt terug. Niet in de rust (eigen opstellingsvenster).
+  const swapCount = match.events.reduce((n, e) => n + (e.type === 'swap' ? 1 : 0), 0);
+  const flyOn = !reduced();
+  useBenchFly(zone, swapCount, !restLu && !goal, match.id, { any: true, track: true, ghosts: true });
+  // wie net naar de bank ging, valt erin (alleen bij Minder beweging; anders vliegt hij erheen)
   const benchMem = useRef({ ids: d.state.bench, at: {} });
   for (const id of d.state.bench) if (benchMem.current.ids.indexOf(id) === -1) benchMem.current.at[id] = Date.now();
   benchMem.current.ids = d.state.bench;
@@ -1075,7 +1082,7 @@ function LiveView({ match, team }) {
           onTap=${tapField} onKeeper=${goal === 'scorer' ? (id) => scoreFor(id) : () => setSheet({ type: 'keeper' })}
           picking=${goal === 'scorer'} hot=${cele && cele.us ? cele.id : null} hotKey=${cele ? cele.key : 0}
           sub=${(id) => M.fmt(d.state.played[id])} swaps=${swaps}
-          ghosts=${ghosts} animate accent=${accent} badges=${d.goals} cheer=${cheer} />
+          ghosts=${ghosts} animate=${!flyOn} accent=${accent} badges=${d.goals} cheer=${cheer} />
         ${!goal && !pending && html`<${FocusRail} stand=${shownStand} auto=${team.rules.autoStand && match.standMode !== 'manual'} canAuto=${!!team.rules.autoStand}
           onSet=${(v) => mutate((m, t) => M.setStand(m, t, 'manual', v))} onAuto=${(on) => mutate((m, t) => M.setStand(m, t, on ? 'auto' : 'manual', stand))} />`}
         ${act && html`<div class=${'actpill' + (act.top ? ' top' : '') + (act.out || act.outs ? ' wide' : '') + (act.label ? ' labeled' : '')} key=${'a' + act.key} role="status">
@@ -1092,7 +1099,7 @@ function LiveView({ match, team }) {
             const dis = d.state.disabled[id];
             const isNext = floating && group.some((s) => s.in === id);
             const ac = accent(id);
-            const pill = html`<button type="button" key=${id} data-pid=${id} class=${'benchpill' + (dis ? ' off' : '') + (everDropped(id) ? ' dropped' : '') + (dropped(id) ? ' drop' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} onClick=${() => tapBench(id)}>
+            const pill = html`<button type="button" key=${id} data-pid=${id} class=${'benchpill' + (dis ? ' off' : '') + (everDropped(id) ? ' dropped' : '') + (dropped(id) && !flyOn ? ' drop' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} onClick=${() => tapBench(id)}>
               ${nick(id)}${M.guestMode(match, id) ? html`<${GuestMark} />` : ''}${d.goals[id] ? html`<span class="bgoal">${d.goals[id]}</span>` : ''}<span class="t">${dis && !restLu ? (dis === 'wedstrijd' ? (M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar') : 'rust') : isNext ? 'klaarmaken' : M.guestMode(match, id) === 'half' && M.gameTime(match, team) >= M.halfAt(team) ? 'rust' : M.mins(d.state.played[id]) + ' min'}</span>
             </button>`;
             return isNext ? html`<${Neon} key=${'n' + id}>${pill}</${Neon}>` : pill;

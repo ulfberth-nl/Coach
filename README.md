@@ -14,6 +14,13 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), bij Instellingen (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
 
+## Wissels vliegen ook live (v0.42)
+
+- **Live zoals op het homescherm:** bij een wissel vliegt wie eruit gaat in een boogje naar zijn plek op de bank en de invaller tegelijk van de bank naar zijn plek (0,65 s, oranje en groene rand). Een doorschuiver naar een andere linie vliegt recht, langs zijn stippellijn (blauw); binnen de linie glijdt hij in hetzelfde tempo. Meerdere wissels tegelijk vliegen kort na elkaar. De zwevers van die wissel vervagen terwijl de invaller aankomt. *Ongedaan* vliegt terug. Wie je zelf met de vinger versleept, landt met je vinger en vliegt niet nog eens.
+- De oude live-animatie (wegzakken op de plek, later van boven op de bank vallen, instappen vanaf de zweefplek) is weg; bij *Minder beweging* verschijnt de nieuwe situatie meteen.
+- **Stippellijn eerder:** de lijn van de doorschuiver naar zijn nieuwe plek staat er zodra de zwevers er zijn (10 s na de aftrap, of na de rust na een wissel), rustig en half doorzichtig. In de laatste minuut stroomt hij sneller, wordt hij voller en dimt de rest (zoals voorheen).
+- Techniek: useBenchFly (planview.js) met opties *any* (meer stappen tegelijk), *track* (live opnieuw meten bij elke tekening, want bank en zwevers veranderen tussen wissels) en *ghosts* (kopie van de zwevers, die bij de wissel vervagen). Gemeten bij 4× tragere processor: geen lange taken, beeldjes gelijk aan zonder.
+
 ## Invallers en Wat is er nieuw (v0.41)
 
 **Invallers** (een kind van een ander team dat een wedstrijd meedoet):
