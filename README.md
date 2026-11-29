@@ -14,6 +14,14 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), bij Instellingen (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
 
+## Duidelijkere koppen en knoppen (v0.39)
+
+- **Seizoen:** linksboven dezelfde teamwisselaar als op Team, maar compact (logo, naam, ⌄); tik = *Je teams*, wisselen of een nieuw team aanmaken zonder Seizoen te verlaten. Het seizoen is een chip naast de kop: *Seizoen* [*2026/27* ⌄]; een ouder seizoen kleurt oranje met *· archief*. Tik opent de gewone iOS-keuzelijst. De kaartkoppen *Programma* en *Uitslagen* herhalen het seizoen niet meer. Kies je een team zonder dat seizoen, dan springt de chip terug naar het huidige.
+- **Focusbalk (live):** onder de duim staat een klein label met de focus (*Aanvallen*, *Balans*, *Verdedigen*) en, als hij de stand volgt, *auto* eronder. Het label schuift mee met de duim en is weg zolang de balk open is of je sleept. Raakt het een speler (smal scherm of een linie van drie), dan verdwijnt het en zie je alleen de duim.
+- **Bank (live):** de + aan het eind heet nu *Laatkomer* (speler die later kwam toevoegen).
+- **⋯-menu bij voorbereiden:** *Autopilot* heet nu *Wisselschema bekijken* (bij Zelf plannen blijft het *Game plan*). *Opstelling opnieuw laten voorstellen* staat onderaan in rood en geeft een melding met *Ongedaan*: dan staat je eigen opstelling er weer. De knoppen *Seizoen* en *Team* zijn weg (die staan al in de menubalk).
+- Na *Ongedaan* in een melding verschijnt de bevestiging nu echt (die verdween eerder meteen weer).
+
 ## Team en Instellingen (v0.37)
 
 - **Teamwisselaar (v0.38):** bovenin Team staat het actieve team als kop: logo, naam en een pijltje (⌄). Tik = venster *Je teams* met per team logo, naam, aantal spelers (en *Demo*), een vinkje bij het actieve; tik op een team om te wisselen. Onderaan *Nieuw team*: eerst de naam (verplicht, niet dubbel), dan *Team aanmaken*; daarna *Zo begin je*. *Start mijn eigen team* op het demoteam opent hetzelfde venster meteen bij de naam. De oude keuzelijst (zag eruit als een invulveld) en de knop *+ Team* (maakte meteen een naamloos team aan) zijn weg, net als de kop *Team* (dat zegt de menubalk al).

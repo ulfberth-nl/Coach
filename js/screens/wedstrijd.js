@@ -473,6 +473,25 @@ function FocusRail({ stand, auto, canAuto, onSet, onAuto }) {
   const cancel = () => { const s = st.current; st.current = null; if (s && s.raf) cancelAnimationFrame(s.raf); if (track.current) track.current.parentElement.classList.remove('dragging'); setF(idx / 2); setHk(null); };
   const [, label, icon] = FOCUS[idx];
   const hover = hk != null ? FOCUS[hk] : null;
+  // het labeltje onder de duim wijkt als het een speler raakt (smal scherm, brede linie): dan zie je alleen de duim
+  const cap = useRef(null);
+  useLayoutEffect(() => {
+    const c = cap.current, tr = track.current;
+    if (!c || !tr || (st.current && st.current.moved)) return;
+    const box = tr.closest('.fieldbox');
+    if (!box) return;
+    // waar de duim straks staat (hij kan nog onderweg zijn)
+    const tb = c.parentElement.getBoundingClientRect(), r = tr.getBoundingClientRect();
+    const dy = r.top + (idx / 2) * r.height - (tb.top + tb.height / 2);
+    const k = c.getBoundingClientRect();
+    const a = { l: k.left - 3, r: k.right + 3, t: k.top + dy - 3, b: k.bottom + dy + 3 };
+    let hit = false;
+    for (const el of box.querySelectorAll('.field .pill, .field .time, .field .ghost')) {
+      const q = el.getBoundingClientRect();
+      if (q.width && q.left < a.r && q.right > a.l && q.top < a.b && q.bottom > a.t) { hit = true; break; }
+    }
+    c.classList.toggle('hide', hit);
+  });
   return html`${open && html`<button type="button" class="f-scrim" aria-label="Sluiten" onClick=${() => setOpen(false)}></button>`}
   <div class=${'focus f-' + stand + (open ? ' open' : '') + (hk != null ? ' dragging' : '')}>
     <div class="f-track" ref=${track}>
@@ -482,6 +501,7 @@ function FocusRail({ stand, auto, canAuto, onSet, onAuto }) {
       <button type="button" class="f-thumb" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${cancel}
         aria-label=${'Focus: ' + label + (auto ? ', automatisch op de stand' : '') + '. Tik om te kiezen of sleep omhoog of omlaag.'}>
         <${Icon} name=${icon} size=${18} />${auto && html`<b class="f-auto">A</b>`}
+        <span class="f-cap" ref=${cap} aria-hidden="true"><b>${label}</b>${auto && html`<small>auto</small>`}</span>
       </button>
       ${hover && html`<span class="f-bubble live" key=${'b' + hk}><b>${hover[1]}</b><small>${FOCUS_TXT[hover[0]]}</small></span>`}
     </div>
@@ -1077,7 +1097,7 @@ function LiveView({ match, team }) {
           })}
           ${!d.state.bench.length && html`<span class="small">Niemand</span>`}
         </${BenchScroll}>
-        <button type="button" class="iconbtn" aria-label="Speler later gekomen" onClick=${() => setSheet({ type: 'join' })}><${Icon} name="plus" size=${18} /></button>
+        <button type="button" class="benchadd" aria-label="Laatkomer: speler die later kwam toevoegen" onClick=${() => setSheet({ type: 'join' })}><${Icon} name="plus" size=${18} /><b>Laatkomer</b></button>
       </div>
     </div>
 
@@ -1106,6 +1126,22 @@ function LiveView({ match, team }) {
 
 
 // ---------- menu (⋯) ----------
+// opnieuw voorstellen gooit het sleepwerk weg: even terug te draaien
+function reproposeLines() {
+  let prev = null;
+  update((d) => {
+    const m = d.matches.find((x) => x.id === d.currentMatchId);
+    if (m) prev = JSON.parse(JSON.stringify(m));
+    rebuildConcept(d, { resetLines: true });
+  });
+  if (!prev) return;
+  toast('Nieuwe opstelling voorgesteld', { label: 'Ongedaan', run: () => {
+    update((d) => { const i = d.matches.findIndex((x) => x.id === prev.id); if (i > -1) d.matches[i] = prev; });
+    scheduleRefresh();
+    toast('Je eigen opstelling staat er weer');
+  } });
+}
+
 function GameMenu({ match, team, live, onClose, onSheet, onTour = null }) {
   const now = useNow(500);
   const el = M.elapsedInPeriod(match, now);
@@ -1126,18 +1162,14 @@ function GameMenu({ match, team, live, onClose, onSheet, onTour = null }) {
       <button type="button" class="link" onClick=${() => { mutate((m, t) => M.setClock(m, t, 0)); toast('Klok op 0:00'); }}>Klok op 0:00 zetten</button>
     </div>`}
     ${!live && onTour && item('Uitleg', 'Autopilot en Zelf plannen naast elkaar', () => { onClose(); onTour(); })}
-    ${item(M.isOwn(match, team) ? 'Game plan' : 'Autopilot', M.isOwn(match, team) ? 'Je liniebord: wie speelt waar, per blok' : 'Alle wissels en het rooster per speler', () => go('/plan'))}
+    ${item(M.isOwn(match, team) ? 'Game plan' : 'Wisselschema bekijken', M.isOwn(match, team) ? 'Je liniebord: wie speelt waar, per blok' : 'Alle wissels en het rooster per speler', () => go('/plan'))}
     ${live && item('Einde ' + M.periodLabel(team, match.clock.period), null, () => onSheet('end'))}
     ${live && item('Stand aanpassen', 'Doelpunten per speler en tegengoals', () => onSheet('score'))}
     ${live && item('Wedstrijdgegevens', 'Tegenstander, tijd, veld', () => onSheet('opp'))}
     ${!live && !M.isOwn(match, team) && item('Basisopstelling', (team.bases || []).length ? 'Begin met een bewaarde opstelling, of bewaar deze' : 'Bewaar deze opstelling om later met één tik te kiezen', () => onSheet('base'))}
-    ${!live && !M.isOwn(match, team) && item('Opstelling opnieuw laten voorstellen', 'Je eigen sleepwerk vervalt', () => { update((d) => rebuildConcept(d, { resetLines: true })); onClose(); })}
     ${live && item('Wedstrijd nu afsluiten', 'Bewaren en naar het overzicht', () => onSheet('finish'))}
     ${live && item('Wedstrijd stoppen en weggooien', 'Niets bewaren', () => onSheet('delete'), true)}
-    <div class="row">
-      <a class="btn plain grow" href="#/seizoen">Seizoen</a>
-      <a class="btn plain grow" href="#/team">Team</a>
-    </div>
+    ${!live && !M.isOwn(match, team) && item('Opstelling opnieuw laten voorstellen', 'Je eigen sleepwerk vervalt', () => { reproposeLines(); onClose(); }, true)}
     <span class="appver-mini">SpaBo Coach · versie ${APP_VERSION}</span>
   </${Sheet}>`;
 }

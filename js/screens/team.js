@@ -1,5 +1,5 @@
 import { html, useEffect, useRef, useState } from '../../vendor/preact-htm.js';
-import { update, activeTeam, currentMatch, newTeam, exportData, importData, addDemo, resetDemo, dropTeam } from '../store.js';
+import { update, activeTeam, currentMatch, exportData, importData, addDemo, resetDemo, dropTeam } from '../store.js';
 import { periodWord } from '../match.js';
 import { suggestKeeper } from './home.js';
 import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS } from '../ui.js';
@@ -8,8 +8,9 @@ import { PROFILES, PROFILE_ORDER, profileOf, cachedTune, rememberTune, consequen
 import { compute } from '../compute.js';
 import { scheduleRefresh } from '../refresh.js';
 import { pinOpenUntil } from './spelers.js';
+import { TeamSwitcher } from '../teamswitch.js';
 
-export const APP_VERSION = '0.38.0';
+export const APP_VERSION = '0.39.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -169,54 +170,6 @@ function PlayersTile({ team, state }) {
     </span>
     <span class="pl-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
   </a>`;
-}
-
-// Teamwisselaar: alle teams op deze telefoon, tik om te wisselen; onderaan een nieuw team, met eerst de naam.
-// Zoals wisselen van account in Gmail of WhatsApp: kiezen en toevoegen op één plek.
-function TeamSwitcher({ state, startNew = false, onClose }) {
-  const [adding, setAdding] = useState(startNew);
-  const [name, setName] = useState('');
-  const [err, setErr] = useState('');
-  const inp = useRef(null);
-  useEffect(() => { if (adding && inp.current) setTimeout(() => inp.current && inp.current.focus(), 320); }, [adding]);
-  const pick = (id) => {
-    haptic('select');
-    if (id !== state.activeTeamId) { update((d) => { d.activeTeamId = id; }); scheduleRefresh({ force: true }); }
-    onClose();
-  };
-  const create = () => {
-    const n = name.trim();
-    if (!n) { setErr('Geef je team een naam'); haptic('no'); return; }
-    if (state.teams.some((t) => t.name.toLowerCase() === n.toLowerCase())) { setErr('Er is al een team met deze naam'); haptic('no'); return; }
-    haptic('success');
-    update((d) => { const t = newTeam(n, false); d.teams.push(t); d.activeTeamId = t.id; });
-    setDevicePref('seenDemo', true);
-    onClose();
-    toast(`Team ${n} staat klaar · voeg je spelers toe`);
-    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
-  };
-  return html`<${Sheet} onClose=${onClose} label="Team kiezen">
-    <span class="h2" style="font-size:22px">${adding && startNew ? 'Nieuw team' : 'Je teams'}</span>
-    ${!(adding && startNew) && html`<div class="tsw-list" role="radiogroup" aria-label="Actief team">${state.teams.map((t) => {
-      const n = t.players.filter((p) => p.active !== false).length;
-      const on = t.id === state.activeTeamId;
-      return html`<button type="button" key=${t.id} class=${'tsw-row' + (on ? ' on' : '')} role="radio" aria-checked=${on ? 'true' : 'false'} onClick=${() => pick(t.id)}>
-        <${TeamBadge} team=${t} size=${42} />
-        <span class="tsw-t"><b>${t.name}</b><small>${n} ${n === 1 ? 'speler' : 'spelers'}${t.demo ? html` · <span class="demo-tag">Demo</span>` : ''}</small></span>
-        <span class="tsw-check" aria-hidden="true">${on ? html`<${Icon} name="check" size=${18} />` : ''}</span>
-      </button>`;
-    })}</div>`}
-    ${adding
-      ? html`<form class="tsw-new" onSubmit=${(e) => { e.preventDefault(); create(); }}>
-          <label class="label" for="tsw-name">Naam van je nieuwe team</label>
-          <input id="tsw-name" ref=${inp} class=${'input' + (err ? ' bad' : '')} maxLength="30" placeholder="Bijv. JO10-Blauw" autocomplete="off" value=${name}
-            onInput=${(e) => { setName(e.target.value); if (err) setErr(''); }} />
-          ${err && html`<span class="tsw-err" role="alert">${err}</span>`}
-          <button type="submit" class="btn primary block">Team aanmaken</button>
-          <button type="button" class="btn plain block" onClick=${() => (startNew ? onClose() : setAdding(false))}>Annuleren</button>
-        </form>`
-      : html`<button type="button" class="tsw-add" onClick=${() => { haptic('select'); setAdding(true); }}><span class="tsw-plus" aria-hidden="true"><${Icon} name="plus" size=${20} /></span><b>Nieuw team</b></button>`}
-  </${Sheet}>`;
 }
 
 // Eerste keer op het demoteam: wat het is en hoe je je eigen team begint

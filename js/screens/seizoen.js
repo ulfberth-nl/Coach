@@ -2,6 +2,7 @@ import { html, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam, uid } from '../store.js';
 import * as M from '../match.js';
 import { Icon, Sheet, Seg, Confirm, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
+import { TeamChip } from '../teamswitch.js';
 
 export const todayISO = () => new Date().toLocaleDateString('sv-SE');
 // standaard verzamelen: een half uur voor aanvang
@@ -17,7 +18,8 @@ export function seasonOf(iso) {
   return m >= 8 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
 }
 const shiftSeason = (s, n) => { const y = Number(s.split('-')[0]) + n; return `${y}-${y + 1}`; };
-const seasonLabel = (s) => 'Seizoen ' + s.replace('-', '/').replace(/\/20(\d\d)$/, '/$1');
+const seasonShort = (s) => s.replace('-', '/').replace(/\/20(\d\d)$/, '/$1');
+const seasonLabel = (s) => 'Seizoen ' + seasonShort(s);
 const TASKS = [
   { key: 'fluiten', label: 'Fluiten', emoji: '🟨', max: 2 },
   { key: 'fruit', label: 'Fruit', emoji: '🍎', max: 1 },
@@ -123,7 +125,9 @@ export function Seizoen({ state }) {
   const allFinished = state.matches.filter((m) => m.teamId === team.id && m.finished);
   const current = seasonOf(todayISO());
   const seasons = Array.from(new Set([current].concat(schedAll.map(seasonOfEntry), allFinished.map(seasonOfMatch)))).sort().reverse();
-  const [season, setSeason] = useState(current);
+  const [pick, setSeason] = useState(current);
+  // ander team gekozen zonder dit seizoen: terug naar het huidige
+  const season = seasons.indexOf(pick) !== -1 ? pick : current;
   const finished = allFinished.filter((m) => seasonOfMatch(m) === season);
   const data = useMemo(() => {
     const per = {};
@@ -229,12 +233,17 @@ export function Seizoen({ state }) {
   };
 
   return html`<main class="screen with-tabs">
-    <div class="topbar"><span class="badge">${team.name}</span>
-      <select class="input" style="width:auto;height:40px;font-size:15px" aria-label="Seizoen kiezen" value=${season} onChange=${(e) => setSeason(e.target.value)}>
-        ${seasons.map((s) => html`<option value=${s}>${seasonLabel(s)}${s === current ? '' : ' (archief)'}</option>`)}
-      </select>
+    <div class="topbar"><${TeamChip} team=${team} state=${state} /></div>
+    <div class="szn-title">
+      <h1 class="h1">Seizoen</h1>
+      <label class=${'szn-chip' + (season === current ? '' : ' old')}>
+        <span>${seasonShort(season)}${season === current ? '' : ' · archief'}</span>
+        <span class="szn-chev" aria-hidden="true"><${Icon} name="chev" size=${14} /></span>
+        <select aria-label="Seizoen kiezen" value=${season} onChange=${(e) => setSeason(e.target.value)}>
+          ${seasons.map((s) => html`<option value=${s}>${seasonLabel(s)}${s === current ? '' : ' (archief)'}</option>`)}
+        </select>
+      </label>
     </div>
-    <h1 class="h1">Seizoen</h1>
 
     <section class="kpis">
       <div><b class="num">${finished.length}</b><span>gespeeld</span></div>
@@ -243,7 +252,7 @@ export function Seizoen({ state }) {
     </section>
 
     <section class="card" style="gap:4px">
-      <div class="between"><span class="h2">Programma</span><span class="small">${seasonLabel(season)}</span></div>
+      <span class="h2">Programma</span>
       ${schedule.length > 0 && html`<div class="row" style="margin:4px 0 6px">
         <button type="button" class="btn plain grow" style="min-height:40px;font-size:14px" onClick=${() => { const entries = schedule.filter((x) => season !== current || x.date >= todayISO()).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))); copyText(buildTaskOverview(team, entries.length ? entries : schedule, season), 'Takenoverzicht gekopieerd · plak het in WhatsApp'); }}><${Icon} name="copy" size=${16} /> Takenoverzicht</button>
         <button type="button" class="btn plain grow" style="min-height:40px;font-size:14px" onClick=${() => shareFile(`hockey-${team.name.replace(/[^A-Za-z0-9]+/g, '-')}-${season}.ics`, buildICS(team, schedule.slice().sort((a, b) => a.date.localeCompare(b.date))), 'text/calendar')}><${Icon} name="calendar" size=${16} /> Agenda</button>
@@ -255,7 +264,7 @@ export function Seizoen({ state }) {
     </section>
 
     <section class="card" style="gap:4px">
-      <div class="between"><span class="h2">Uitslagen</span><span class="small">${seasonLabel(season)}</span></div>
+      <span class="h2">Uitslagen</span>
       ${!results.length && html`<span class="sub">Nog geen gespeelde wedstrijden dit seizoen.</span>`}
       ${(moreR ? results : results.slice(0, SHOW)).map(resultRow)}
       ${results.length > SHOW && html`<button type="button" class="morebtn" onClick=${() => setMoreR(!moreR)}>${moreR ? 'Minder tonen' : `Laat meer zien… (${results.length - SHOW})`}</button>`}

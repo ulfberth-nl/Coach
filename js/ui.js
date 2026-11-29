@@ -105,7 +105,7 @@ export function ToastHost() {
   return html`<div ref=${ref} class=${'toast' + (t.leaving ? ' leaving' : '')} role="status" key=${t.key}
     onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
     <span>${t.text}</span>
-    ${t.action && html`<button type="button" onClick=${() => { t.action.run(); dismissToast(true); }}>${t.action.label}</button>`}
+    ${t.action && html`<button type="button" onClick=${() => { const a = t.action; dismissToast(true); a.run(); }}>${t.action.label}</button>`}
   </div>`;
 }
 

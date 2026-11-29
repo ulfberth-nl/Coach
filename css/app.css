@@ -3208,3 +3208,24 @@ a.trow:active { background: var(--blue-tint); }
 @media (orientation: landscape) and (max-height: 540px) { .sp-img { object-position: 50% 22%; } .sp-q { margin-bottom: calc(env(safe-area-inset-bottom) + 46px); } .sp-foot { bottom: calc(env(safe-area-inset-bottom) + 14px); } }
 /* smalle telefoon (iPhone SE): de spelerstegel zonder het grote icoon, zodat titel en aantal passen */
 @media (max-width: 360px) { .pl-ico { display: none; } .pltile { padding-left: 14px; } }
+
+/* ---------- v0.39 · koppen en labels ---------- */
+.tswitch.mini { min-height: 40px; gap: 8px; padding: 3px 10px 3px 3px; margin-left: -3px; }
+.tswitch.mini .tsw-name { font-size: 16px; font-weight: 800; }
+.tswitch.mini .tsw-chev { width: 24px; height: 24px; }
+.szn-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.szn-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 9px 0 14px; border-radius: 999px; background: var(--blue-tint); color: var(--blue-ink); font-size: 15px; font-weight: 800; white-space: nowrap; }
+.szn-chip.old { background: #FFF1D6; color: #8A5300; }
+.szn-chev { display: grid; place-items: center; }
+.szn-chev svg { rotate: 90deg; }
+.szn-chip select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.szn-chip:has(select:focus-visible) { outline: 2px solid var(--blue-2); outline-offset: 2px; }
+.szn-chip:active { filter: brightness(.96); }
+.f-cap { position: absolute; left: -3px; top: calc(100% + 6px); display: flex; flex-direction: column; align-items: flex-start; padding: 2px 6px 3px; border-radius: 8px; background: rgba(13,27,69,.62); color: #fff; white-space: nowrap; transition: opacity .2s ease; }
+.f-cap b { font-size: 10px; font-weight: 800; line-height: 13px; }
+.f-cap small { font-size: 9px; font-weight: 700; line-height: 11px; opacity: .75; }
+.focus.open .f-cap, .focus.dragging .f-cap, .f-cap.hide { opacity: 0; pointer-events: none; }
+.benchadd { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 50px; height: 46px; padding: 0 2px; border: none; border-radius: 14px; background: none; color: var(--ink); }
+.benchadd b { font-size: 10px; font-weight: 800; color: var(--muted); }
+.benchadd:active { background: var(--bg); }
+
