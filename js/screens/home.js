@@ -8,11 +8,16 @@ export function keeperCounts(state, team) {
 }
 
 export function suggestKeeper(team, present, counts) {
-  const pool = team.players.filter((p) => present.indexOf(p.id) !== -1);
-  if (!pool.length) return null;
+  const all = team.players.filter((p) => present.indexOf(p.id) !== -1);
+  if (!all.length) return null;
   const byCount = (a, b) => (counts[a.id] || 0) - (counts[b.id] || 0) || a.kracht - b.kracht;
-  const dominant = pool.filter((p) => p.main === 'K');
+  // eerst je eigen keepers; een invaller-keeper als er geen eigen keeper is (daarvoor leen je hem)
+  const own = all.filter((p) => !p.guest);
+  const dominant = own.filter((p) => p.main === 'K');
   if (dominant.length) return dominant.slice().sort(byCount)[0].id;
+  const gk = all.filter((p) => p.guest && p.main === 'K');
+  if (gk.length) return gk[0].id;
+  const pool = own.length ? own : all;
   const wants = pool.filter((p) => (p.prefs || []).indexOf('K') !== -1);
   return (wants.length ? wants : pool).slice().sort(byCount)[0].id;
 }

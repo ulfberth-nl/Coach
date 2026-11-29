@@ -118,6 +118,18 @@ export function resetDemo(d, id) {
   d.teams[i] = demoTeam(id);
 }
 
+// Invaller: een kind van een ander team dat een wedstrijd meedoet. Staat bij de spelers van het team met guest: true
+// en active: false (dus niet in de selectie, de tegel of de seizoenscijfers). saved = bewaard voor een volgende keer.
+// Kracht: het gemiddelde van je eigen spelers op een niveau, nooit 'dragend' (hooguit Vaste Waarde).
+export function guestKracht(team) {
+  const own = team.players.filter((p) => !p.guest && p.active !== false && p.kracht != null);
+  const avg = own.length ? own.reduce((a, p) => a + p.kracht, 0) / own.length : 50;
+  return Math.min(62.5, Math.max(12.5, Math.round(avg / 12.5) * 12.5));
+}
+export function makeGuest(team, o) {
+  return { id: 'g' + uid(), name: o.name, nick: o.name, guest: true, active: false, saved: o.saved !== false, main: o.main || null, prefs: (o.prefs || []).slice(), flex: true, kracht: guestKracht(team), strengths: [] };
+}
+
 // Nieuw seizoen (in een update-draft). Twee manieren:
 // - 'nieuw': er wordt opnieuw ingedeeld. Een nieuw team met de spelers die meegaan (kracht en rollen als startpunt,
 //   met 'nakijken'), zo nodig de spelvorm en instellingen; het oude team gaat met al zijn uitslagen naar het archief.

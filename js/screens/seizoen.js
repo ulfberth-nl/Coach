@@ -172,7 +172,7 @@ export function Seizoen({ state }) {
   // ander seizoen gekozen: begin bij de start van dat seizoen in plaats van vandaag
   const newEntry = () => setEdit({ id: null, opponent: '', home: true, date: season === current ? todayISO() : seasonStartDate(season), time: '', meet: '', field: '', season, keeperId: '', absent: [], tasks: { fluiten: [], fruit: [], bar: [] } });
 
-  const players = team.players.filter((p) => data.per[p.id] || p.active !== false);
+  const players = team.players.filter((p) => !p.guest && (data.per[p.id] || p.active !== false));
   const avgs = players.map((p) => (data.per[p.id] && data.per[p.id].matches ? data.per[p.id].sec / data.per[p.id].matches : 0));
   const maxAvg = Math.max(1, ...avgs);
 

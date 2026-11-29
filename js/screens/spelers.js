@@ -3,6 +3,7 @@ import { update, activeTeam, hashPin, uid } from '../store.js';
 import { Icon, Sheet, Confirm, Switch, Seg, Reveal, toast, POS_COLORS, POS_NAMES, KRACHT_BG } from '../ui.js';
 import { haptic } from '../motion.js';
 import { KEY_KRACHT } from '../planner.js';
+import { GuestForm } from '../guests.js';
 
 const STRENGTHS = ['Snel', 'Overzicht', 'Techniek', 'Inzet', 'Verdedigen', 'Passen', 'Scoren', 'Samenspel', 'Leiderschap', 'Vrolijk'];
 let unlockedUntil = 0;
@@ -98,6 +99,7 @@ export function Spelers({ state, sub = null }) {
   const newHash = useRef(null);
   const [edit, setEdit] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const [gEdit, setGEdit] = useState(null);
   const unlocked = state.pinHash && Date.now() < unlockedUntil;
 
   const backTo = viaPin ? '#/instellingen' : '#/team';
@@ -134,7 +136,19 @@ export function Spelers({ state, sub = null }) {
   }
 
   const active = team.players.filter((p) => p.active !== false);
-  const archived = team.players.filter((p) => p.active === false);
+  const archived = team.players.filter((p) => p.active === false && !p.guest);
+  const guests = team.players.filter((p) => p.guest && p.saved);
+  const posBadges = (p) => (p.prefs || []).map((k, i) => html`<span class="badge" key=${k} style=${`background:${POS_COLORS[k]};color:#fff;padding:2px 8px;${i ? 'opacity:.75' : `box-shadow:0 0 0 2px #fff,0 0 0 3px ${POS_COLORS[k]}`}`}>${POS_NAMES[k]}</span>`);
+  const grow = (p) => html`<button type="button" class="choice" key=${p.id} onClick=${() => setGEdit(p)}>
+    <span class="col grow" style="gap:4px;min-width:0"><span style="font-weight:800">${p.nick || p.name} <span class="ginv">invaller</span></span>
+      <span class="row" style="gap:4px;flex-wrap:wrap">${(p.prefs || []).length ? posBadges(p) : html`<span class="small">Kan overal staan</span>`}</span></span>
+    <${Icon} name="chev" size=${18} /></button>`;
+  // weghalen: speelde hij al mee, dan blijft zijn naam bij die wedstrijden staan (alleen uit de lijst)
+  const dropGuest = (p) => {
+    update((d) => { const t = activeTeam(d); const used = d.matches.some((m) => m.present.indexOf(p.id) !== -1); t.players = used ? t.players.map((x) => (x.id === p.id ? { ...x, saved: false } : x)) : t.players.filter((x) => x.id !== p.id); });
+    setGEdit(null);
+    toast((p.nick || p.name) + ' staat niet meer bij je invallers');
+  };
   const row = (p) => html`<button type="button" class="choice" key=${p.id} onClick=${() => setEdit({ ...p })}>
     <span class="col grow" style="gap:4px;min-width:0">
       <span class="between"><span style="font-weight:800">${p.nick || p.name}${p.review && p.active !== false ? html` <span class="revtag">nakijken</span>` : ''}</span><span class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name !== p.nick ? p.name : ''}</span></span>
@@ -163,7 +177,15 @@ export function Spelers({ state, sub = null }) {
       ${!active.length && html`<p class="sub" style="margin:0">Nog geen spelers.</p>`}
       <button type="button" class="btn soft block" onClick=${() => setEdit({ id: null, name: '', nick: '', kracht: 50, main: null, flex: true, prefs: [], strengths: [], active: true })}><${Icon} name="plus" size=${18} /> Speler toevoegen</button>
     </section>
+    ${guests.length > 0 && html`<section class="card" style="gap:8px"><span class="label">Invallers</span>${guests.map(grow)}
+      <span class="small">Bewaard om snel toe te voegen bij Wie is er. Ze rekenen met de gemiddelde kracht van je team en tellen niet mee in je seizoenscijfers.</span></section>`}
     ${archived.length > 0 && html`<section class="card" style="gap:8px"><span class="label">Niet meer in de selectie</span>${archived.map(row)}</section>`}
+    ${gEdit && html`<${Sheet} onClose=${() => setGEdit(null)} label="Invaller">
+      <span class="h2" style="font-size:22px">Invaller</span>
+      <${GuestForm} team=${team} initial=${gEdit} showSave=${false} submitLabel="Bewaren" onCancel=${() => setGEdit(null)}
+        onSubmit=${(o) => { update((d) => { const q = activeTeam(d).players.find((x) => x.id === gEdit.id); if (q) Object.assign(q, { name: o.name, nick: o.name, main: o.main, prefs: o.prefs }); }); setGEdit(null); toast('Bewaard'); }} />
+      <button type="button" class="link" style="align-self:center;color:var(--danger)" onClick=${() => dropGuest(gEdit)}>Weghalen uit je invallers</button>
+    </${Sheet}>`}
     <button type="button" class="link" style="align-self:center" onClick=${() => setStage({ change: true })}>Pincode wijzigen</button>
 
     ${edit && html`<${PlayerEditor} player=${edit} onClose=${() => { const id = edit.id; if (id && edit.review) update((d) => { const q = activeTeam(d).players.find((x) => x.id === id); if (q) delete q.review; }); setEdit(null); }}

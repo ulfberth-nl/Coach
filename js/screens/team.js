@@ -10,8 +10,9 @@ import { scheduleRefresh } from '../refresh.js';
 import { pinOpenUntil } from './spelers.js';
 import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
+import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.40.0';
+export const APP_VERSION = '0.41.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -152,9 +153,9 @@ function readLogo(file) {
 // hoeveel spelers en of het slot open is, nooit iets over de beoordeling zelf.
 function PlayersTile({ team, state }) {
   const act = team.players.filter((p) => p.active !== false);
-  const off = team.players.length - act.length;
+  const off = team.players.filter((p) => !p.guest).length - act.length;
   const rev = act.filter((p) => p.review).length;
-  const empty = !team.players.length;
+  const empty = !team.players.some((p) => !p.guest);
   const left = Math.ceil((pinOpenUntil() - Date.now()) / 60000);
   const open = !!state.pinHash && left > 0;
   const lock = !state.pinHash ? 'kies eerst een pincode' : open ? `open, nog ${left} min` : 'achter pincode';
@@ -273,7 +274,7 @@ export function Team({ state, sub = null }) {
   };
   const askReset = () => setConfirm({ title: 'Demoteam herstellen?', text: 'Spelers, instellingen en oefenwedstrijden van het demoteam gaan terug naar het begin.', yes: 'Herstellen', run: () => { update((d) => resetDemo(d, team.id)); scheduleRefresh({ force: true }); toast('Demoteam hersteld'); } });
   const askDrop = () => setConfirm({ title: 'Demoteam weghalen?', text: 'De oefenwedstrijden gaan ook weg. Terugzetten kan altijd bij Instellingen → De app delen.', yes: 'Weghalen', danger: true, run: () => { update((d) => dropTeam(d, team.id)); toast('Demoteam weggehaald'); } });
-  const fresh = !team.demo && team.players.length === 0;
+  const fresh = !team.demo && !team.players.some((p) => !p.guest);
   const named = team.name !== 'Mijn team' && team.name !== 'Nieuw team';
 
   const pickLogo = (e) => {
@@ -547,6 +548,9 @@ export function Instellingen({ state }) {
 
     <section class="card">
       <span class="h2">Over deze app</span>
+      <button type="button" class="choice" onClick=${() => { haptic('select'); openNews(); }}>
+        <span class="col" style="gap:1px"><span style="font-weight:800;font-size:16px">Wat is er nieuw</span><span class="sub">De laatste veranderingen in de app</span></span>
+        <${Icon} name="chev" size=${18} /></button>
       <${Terms} />
       <span class="small">© 2026 SpaBo Coach · alle rechten voorbehouden.</span>
     </section>

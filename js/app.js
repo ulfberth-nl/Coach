@@ -6,9 +6,10 @@ import { Wedstrijd } from './screens/wedstrijd.js';
 import { Plan } from './screens/plan.js';
 import { Afloop } from './screens/afloop.js';
 import { Seizoen } from './screens/seizoen.js';
-import { Team, Instellingen } from './screens/team.js';
+import { Team, Instellingen, APP_VERSION } from './screens/team.js';
 import { Spelers } from './screens/spelers.js';
 import { Splash, splashDue, markSplashSeen } from './splash.js';
+import { NewsSheet, NEWS, newsDue, markNewsSeen, cmpV } from './news.js';
 import { getState } from './store.js';
 
 // Soort overgang: tussen tabbladen schuift het scherm in de richting van het tabblad;
@@ -82,6 +83,20 @@ function App() {
   const [[r0, r1], viaVT] = useRoute();
   const cur = state.matches.find((x) => x.id === state.currentMatchId);
   const liveNow = !!(cur && cur.started && !cur.finished);
+  // na een update: één keer wat er nieuw is (niet over Goed om te weten, de quote of een lopende wedstrijd heen)
+  const [news, setNews] = useState(null);
+  useEffect(() => {
+    if (terms || splash || liveNow || news) return undefined;
+    const due = newsDue(APP_VERSION);
+    if (!due) return undefined;
+    const t = setTimeout(() => setNews(due), 700);
+    return () => clearTimeout(t);
+  }, [terms, splash, liveNow]);
+  useEffect(() => {
+    const open = () => setNews(NEWS.filter((n) => cmpV(n.v, APP_VERSION) <= 0).slice(0, 3)); // Instellingen → Wat is er nieuw
+    window.addEventListener('spabo-news', open);
+    return () => window.removeEventListener('spabo-news', open);
+  }, []);
   let screen, tab = null;
   switch (r0) {
     case 'plan': screen = html`<${Plan} state=${state} />`; break;
@@ -99,7 +114,8 @@ function App() {
     ${tab && html`<${TabBar} current=${tab} live=${liveNow} />`}
     <${ToastHost} />
     <${FlashHost} />
-    ${terms && html`<${TermsSheet} onDone=${() => { setDevicePref('seenTerms', true); markSplashSeen(); setTerms(false); }} />`}
+    ${terms && html`<${TermsSheet} onDone=${() => { setDevicePref('seenTerms', true); markNewsSeen(APP_VERSION); markSplashSeen(); setTerms(false); }} />`}
+    ${news && !terms && !splash && html`<${NewsSheet} list=${news} version=${APP_VERSION} onClose=${() => { markNewsSeen(APP_VERSION); setNews(null); }} />`}
     ${splash && !terms && html`<${Splash} onDone=${() => setSplash(false)} />`}
   `;
 }

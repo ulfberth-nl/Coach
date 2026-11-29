@@ -212,6 +212,8 @@ export function placeIn(pos, out, kin, players, stand = 'balans') {
 }
 
 export function isDisabled(state, id, t, ctx) {
+  // invaller op halve tijd: na zijn deel van de wedstrijd niet meer inzetbaar
+  if (ctx && ctx.until && ctx.until[id] != null && t >= ctx.until[id]) return true;
   const d = state.disabled && state.disabled[id];
   if (!d) return false;
   if (d === 'wedstrijd') return true;
@@ -250,7 +252,11 @@ export function chooseSwap(state, ctx, t, interval, inMode = 'played', outMode =
   // beste bezetting: zit er al een dragende speler op de bank, dan gaat er liever geen tweede bij
   const keyBench = keyAvoid && !fair && state.bench.some((id) => id !== kin && players[id].kracht >= KEY_KRACHT);
   const isKey = (id) => (players[id].kracht >= KEY_KRACHT ? 1 : 0);
+  // wie niet meer mag (invaller op halve tijd na zijn helft) gaat er als eerste uit
+  const gone = (id) => (isDisabled(state, id, t, ctx) ? 0 : 1);
+  cands = cands.concat(fieldIds.filter((id) => gone(id) === 0 && cands.indexOf(id) === -1));
   cands.sort((a, b) => {
+    if (gone(a) !== gone(b)) return gone(a) - gone(b);
     if (rules.evenOften && turnsOf(state, ctx, a) !== turnsOf(state, ctx, b)) return turnsOf(state, ctx, a) - turnsOf(state, ctx, b);
     if (keyBench && isKey(a) !== isKey(b)) return isKey(a) - isKey(b);
     // edge 'last': laatste wissel voor de rust/het eind: een sterke speler rust kort uit
@@ -278,6 +284,8 @@ function cloneState(s) {
 
 function noteStint(state, id, t) {
   if (state.disabled && state.disabled[id]) return;
+  // wie niet meetelt voor de eerlijke verdeling (laatkomer, invaller op halve tijd of reserve) telt ook hier niet mee
+  if (state.skip && state.skip.indexOf(id) !== -1) return;
   const len = t - (state.since[id] || 0);
   if (len > state.maxStint) state.maxStint = len;
 }
@@ -353,6 +361,7 @@ function simulate(start, ctx, T, m, opt = {}) {
   const perMoment = Math.max(1, Math.min(5, rules.perMoment || 1));
   const end = periods * periodLen;
   const state = cloneState(start);
+  state.skip = ctx.excludeFair || null;
   const segments = [];
   const curP = Math.min(periods - 1, Math.floor(T / periodLen));
   for (let p = curP; p < periods; p++) {

@@ -207,6 +207,17 @@ export function applyKeeperChange(s, ev) {
   s.keeper = nw;
 }
 
+// ---------- invallers ----------
+// Per wedstrijd hoe een invaller meedoet: 'normaal' (rouleert mee), 'half' (ongeveer de helft van de speeltijd)
+// of 'reserve' (op de bank, alleen als het nodig is). Half en reserve tellen niet mee voor de eerlijke verdeling.
+export const guestMode = (match, id) => (match.guests && match.guests[id]) || null;
+export function fairSkip(match) {
+  const g = match.guests || {};
+  return Object.keys(g).filter((id) => (g[id] === 'half' || g[id] === 'reserve') && match.present.indexOf(id) !== -1);
+}
+export const halfAt = (team) => Math.max(1, Math.floor(team.periods / 2)) * periodLen(team);
+const reservesOf = (match) => Object.keys(match.guests || {}).filter((id) => match.guests[id] === 'reserve' && match.present.indexOf(id) !== -1 && id !== match.keeperId);
+
 // ---------- afgeleide stand uit de gebeurtenissen ----------
 export function derive(match, team, T) {
   const players = playersMap(team);
@@ -218,6 +229,9 @@ export function derive(match, team, T) {
   const late = [];
   const init = (id) => { st.played[id] = 0; st.turns[id] = 0; st.since[id] = 0; lineTime[id] = { A: 0, M: 0, V: 0, K: 0 }; };
   for (const id of match.present) init(id);
+  // reserve: staat op de bank maar doet niet mee, tot de coach hem inzet
+  const reserves = reservesOf(match);
+  for (const id of reserves) st.disabled[id] = 'wedstrijd';
   let last = 0;
   const advance = (to) => {
     const dt = Math.max(0, to - last);
@@ -269,6 +283,7 @@ export function derive(match, team, T) {
       st.disabled[ev.playerId] = ev.mode;
     } else if (ev.type === 'enable') {
       delete st.disabled[ev.playerId];
+      if (reserves.indexOf(ev.playerId) !== -1) st.since[ev.playerId] = ev.t;
     } else if (ev.type === 'periodEnd') {
       last = Math.max(last, (ev.period + 1) * L);
     } else if (ev.type === 'keeper') {
@@ -334,8 +349,14 @@ export function makeCtx(match, team, stand) {
   const w = (match.priority || r.priority) === 'bezetting' ? FIT_W.bezetting : FIT_W.eerlijk;
   const players = playersMap(team);
   for (const id in players) players[id].w = w;
+  // invaller op halve tijd: rouleert mee in de eerste helft van de wedstrijd (bij kwarten de eerste twee),
+  // daarna rust hij (vaak speelt hij die dag nog zijn eigen wedstrijd)
+  const until = {};
+  for (const id in match.guests || {}) if (match.guests[id] === 'half') until[id] = halfAt(team);
   return {
     players,
+    until,
+    excludeFair: fairSkip(match),
     lines: linesOf(match, team),
     periodLen: periodLen(team),
     periods: team.periods,
@@ -431,7 +452,7 @@ export function replan(match, team, ms = Date.now()) {
   if (T > anchor) for (const id of Object.keys(st.pos)) st.played[id] -= T - anchor;
   ctx.lineupPending = lineupPending(match, team);
   ctx.firstAt = match.firstAt && match.firstAt > anchor ? match.firstAt : null;
-  ctx.excludeFair = d.late;
+  ctx.excludeFair = d.late.concat(fairSkip(match));
   // speldjes: momenten die de coach heeft vastgezet (ook de 'bewaarde wissel'); de rest rekent de app zelf
   const pins = activePins(match, anchor, matchEnd(team));
   // eigen plan: precies wat de coach plande (wissels en opstellingen per periode), geen advies
@@ -658,6 +679,7 @@ export function createMatch(team, opts) {
     planRhythm: opts.planRhythm || null,
     ownSteps: opts.ownSteps ? JSON.parse(JSON.stringify(opts.ownSteps)) : null,
     gameplan: opts.gameplan ? JSON.parse(JSON.stringify(opts.gameplan)) : null,
+    guests: opts.guests ? Object.fromEntries(Object.entries(opts.guests).filter(([id]) => present.indexOf(id) !== -1)) : null,
     standMode: opts.standMode || 'auto',
     manualStand: opts.manualStand || 'balans',
     clock: { period: 0, running: false, startedAt: 0, accum: 0 },
@@ -668,11 +690,15 @@ export function createMatch(team, opts) {
     plan: null
   };
   const ctx = makeCtx(match, team, 'balans');
-  const st = initialState(fieldIds, ctx);
-  // eigen plan: de startopstelling van de coach blijft staan zolang hij nog klopt (zelfde spelers en opstelling)
-  const own0 = isOwn(match, team) && match.periodLineups && match.periodLineups[0];
   const lines = linesOf(match, team);
   const F = Object.values(lines).reduce((a, b) => a + b, 0);
+  // een invaller als reserve begint op de bank
+  const res = reservesOf(match);
+  const starters = fieldIds.filter((id) => res.indexOf(id) === -1);
+  const st = initialState(starters.length >= F ? starters : fieldIds, ctx);
+  if (starters.length >= F) st.bench = st.bench.concat(fieldIds.filter((id) => res.indexOf(id) !== -1));
+  // eigen plan: de startopstelling van de coach blijft staan zolang hij nog klopt (zelfde spelers en opstelling)
+  const own0 = isOwn(match, team) && match.periodLineups && match.periodLineups[0];
   const fits = own0 && Object.keys(own0.pos).length === F && Object.keys(own0.pos).every((id) => fieldIds.indexOf(id) !== -1) &&
     Object.keys(own0.slots || {}).every((k) => +k.slice(1) < (lines[k[0]] || 0)) && LINES.every((l) => Object.keys(own0.pos).filter((id) => own0.pos[id] === l).length === (lines[l] || 0));
   if (fits) match.events.push({ id: uid(), type: 'lineup', t: 0, period: 0, pos: { ...own0.pos }, bench: fieldIds.filter((id) => !(id in own0.pos)), slots: { ...own0.slots } });
@@ -1217,7 +1243,8 @@ export function previewSwap(match, team, swap) {
   const d = derive(copy, team, gameTime(copy, team));
   const players = playersMap(team);
   const stand = currentStand(copy, team, d.score);
-  const counted = Object.keys(d.state.pos).concat(d.state.bench).filter((id) => d.state.disabled[id] !== 'wedstrijd' && d.late.indexOf(id) === -1);
+  const skip = d.late.concat(fairSkip(copy));
+  const counted = Object.keys(d.state.pos).concat(d.state.bench).filter((id) => d.state.disabled[id] !== 'wedstrijd' && skip.indexOf(id) === -1);
   const turns = counted.map((id) => copy.plan.finalTurns[id] || 0);
   return {
     lines: lineStatus(d.state.pos, players, stand),

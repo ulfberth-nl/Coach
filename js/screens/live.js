@@ -1,5 +1,6 @@
 import { html, useEffect, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
-import { update, currentMatch } from '../store.js';
+import { update, currentMatch, makeGuest } from '../store.js';
+import { GuestForm } from '../guests.js';
 import * as M from '../match.js';
 import { LINE_NAMES } from '../planner.js';
 import { Field, accentFor, Neon, Sheet, Confirm, Seg, Switch, Icon, TeamBadge, OppBadge, useNow, useWakeLock, useDragSwap, justDragged, BenchScroll, beep, flash, unlockAudio, toast, go, STANDS, POS_COLORS, POS_NAMES } from '../ui.js';
@@ -278,12 +279,22 @@ export function BenchSheet({ match, team, d, id, onClose, openSwap }) {
   const nick = M.nickOf(team, id);
   const dis = d.state.disabled[id];
   const pw = M.periodWord(team);
+  // invaller: reserve (nog niet ingezet) of op halve tijd na zijn deel van de wedstrijd
+  const gm = M.guestMode(match, id);
+  const reserve = gm === 'reserve' && dis === 'wedstrijd' && !match.events.some((e) => e.type === 'enable' && e.playerId === id);
+  const rests = gm === 'half' && M.gameTime(match, team) >= M.halfAt(team);
   return html`<${Sheet} onClose=${onClose} label=${nick}>
-    <span class="h2" style="font-size:22px">${nick}</span>
-    <span class="sub">Op de bank · ${M.mins(d.state.played[id])} min gespeeld · ${d.state.turns[id] || 0}× gewisseld</span>
-    ${dis
+    <span class="h2" style="font-size:22px">${nick}${gm ? html` <span class="ginv">invaller</span>` : ''}</span>
+    <span class="sub">Op de bank · ${M.mins(d.state.played[id])} min gespeeld${gm ? '' : ` · ${d.state.turns[id] || 0}× gewisseld`}</span>
+    ${reserve
+      ? html`<p class="sub" style="margin:0">Reserve: doet alleen mee als het nodig is, bijvoorbeeld bij een blessure.</p>
+        <button type="button" class="btn primary block" onClick=${() => { mutate((m, t) => M.enablePlayer(m, t, id)); toast(nick + ' doet nu mee', undoAction); onClose(); }}>Inzetten</button>`
+      : dis
       ? html`<p class="sub" style="margin:0">${dis === 'wedstrijd' ? 'Doet de rest van de wedstrijd niet meer mee.' : 'Rust tot het einde van deze ' + pw + '.'}</p>
         <button type="button" class="btn primary block" onClick=${() => { mutate((m, t) => M.enablePlayer(m, t, id)); toast(nick + ' is weer inzetbaar'); onClose(); }}>Weer inzetbaar</button>`
+      : rests
+      ? html`<p class="sub" style="margin:0">Speelde de eerste ${team.periods === 4 ? 'twee kwarten' : pw} mee en rust nu. Het schema zet hem niet meer in.</p>
+        <button type="button" class="btn plain block" onClick=${() => openSwap({ in: id, out: M.suggestOut(match, team, id) })}>Toch nu erin</button>`
       : html`<button type="button" class="btn primary block" onClick=${() => openSwap({ in: id, out: M.suggestOut(match, team, id) })}>Nu erin</button>
         <button type="button" class="choice" onClick=${() => { mutate((m, t) => M.disablePlayer(m, t, id, 'periode')); toast(nick + ' rust deze ' + pw, undoAction); onClose(); }}>
           <span class="col" style="gap:1px"><span style="font-weight:800;font-size:16px">Rest van de ${pw}</span><span class="sub">Komt daarna weer in het schema</span></span>
@@ -366,13 +377,28 @@ export function BreakSheet({ match, team, d, onClose }) {
 // ---------- speler komt later ----------
 export function JoinSheet({ match, team, onClose }) {
   const missing = team.players.filter((p) => p.active !== false && match.present.indexOf(p.id) === -1);
+  const guests = team.players.filter((p) => p.guest && p.saved && match.present.indexOf(p.id) === -1);
+  const [addG, setAddG] = useState(false);
+  const join = (p) => { mutate((m, t) => { if (p.guest) m.guests = { ...(m.guests || {}), [p.id]: 'normaal' }; M.joinPlayer(m, t, p.id); }); toast((p.nick || p.name) + ' zit op de bank', undoAction); onClose(); };
+  // nieuwe invaller tijdens de wedstrijd: bij het team en meteen op de bank
+  const addGuest = (o) => {
+    const g = makeGuest(team, o);
+    mutate((m, t) => { t.players.push(g); m.guests = { ...(m.guests || {}), [g.id]: 'normaal' }; M.joinPlayer(m, t, g.id); });
+    toast(g.nick + ' zit op de bank');
+    onClose();
+  };
   return html`<${Sheet} onClose=${onClose} label="Later gekomen">
-    <span class="h2" style="font-size:22px">Wie is er later gekomen?</span>
-    ${missing.length
-      ? html`<div class="wrap">${missing.map((p) => html`<button type="button" class="chip big" onClick=${() => { mutate((m, t) => M.joinPlayer(m, t, p.id)); toast((p.nick || p.name) + ' zit op de bank', undoAction); onClose(); }}>${p.nick || p.name}</button>`)}</div>
-        <span class="small">Komt op de bank en wordt in het schema opgenomen. Telt niet mee voor de gelijke verdeling.</span>`
-      : html`<p class="sub" style="margin:0">Iedereen uit de selectie is er al.</p>`}
-    <button type="button" class="btn plain block" onClick=${onClose}>Sluiten</button>
+    <span class="h2" style="font-size:22px">${addG ? 'Invaller' : 'Wie is er later gekomen?'}</span>
+    ${addG
+      ? html`<${GuestForm} team=${team} onSubmit=${addGuest} onCancel=${() => setAddG(false)} submitLabel="Op de bank" />`
+      : html`${missing.length
+          ? html`<div class="wrap">${missing.map((p) => html`<button type="button" class="chip big" onClick=${() => join(p)}>${p.nick || p.name}</button>`)}</div>`
+          : html`<p class="sub" style="margin:0">Iedereen uit de selectie is er al.</p>`}
+        <span class="label" style="margin-top:4px">Invallers</span>
+        <div class="wrap">${guests.map((p) => html`<button type="button" class="chip big" onClick=${() => join(p)}>${p.nick || p.name}</button>`)}
+          <button type="button" class="chip big chip-add" onClick=${() => setAddG(true)}><${Icon} name="plus" size=${16} /> Invaller</button></div>
+        <span class="small">Komt op de bank en wordt in het schema opgenomen. Telt niet mee voor de gelijke verdeling.</span>
+        <button type="button" class="btn plain block" onClick=${onClose}>Sluiten</button>`}
   </${Sheet}>`;
 }
 

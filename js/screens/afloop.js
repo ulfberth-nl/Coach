@@ -43,7 +43,7 @@ export function Afloop({ state, matchId }) {
       <div class="between"><span class="h2">Speeltijd en posities</span>${fm.length > 0 && html`<span class="small">${M.mins(Math.min(...fm))}–${M.mins(Math.max(...fm))} min</span>`}</div>
       ${rows.map((r) => html`<div class="col" style="gap:4px">
         <div class="between">
-          <span style="font-weight:800">${nick(r.id)}${r.isK ? html` <span class="badge" style="background:#E3F3E7;color:#14652A">keeper</span>` : ''}${r.gone ? html` <span class="small">(gestopt)</span>` : ''}</span>
+          <span style="font-weight:800">${nick(r.id)}${M.guestMode(match, r.id) || (team.players.find((p) => p.id === r.id) || {}).guest ? html` <span class="ginv">invaller</span>` : ''}${r.isK ? html` <span class="badge" style="background:#E3F3E7;color:#14652A">keeper</span>` : ''}${r.gone ? html` <span class="small">${M.guestMode(match, r.id) === 'reserve' ? '(reserve)' : '(gestopt)'}</span>` : ''}</span>
           <span class="row" style="gap:10px">
             ${r.goals > 0 && html`<span class="small" style="font-weight:800;color:var(--ink)">${r.goals} goal${r.goals > 1 ? 's' : ''}</span>`}
             ${!r.isK && html`<span class="small">${r.outs}×</span>`}

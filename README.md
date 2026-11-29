@@ -14,6 +14,21 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), bij Instellingen (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
 
+## Invallers en Wat is er nieuw (v0.41)
+
+**Invallers** (een kind van een ander team dat een wedstrijd meedoet):
+- **Toevoegen:** *Wie is er?* → blok *Invallers* → *+ Invaller*. Naam (max. 8 tekens, zoals een bijnaam; niet gelijk aan een eigen speler, dan bijv. *Teun B*) en posities: de eerste die je aantikt is zijn sterkste plek (dominant), de rest *ook*; keeper kan ook. Niets gekozen = kan overal staan. *Bewaren voor een volgende keer* (standaard aan): dan staat hij daarna als tegel bij Invallers, met één tik aan te melden.
+- **Kracht:** het gemiddelde van je eigen spelers, op een niveau en nooit hoger dan *Vaste Waarde*: zo wordt een invaller nooit de dragende speler waar de focus op leunt.
+- **Per wedstrijd:** *Normaal* (rouleert mee zoals iedereen), *Half* (rouleert mee tot de rust, bij kwarten de eerste twee; daarna rust hij, want vaak speelt hij die dag nog zijn eigen wedstrijd) of *Reserve* (begint op de bank, zit niet in het schema; tik hem op de bank → *Inzetten*). Half en reserve tellen niet mee voor de eerlijke verdeling van je eigen spelers en niet voor *maximaal op de bank*.
+- **Keeper:** kies je bij een invaller als eerste *Keeper*, dan keept hij die wedstrijd (de app stelt eerst je eigen keeper voor als die er is; anders de invaller).
+- **Tijdens de wedstrijd:** *Laatkomer* → *Invallers*: bewaarde invallers of *+ Invaller*; komt op de bank zoals een laatkomer.
+- **Te zien:** een paars *inv*-label op de bank en in *Wie is er?*; op de bank *reserve* of (bij half na de rust) *rust*. In het wedstrijdoverzicht *invaller* bij zijn naam, met zijn speeltijd.
+- **Telt niet mee** in de spelerstegel, de seizoenscijfers, keepbeurten, het programma (afmeldingen, taken) of een nieuw seizoen.
+- **Beheren:** Spelers en beoordeling → blok *Invallers*: naam en posities aanpassen of *Weghalen uit je invallers* (speelde hij al mee, dan blijft zijn naam bij die wedstrijden staan).
+- **Uitzondering op de pincode** (keuze Raymond): een invaller voeg je toe zonder pincode, want er wordt geen kracht beoordeeld en de dominante rol is op het veld al te zien als kleurstreep.
+
+**Wat is er nieuw:** na een update verschijnt één keer *Nieuw in SpaBo Coach* met wat er sinds de vorige versie op deze telefoon is veranderd (js/news.js, alleen versies met iets om te vertellen). Niet op een nieuwe telefoon (daar eerst *Goed om te weten*), niet over de quote van de dag en niet tijdens een wedstrijd. Terugkijken: Instellingen → Over deze app → *Wat is er nieuw*. Bij een nieuwe versie: een regel in NEWS zetten en APP_VERSION ophogen.
+
 ## Nieuw seizoen en archief (v0.40)
 
 Seizoenen lopen vanzelf mee met de datum (1 augustus t/m 31 juli); een knop om een seizoen toe te voegen is er niet. Bij de jeugd wordt elk jaar opnieuw ingedeeld, dus de app helpt bij de overstap:
