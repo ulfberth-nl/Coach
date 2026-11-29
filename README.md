@@ -14,6 +14,15 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), onderaan de Team-pagina (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
 
+## Startscherm: quote van de dag (v0.36)
+
+Eén keer per dag bij het openen (ook als de app de volgende dag uit de achtergrond komt) de clubplaat (img/start.webp, zelf gemaakt door Raymond, ±130 kB, in de offline-opslag) met de quote van de dag. Bovenin *SpaBo Coach* en de datum, onderin op een donkere band het label *Quote van de dag*, de quote groot en een verzonnen bron in oranje. De plaat zoomt langzaam in; een oranje balkje loopt vol. Tik (of Esc/Enter) en hij is weg; anders vanzelf na de leestijd (3,5 tot 6 s, ±0,23 s per woord).
+
+- **Quotes** (js/quotes.js): 64 eigen, over-de-top inspirerende zinnen, bijna grappig, zonder scheldwoorden, met verzonnen bronnen (*de hockeygoden*, *een wijze pion*, *de sloot naast veld 3*). De datum kiest de quote: iedereen ziet dezelfde, en pas na de hele lijst komt er een terug. Aanvullen kan onderaan de lijst. Test: tests/quotes.test.mjs.
+- **Niet** de allereerste keer (dan *Goed om te weten*), niet tijdens een lopende wedstrijd, niet in automatische tests. Bij Minder beweging zonder zoom en schuiven.
+- **Team → Deze telefoon → Quote van de dag:** aan/uit (apparaatvoorkeur `splash`, gezien op `splashDay`), met *Bekijk die van vandaag*.
+- De plaat toont het clubshirt met embleem; dat staat bewust in de openbare repo (keuze Raymond, uitzondering op 'geen logo in de repo').
+
 ## Bladeren: wissels vliegen van en naar de bank (v0.35)
 
 Bij het bladeren door de wisselmomenten (homescherm en planner) vliegt wie eruit gaat in een lichte boog van zijn plek naar zijn plek op de bank (oranje rand), en tegelijk de invaller van de bank naar het veld (groene rand), in 0,65 s met een rustige start (v0.35.1; was 0,42 s, te snel). Een tweede wissel op hetzelfde moment start 90 ms later. Wie naar een andere linie doorschuift, vliegt ook (blauwe rand); daarvoor verscheen hij op zijn nieuwe plek in plaats van te glijden (zijn plek komt in een andere rij). Wie binnen zijn linie schuift, glijdt zoals voorheen. Terug bladeren draait het om.

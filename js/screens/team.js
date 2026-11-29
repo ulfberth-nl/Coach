@@ -9,7 +9,7 @@ import { compute } from '../compute.js';
 import { scheduleRefresh } from '../refresh.js';
 import { pinOpenUntil } from './spelers.js';
 
-export const APP_VERSION = '0.35.1';
+export const APP_VERSION = '0.36.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -464,6 +464,7 @@ export function Team({ state }) {
       <${Setting} title="Tikje bij tikken" sub="Voel een tikje bij knoppen en keuzes. iPhone vanaf iOS 18 en Android."><${Switch} label="Tikje bij tikken" on=${!!dev.haptics} onChange=${(v) => setDevicePref('haptics', v)} /></${Setting}>
       <${Setting} title="Klikgeluid bij schuiven" sub="Zacht klikje als je door de wissels scrolt of een schuif versleept. De iPhone geeft daar geen tikje; Android trilt."><${Switch} label="Klikgeluid bij schuiven" on=${dev.clicks !== false} onChange=${(v) => setDevicePref('clicks', v)} /></${Setting}>
       <${Setting} title="Minder beweging" sub=${osReduced() ? 'Staat aan via Beperk beweging op je telefoon.' : 'Rustiger beeld: geen veren, wiebels en zwevers.'}><${Switch} label="Minder beweging" on=${!!dev.calm || osReduced()} disabled=${osReduced()} onChange=${(v) => setDevicePref('calm', v)} /></${Setting}>
+      <${Setting} title="Quote van de dag" sub=${html`Eén keer per dag bij het openen: de clubplaat met een quote. Tik en hij is weg. <button type="button" class="link" style="min-height:0;padding:0;font-size:inherit" onClick=${() => window.dispatchEvent(new Event('spabo-splash'))}>Bekijk die van vandaag</button>`}><${Switch} label="Quote van de dag" on=${dev.splash !== false} onChange=${(v) => setDevicePref('splash', v)} /></${Setting}>
     </section>
 
     <section class="card">

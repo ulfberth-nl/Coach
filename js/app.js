@@ -8,6 +8,8 @@ import { Afloop } from './screens/afloop.js';
 import { Seizoen } from './screens/seizoen.js';
 import { Team } from './screens/team.js';
 import { Spelers } from './screens/spelers.js';
+import { Splash, splashDue, markSplashSeen } from './splash.js';
+import { getState } from './store.js';
 
 // Soort overgang: tussen tabbladen schuift het scherm in de richting van het tabblad;
 // dieper gaan (Plan, Afloop, Spelers) schuift erin als een iOS-push, terug schuift het weer weg.
@@ -67,6 +69,15 @@ function App() {
   const state = useStore();
   // eerste keer op deze telefoon: 'Goed om te weten' (niet in automatische tests)
   const [terms, setTerms] = useState(() => !devicePrefs().seenTerms && !navigator.webdriver);
+  // één keer per dag: de clubplaat met de quote van de dag (ook als de app de volgende dag uit de achtergrond komt)
+  const [splash, setSplash] = useState(() => splashDue(state));
+  useEffect(() => {
+    const vis = () => { if (document.visibilityState === 'visible' && splashDue(getState())) setSplash(true); };
+    const now = () => setSplash(true); // Team → 'Bekijk die van vandaag'
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('spabo-splash', now);
+    return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('spabo-splash', now); };
+  }, []);
   const [[r0, r1], viaVT] = useRoute();
   const cur = state.matches.find((x) => x.id === state.currentMatchId);
   const liveNow = !!(cur && cur.started && !cur.finished);
@@ -86,7 +97,8 @@ function App() {
     ${tab && html`<${TabBar} current=${tab} live=${liveNow} />`}
     <${ToastHost} />
     <${FlashHost} />
-    ${terms && html`<${TermsSheet} onDone=${() => { setDevicePref('seenTerms', true); setTerms(false); }} />`}
+    ${terms && html`<${TermsSheet} onDone=${() => { setDevicePref('seenTerms', true); markSplashSeen(); setTerms(false); }} />`}
+    ${splash && !terms && html`<${Splash} onDone=${() => setSplash(false)} />`}
   `;
 }
 
