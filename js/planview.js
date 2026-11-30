@@ -47,6 +47,7 @@ export function useAnimatedF(initial, maxF) {
 // en de vlucht zelf is één WAAPI-animatie op transform (compositor), zonder layout.
 const FLY_MS = 650; // v0.35.1: was 420 (Raymond: te snel); iets langer dan het glijden binnen het veld (.55 s)
 const FLY_GAP = 170; // sneller achter elkaar = vlot vegen: dan springen
+const PHASE_MS = 480; // v0.42.1: eruit, schuiven, erin na elkaar; de volgende stap begint als de vorige bijna geland is
 const FLY_CSS = ['display', 'alignItems', 'justifyContent', 'gap', 'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
   'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
   'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor',
@@ -117,12 +118,12 @@ function ghostShots(zone, old) {
   }
   return out;
 }
-function fadeGhosts(list) {
+function fadeGhosts(list, wait = 0) {
   for (const { r, c } of list) {
     Object.assign(c.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '59', pointerEvents: 'none', translate: 'none', transform: 'none' });
     document.body.appendChild(c);
     try {
-      const a = c.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.86) translateY(6px)' }], { duration: FLY_MS * 0.8, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+      const a = c.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.86) translateY(6px)' }], { duration: FLY_MS * 0.8, delay: wait, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
       a.onfinish = () => c.remove();
       a.oncancel = () => c.remove();
     } catch (e) { c.remove(); }
@@ -165,8 +166,6 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     const gs = ghosts.current;
     ghosts.current = [];
     if (!on || !before || (opts.any ? step === 0 : Math.abs(step) !== 1) || quick || reduced() || typeof Element.prototype.animate !== 'function') return;
-    // een wissel erbij: de zwevers van die wissel vervagen terwijl de invaller aan komt vliegen
-    if (opts.ghosts && step > 0) fadeGhosts(gs);
     const field = zone.querySelector('.field');
     const sc = zone.querySelector('.benchrow .scroll') || zone.querySelector('.benchrow');
     if (!field || !sc) return;
@@ -181,12 +180,30 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
       const a = before[id], b = after[id];
       return a && a.w === 'f' && b.w === 'f' && Math.hypot(a.cx - b.cx, a.cy - b.cy) > 4 && (a.el !== b.el || !glides(b.sp));
     });
-    for (const id of Object.keys(after)) {
+    // Rustig na elkaar, zoals het op het veld gaat: eerst wie eruit gaat naar de bank, dan schuiven in het veld,
+    // dan de invaller erin. Bij Ongedaan vanzelf andersom (wie erin kwam gaat eerst terug naar de bank).
+    // Een doorschuiver binnen zijn linie (die zou glijden) vliegt nu ook, zodat hij op zijn beurt wacht.
+    const moves = Object.keys(after).filter((id) => { const a = before[id], b = after[id]; return a && a.w === 'f' && b.w === 'f' && Math.hypot(a.cx - b.cx, a.cy - b.cy) > 4; });
+    const flyMoves = moves.length <= 3 ? moves : relink.length <= 2 ? relink : [];
+    const ids = Object.keys(after).filter((id) => {
       const a = before[id], b = after[id];
-      if (!a) continue;
-      if (a.w === b.w && !(relink.length <= 2 && relink.indexOf(id) !== -1)) continue;
+      if (!a) return false;
+      if (a.w === b.w && flyMoves.indexOf(id) === -1) return false;
       // net met de vinger neergezet: die landt al zelf
-      if ((b.sp && b.sp.classList.contains('landing')) || zone.dataset.dragId === id) continue;
+      return !((b.sp && b.sp.classList.contains('landing')) || zone.dataset.dragId === id);
+    });
+    const phaseOf = (id) => { const a = before[id], b = after[id]; return a.w === 'f' && b.w === 'b' ? 0 : a.w === b.w ? 1 : 2; };
+    const has = [0, 1, 2].map((k) => ids.some((id) => phaseOf(id) === k));
+    // start van elke fase: de volgende begint als de vorige bijna geland is; lege fases slaan we over
+    const starts = [];
+    let at = 0;
+    for (let k = 0; k < 3; k++) { starts[k] = at; if (has[k]) at += PHASE_MS; }
+    const inPhase = [0, 0, 0];
+    ids.sort((x, y) => phaseOf(x) - phaseOf(y));
+    // de zwevers van die wissel vervagen terwijl de invaller aan komt vliegen
+    if (opts.ghosts && step > 0) fadeGhosts(gs, has[2] ? starts[2] : 0);
+    for (const id of ids) {
+      const a = before[id], b = after[id];
       const from = abs(a), to = abs(b);
       // bankplek buiten beeld (volle bank): naar de rand van de bank vliegen en daar vervagen
       let fade = false;
@@ -204,11 +221,15 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
       hid.setAttribute('data-fly', '1');
       // verschil tussen de middens (de pil schaalt om zijn midden van de oude naar de nieuwe maat)
       const dx = (from.x + a.wd / 2) - (to.x + b.wd / 2), dy = (from.y + a.ht / 2) - (to.y + b.ht / 2);
-      const sx = a.wd / b.wd, sy = a.ht / b.ht;
+      // gelijk schalen (geen uitgerekte letters): een invaller wacht nu even op de bank tot hij aan de beurt is
+      const u = a.ht / b.ht;
+      const sx = u, sy = u;
       // lichte boog: halverwege een stukje opzij, weg van het midden van het veld. Een doorschuiver gaat recht,
       // langs de stippellijn die zijn looproute liet zien.
       const bend = shift ? 0 : (from.x + a.wd / 2 < fr.left + fr.width / 2 ? -1 : 1) * Math.min(26, Math.abs(dy) * 0.12);
-      const delay = n * 90;
+      const ph = phaseOf(id);
+      const delay = starts[ph] + inPhase[ph] * 90;
+      inPhase[ph]++;
       n++;
       let anim = null;
       const done = () => {

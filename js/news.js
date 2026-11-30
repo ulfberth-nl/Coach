@@ -5,9 +5,6 @@ import { devicePrefs, setDevicePref } from './motion.js';
 // Wat is er nieuw: na een update één keer een venster met de nieuwe dingen sinds de vorige versie op deze telefoon.
 // Alleen versies met iets om te vertellen staan hier; kleine reparaties niet. Nieuwste bovenaan.
 export const NEWS = [
-  { v: '0.42.0', items: [
-    { icon: 'swap', title: 'Wissels vliegen nu ook live', text: html`Tijdens de wedstrijd vliegt wie eruit gaat naar de bank en de invaller tegelijk het veld in, net als op het homescherm. Een doorschuiver loopt langs zijn stippellijn, en die lijn staat er nu al zodra de volgende wissel in beeld is. <b>Ongedaan</b> vliegt terug.` }
-  ] },
   { v: '0.41.0', items: [
     { icon: 'team', title: 'Invallers', text: html`Bij <b>Wie is er?</b> voeg je een invaller toe: naam en posities (de eerste is zijn sterkste plek, keeper kan ook). Per wedstrijd kies je hoe hij meedoet: <b>normaal</b>, <b>half</b> (tot de rust) of <b>reserve</b>. Bewaar hem voor een volgende keer.` },
     { icon: 'spark', title: 'Wat is er nieuw', text: html`Na een update zie je voortaan hier wat er veranderd is. Terugkijken kan bij Instellingen → Over deze app.` }
