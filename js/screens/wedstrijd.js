@@ -1612,7 +1612,7 @@ function SquadSheet({ match, team, counts, onClose }) {
       </button>`;
     })}</div>
     <div class="sq-guests">
-      <span class="label">Invallers</span>
+      <div class="between"><span class="label">Invallers</span>${!addG && guests.some((p) => present.indexOf(p.id) === -1) && html`<span class="small">Tik om deze keer mee te nemen</span>`}</div>
       ${!addG && html`<div class="sq-grid">${guests.map((p, k) => {
         const on = present.indexOf(p.id) !== -1;
         const c = p.main && POS_COLORS[p.main] ? POS_COLORS[p.main] : NO_ROLE;

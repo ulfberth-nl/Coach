@@ -29,6 +29,7 @@ In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Beg
 - **Per wedstrijd:** *Normaal* (rouleert mee zoals iedereen), *Half* (rouleert mee tot de rust, bij kwarten de eerste twee; daarna rust hij, want vaak speelt hij die dag nog zijn eigen wedstrijd) of *Reserve* (begint op de bank, zit niet in het schema; tik hem op de bank → *Inzetten*). Half en reserve tellen niet mee voor de eerlijke verdeling van je eigen spelers en niet voor *maximaal op de bank*.
 - **Keeper:** kies je bij een invaller als eerste *Keeper*, dan keept hij die wedstrijd (de app stelt eerst je eigen keeper voor als die er is; anders de invaller).
 - **Tijdens de wedstrijd:** *Laatkomer* → *Invallers*: bewaarde invallers of *+ Invaller*; komt op de bank zoals een laatkomer.
+- **In *Wie is er?*:** een bewaarde invaller die deze keer niet meedoet staat als open tegel (geen streep: die betekent bij eigen spelers *afgemeld*), met *Tik om deze keer mee te nemen* (v0.42.2).
 - **Te zien:** een paars *inv*-label op de bank en in *Wie is er?*; op de bank *reserve* of (bij half na de rust) *rust*. In het wedstrijdoverzicht *invaller* bij zijn naam, met zijn speeltijd.
 - **Telt niet mee** in de spelerstegel, de seizoenscijfers, keepbeurten, het programma (afmeldingen, taken) of een nieuw seizoen.
 - **Beheren:** Spelers en beoordeling → blok *Invallers*: naam en posities aanpassen of *Weghalen uit je invallers* (speelde hij al mee, dan blijft zijn naam bij die wedstrijden staan).

@@ -3286,7 +3286,10 @@ a.trow:active { background: var(--blue-tint); }
 .sq-count small { font-size: 12px; font-weight: 800; color: #5B21B6; }
 .sq-guests { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-3); }
 .sq-p.guest::after { content: 'inv'; position: absolute; top: -6px; left: 12px; padding: 0 5px; border-radius: 6px; background: #EDE9FE; color: #5B21B6; font-size: 9.5px; font-weight: 900; line-height: 14px; }
-.sq-add { justify-content: center; gap: 6px; color: var(--blue) !important; background: none !important; box-shadow: inset 0 0 0 1.5px var(--line-2) !important; border: 0; }
+/* v0.42.2: niet aangemeld betekent bij een invaller 'deze keer niet nodig', niet 'afgemeld': geen streep, maar een open tegel */
+.sq-p.guest:not(.on) .sq-n, .sq-p.sq-add .sq-n { text-decoration: none; }
+.sq-p.guest:not(.on) { scale: 1; color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.sq-add { scale: 1 !important; justify-content: center; gap: 6px; color: var(--blue) !important; background: none !important; box-shadow: inset 0 0 0 1.5px var(--line-2) !important; border: 0; }
 .sq-add::before { display: none; }
 .sq-gm { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #F7F5FF; }
 .sq-gm b { font-size: 15px; font-weight: 900; }
