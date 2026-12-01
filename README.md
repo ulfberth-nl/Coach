@@ -14,6 +14,10 @@ Dit is **stap 1**: alles werkt op één telefoon en wordt alleen op die telefoon
 
 In de app staat dit de eerste keer op een telefoon (*Goed om te weten*, met *Begrepen*; apparaatvoorkeur `seenTerms`), bij Instellingen (*Over deze app*) en op de uitlegpagina. Een eigen team heet standaard *Mijn team*.
 
+## Quotes in gewoon Nederlands (v0.42.3)
+
+- Alle 64 quotes op het startscherm opnieuw geschreven, nu in het Nederlands in plaats van als vertaling: clubleven (clubhuis, tosti, ranja, bitterballen, fruitdienst, de groepsapp van de ouders, de sloot naast veld 3) en Hollandse gezegdes met een draai (*Wie A zegt, moet ook B zeggen. Wie Autopilot zegt, mag koffie gaan halen.*). Nog steeds over de top en bijna grappig, zonder scheldwoorden; de 'bronnen' zijn verzonnen. Geen kantine meer: het heet clubhuis.
+
 ## Wissels vliegen ook live (v0.42)
 
 - **Live zoals op het homescherm, na elkaar (v0.42.1):** eerst vliegt wie eruit gaat in een boogje naar zijn plek op de bank (oranje rand), dan schuift de doorschuiver in het veld (recht langs zijn stippellijn, blauw; ook binnen de linie), dan vliegt de invaller van de bank naar zijn plek (groen). Elke vlucht 0,65 s; de volgende begint na 0,48 s, als de vorige bijna geland is (met doorschuiver ±1,6 s, zonder ±1,1 s). Tot hij aan de beurt is blijft de invaller op zijn plek op de bank zitten. Bij meerdere wissels tegelijk: eerst alle eruit, dan alle doorschuivers, dan alle invallers. De zwevers vervagen als de invaller aankomt. *Ongedaan* gaat vanzelf andersom (wie erin kwam eerst terug naar de bank). Wie je zelf met de vinger versleept, landt met je vinger en vliegt niet nog eens. Op het homescherm (bladeren door de wisselmomenten) gaat het net zo.
