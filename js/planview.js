@@ -47,7 +47,7 @@ export function useAnimatedF(initial, maxF) {
 // en de vlucht zelf is één WAAPI-animatie op transform (compositor), zonder layout.
 const FLY_MS = 650; // v0.35.1: was 420 (Raymond: te snel); iets langer dan het glijden binnen het veld (.55 s)
 const FLY_GAP = 170; // sneller achter elkaar = vlot vegen: dan springen
-const PHASE_MS = 480; // v0.42.1: eruit, schuiven, erin na elkaar; de volgende stap begint als de vorige bijna geland is
+const PHASE_MS = FLY_MS + 60; // v0.42.5: eruit, schuiven, erin echt na elkaar: de volgende vertrekt pas als de vorige geland is
 const FLY_CSS = ['display', 'alignItems', 'justifyContent', 'gap', 'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
   'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
   'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor',
@@ -130,6 +130,31 @@ function fadeGhosts(list, wait = 0) {
   }
 }
 
+// De bank houdt de plek vrij van wie het veld in gaat, tot hij echt opstijgt: zonder dat schuift de buurman al onder
+// hem door terwijl hij nog op zijn beurt wacht. Bij een wissel (sig verandert) blijft wie de bank verliet als lege
+// plek op zijn oude plaats staan (held); useBenchFly zegt via onHold hoe lang (tot de invaller vertrekt). Daarna sluit
+// de rij zich en schuiven de anderen gewoon op (de bank doet dat zelf).
+export function useBenchHold(bench, sig, on = true) {
+  const st = useRef({ sig, bench, gone: [] });
+  const [, bump] = useState(0);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  if (!on) st.current = { sig, bench, gone: [] };
+  else if (st.current.sig !== sig) {
+    const old = st.current.bench;
+    st.current = { sig, bench, gone: old.filter((id) => bench.indexOf(id) === -1).map((id) => ({ id, k: old.indexOf(id) })) };
+  } else st.current.bench = bench;
+  const gone = st.current.gone.filter((g) => bench.indexOf(g.id) === -1);
+  const list = bench.slice();
+  for (const g of gone) list.splice(Math.min(g.k, list.length), 0, g.id);
+  const onHold = (ms) => {
+    clearTimeout(timer.current);
+    const clear = () => { if (st.current.gone.length) { st.current.gone = []; bump((x) => x + 1); } };
+    if (ms > 0) timer.current = setTimeout(clear, ms); else clear();
+  };
+  return { list, held: gone.map((g) => g.id), onHold };
+}
+
 // opts.any: ook bij meer stappen tegelijk (live: een groepswissel); opts.track: opnieuw meten bij elke tekening,
 // want live verandert de bank (volgorde, scroll) en komen er zwevers bij tussen twee wissels.
 export function useBenchFly(zoneRef, i, on, key, opts = {}) {
@@ -145,7 +170,7 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     const zone = zoneRef.current;
     if (!zone) return;
     // ander plan of ander veld (bijv. opnieuw doorgerekend, spieken): opnieuw meten, niet vliegen
-    if (lastKey.current !== key) { lastKey.current = key; lastI.current = i; prev.current = measureSpots(zone); return; }
+    if (lastKey.current !== key) { lastKey.current = key; lastI.current = i; prev.current = measureSpots(zone); if (opts.onHold) opts.onHold(0); return; }
     if (lastI.current === i && prev.current) {
       if (opts.track) {
         // alleen tussen wissels opnieuw meten, niet terwijl er nog iets vliegt
@@ -165,10 +190,10 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     land();
     const gs = ghosts.current;
     ghosts.current = [];
-    if (!on || !before || (opts.any ? step === 0 : Math.abs(step) !== 1) || quick || reduced() || typeof Element.prototype.animate !== 'function') return;
+    if (!on || !before || (opts.any ? step === 0 : Math.abs(step) !== 1) || quick || reduced() || typeof Element.prototype.animate !== 'function') { if (opts.onHold) opts.onHold(0); return; }
     const field = zone.querySelector('.field');
     const sc = zone.querySelector('.benchrow .scroll') || zone.querySelector('.benchrow');
-    if (!field || !sc) return;
+    if (!field || !sc) { if (opts.onHold) opts.onHold(0); return; }
     const fr = field.getBoundingClientRect(), br = sc.getBoundingClientRect();
     const abs = (m) => (m.w === 'f' ? { x: fr.left + m.cx - m.wd / 2, y: fr.top + m.cy - m.ht / 2 } : { x: br.left + sc.clientLeft + m.cx - m.wd / 2 - sc.scrollLeft, y: br.top + sc.clientTop + m.cy - m.ht / 2 });
     let n = 0;
@@ -202,6 +227,8 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     ids.sort((x, y) => phaseOf(x) - phaseOf(y));
     // de zwevers van die wissel vervagen terwijl de invaller aan komt vliegen
     if (opts.ghosts && step > 0) fadeGhosts(gs, has[2] ? starts[2] : 0);
+    // de bank houdt de plek van wie het veld in gaat vrij tot hij opstijgt (useBenchHold)
+    if (opts.onHold) opts.onHold(has[2] ? starts[2] : 0);
     for (const id of ids) {
       const a = before[id], b = after[id];
       const from = abs(a), to = abs(b);
@@ -610,7 +637,9 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
   // 'done': de lijnen doven en de spelers ploppen van achter naar voor terug. Niet na eigen sleepwerk (dan is
   // thinking null) en niet bij Minder beweging.
   const eq = compact && !reduced() ? thinking : null;
-  useBenchFly(zone, i, !peek && !eq, peek ? null : cards);
+  const benchNow = peek && nx ? nx.bench : c.bench;
+  const hold = useBenchHold(benchNow, i, !peek && !eq);
+  useBenchFly(zone, i, !peek && !eq, peek ? null : cards, { onHold: hold.onHold });
   const eqBelow = useMemo(() => (eq ? () => html`<span class="apx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d=${SPARK} /></svg></span>` : null), [eq]);
   const netRef = useRef(null);
   const netCtl = useRef(null);
@@ -670,7 +699,8 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
       <div class="benchrow">
         <span class="label">Bank</span>
         <${BenchScroll}>
-          ${(peek && nx ? nx.bench : c.bench).map((id) => {
+          ${hold.list.map((id) => {
+            if (hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} aria-hidden="true">${nick(id)}</span>`;
             const ac = accentFor(team)(id); const wo = !planner && ch.out.indexOf(id) !== -1;
             const goesIn = planner && !peek && nxIns.indexOf(id) !== -1;
             const pill = html`<button type="button" class=${'benchpill' + (wo ? ' wasout' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} key=${id} data-pid=${id}>${nick(id)}${M.guestMode(match, id) ? html`<span class="ginv" aria-label="invaller">inv</span>` : ''}${wo ? html`<span class="t">eruit</span>` : goesIn ? html`<span class="t">erin</span>` : M.guestMode(match, id) === 'reserve' ? html`<span class="t">reserve</span>` : M.guestMode(match, id) === 'half' && c.t >= M.halfAt(team) ? html`<span class="t">rust</span>` : ''}</button>`;

@@ -3308,6 +3308,9 @@ a.trow:active { background: var(--blue-tint); }
 .chip-add { color: var(--blue); border-style: dashed; }
 
 
+/* v0.42.5: lege plek op de bank voor wie zo het veld in gaat */
+.benchpill.hold { visibility: hidden; pointer-events: none; flex: none; }
+
 /* ---------- v0.41 · wat is er nieuw ---------- */
 .nw-head { display: flex; align-items: center; gap: 12px; }
 .nw-badge { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #7C5CFF, #2F6BFF 55%, #22C1A6); box-shadow: 0 8px 18px -8px rgba(76,58,200,.6); }

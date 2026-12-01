@@ -2,7 +2,7 @@
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam, currentMatch, getState, makeGuest } from '../store.js';
 import * as M from '../match.js';
-import { PlanView, useBenchFly } from '../planview.js';
+import { PlanView, useBenchFly, useBenchHold } from '../planview.js';
 import { keeperCounts, suggestKeeper, WHY_TEXT } from './home.js';
 import { nextScheduled, todayISO } from './seizoen.js';
 import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfile, cachedTune } from '../profiles.js';
@@ -1031,7 +1031,8 @@ function LiveView({ match, team }) {
   // De zwevers van die wissel vervagen. Ongedaan vliegt terug. Niet in de rust (eigen opstellingsvenster).
   const swapCount = match.events.reduce((n, e) => n + (e.type === 'swap' ? 1 : 0), 0);
   const flyOn = !reduced();
-  useBenchFly(zone, swapCount, !restLu && !goal, match.id, { any: true, track: true, ghosts: true });
+  const hold = useBenchHold(d.state.bench, swapCount);
+  useBenchFly(zone, swapCount, !restLu && !goal, match.id, { any: true, track: true, ghosts: true, onHold: hold.onHold });
   // wie net naar de bank ging, valt erin (alleen bij Minder beweging; anders vliegt hij erheen)
   const benchMem = useRef({ ids: d.state.bench, at: {} });
   for (const id of d.state.bench) if (benchMem.current.ids.indexOf(id) === -1) benchMem.current.at[id] = Date.now();
@@ -1094,8 +1095,9 @@ function LiveView({ match, team }) {
       </div>
       <div class="benchrow">
         <span class="label">Bank</span>
-        <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending ? (group.find((s) => d.state.bench.indexOf(s.in) !== -1) || {}).in : null}>
-          ${(restLu ? restLu.bench : d.state.bench).map((id) => {
+        <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? (group.find((s) => d.state.bench.indexOf(s.in) !== -1) || {}).in : null}>
+          ${(restLu ? restLu.bench : hold.list).map((id) => {
+            if (!restLu && hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`;
             const dis = d.state.disabled[id];
             const isNext = floating && group.some((s) => s.in === id);
             const ac = accent(id);
