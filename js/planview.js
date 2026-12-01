@@ -71,7 +71,7 @@ function offIn(el, root) {
   while (n && n !== root) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
   return { x, y };
 }
-function measureSpots(zone) {
+function measureSpots(zone, shots = null) {
   const map = {};
   const field = zone.querySelector('.field');
   const sc = zone.querySelector('.benchrow .scroll') || zone.querySelector('.benchrow');
@@ -91,6 +91,14 @@ function measureSpots(zone) {
       const tv = (v, size) => (!v || v === 'none' ? 0 : v.slice(-1) === '%' ? (parseFloat(v) / 100) * size : parseFloat(v) || 0);
       const tx = tv(tr[0], sp.offsetWidth), ty = tv(tr[1], sp.offsetHeight);
       map[id] = { w: 'f', cx: (L / 100) * fr.width + tx + o.x + wd / 2, cy: (T / 100) * fr.height + ty + o.y + ht / 2, wd, ht, el: p, sp };
+      // een kopie van de veldpil zolang hij er nog is: wie eruit gaat en nog op zijn beurt wacht, blijft er zo
+      // uitzien als zichzelf in het veld (bij de wissel is zijn veldpil al weg). Alleen opnieuw als hij verandert.
+      if (shots) {
+        const sig = p.className + '|' + p.textContent + '|' + (p.getAttribute('style') || '') + '|' + wd;
+        const c = shots.get(id);
+        if (c && c.sig === sig) map[id].shot = c.shot;
+        else { const shot = snapshot(p); shots.set(id, { sig, shot }); map[id].shot = shot; }
+      }
     }
   }
   if (sc) {
@@ -118,12 +126,15 @@ function ghostShots(zone, old) {
   }
   return out;
 }
-function fadeGhosts(list, wait = 0) {
+function fadeGhosts(list, wait = 0, byName = []) {
   for (const { r, c } of list) {
+    const txt = (c.textContent || '').trim();
+    const hit = byName.find((x) => x.name && txt.indexOf(x.name) !== -1);
+    const w = hit ? hit.at : wait;
     Object.assign(c.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '59', pointerEvents: 'none', translate: 'none', transform: 'none' });
     document.body.appendChild(c);
     try {
-      const a = c.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.86) translateY(6px)' }], { duration: FLY_MS * 0.8, delay: wait, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
+      const a = c.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.86) translateY(6px)' }], { duration: FLY_MS * 0.8, delay: w, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
       a.onfinish = () => c.remove();
       a.oncancel = () => c.remove();
     } catch (e) { c.remove(); }
@@ -139,18 +150,33 @@ export function useBenchHold(bench, sig, on = true) {
   const [, bump] = useState(0);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
-  if (!on) st.current = { sig, bench, gone: [] };
+  if (!on) st.current = { sig, bench, gone: [], old: bench };
   else if (st.current.sig !== sig) {
     const old = st.current.bench;
-    st.current = { sig, bench, gone: old.filter((id) => bench.indexOf(id) === -1).map((id) => ({ id, k: old.indexOf(id) })) };
+    st.current = { sig, bench, old, gone: old.filter((id) => bench.indexOf(id) === -1).map((id) => ({ id })) };
   } else st.current.bench = bench;
   const gone = st.current.gone.filter((g) => bench.indexOf(g.id) === -1);
   const list = bench.slice();
-  for (const g of gone) list.splice(Math.min(g.k, list.length), 0, g.id);
+  // terug op hun oude plek: direct achter wie er toen voor hen zat (en nu nog in de rij staat), anders vooraan
+  const old = st.current.old || [];
+  for (const g of gone) {
+    let pos = 0;
+    for (let j = old.indexOf(g.id) - 1; j >= 0; j--) { const q = list.indexOf(old[j]); if (q !== -1) { pos = q + 1; break; } }
+    list.splice(pos, 0, g.id);
+  }
+  // ms: één moment voor iedereen, of per speler ({ id: ms }) als de invallers na elkaar vertrekken
+  const timers = useRef([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const onHold = (ms) => {
     clearTimeout(timer.current);
-    const clear = () => { if (st.current.gone.length) { st.current.gone = []; bump((x) => x + 1); } };
-    if (ms > 0) timer.current = setTimeout(clear, ms); else clear();
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    const drop = (ids) => { const n = st.current.gone.length; st.current.gone = st.current.gone.filter((g) => ids && ids.indexOf(g.id) === -1); if (st.current.gone.length !== n) bump((x) => x + 1); };
+    if (ms && typeof ms === 'object') {
+      drop(st.current.gone.map((g) => g.id).filter((id) => !(id in ms)));
+      for (const id of Object.keys(ms)) timers.current.push(setTimeout(() => drop([id]), ms[id]));
+    } else if (ms > 0) timer.current = setTimeout(() => drop(null), ms);
+    else drop(null);
   };
   return { list, held: gone.map((g) => g.id), onHold };
 }
@@ -164,17 +190,30 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
   const lastAt = useRef(0);
   const live = useRef([]);
   const ghosts = useRef([]);
+  const shots = useRef(new Map());
+  // Verbergen per speler met een stijlregel, niet per element: live wordt het scherm steeds opnieuw getekend en kan
+  // een pil een nieuw element worden terwijl hij nog op zijn beurt wacht.
+  const hidden = useRef({ el: null, ids: new Map() });
+  const paintHidden = () => {
+    const h = hidden.current;
+    if (!h.ids.size) { if (h.el) h.el.remove(); h.el = null; return; }
+    if (!h.el) { h.el = document.createElement('style'); document.head.appendChild(h.el); }
+    h.el.textContent = [...h.ids.values()].join(',') + '{opacity:0 !important}';
+  };
+  const hide = (id, w) => { hidden.current.ids.set(id, w === 'f' ? `.field .spot[data-pid="${id}"]` : `.benchrow [data-pid="${id}"]`); paintHidden(); };
+  const unhide = (id) => { hidden.current.ids.delete(id); paintHidden(); };
+  useEffect(() => () => { hidden.current.ids.clear(); paintHidden(); }, []);
   const land = () => { for (const x of live.current) x.done(); live.current = []; };
   useEffect(() => land, []);
   useLayoutEffect(() => {
     const zone = zoneRef.current;
     if (!zone) return;
     // ander plan of ander veld (bijv. opnieuw doorgerekend, spieken): opnieuw meten, niet vliegen
-    if (lastKey.current !== key) { lastKey.current = key; lastI.current = i; prev.current = measureSpots(zone); if (opts.onHold) opts.onHold(0); return; }
+    if (lastKey.current !== key) { lastKey.current = key; lastI.current = i; prev.current = measureSpots(zone, shots.current); if (opts.onHold) opts.onHold(0); return; }
     if (lastI.current === i && prev.current) {
       if (opts.track) {
         // alleen tussen wissels opnieuw meten, niet terwijl er nog iets vliegt
-        if (!live.current.some((x) => x.fly.isConnected)) prev.current = measureSpots(zone);
+        if (!live.current.some((x) => x.fly.isConnected)) prev.current = measureSpots(zone, shots.current);
         if (opts.ghosts) ghosts.current = ghostShots(zone, ghosts.current);
       }
       return;
@@ -185,7 +224,7 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     const quick = now - lastAt.current < FLY_GAP;
     lastAt.current = now;
     const before = prev.current;
-    const after = measureSpots(zone);
+    const after = measureSpots(zone, shots.current);
     prev.current = after;
     land();
     const gs = ghosts.current;
@@ -196,7 +235,6 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     if (!field || !sc) { if (opts.onHold) opts.onHold(0); return; }
     const fr = field.getBoundingClientRect(), br = sc.getBoundingClientRect();
     const abs = (m) => (m.w === 'f' ? { x: fr.left + m.cx - m.wd / 2, y: fr.top + m.cy - m.ht / 2 } : { x: br.left + sc.clientLeft + m.cx - m.wd / 2 - sc.scrollLeft, y: br.top + sc.clientTop + m.cy - m.ht / 2 });
-    let n = 0;
     // naar een andere linie in het veld: de plek wordt in een andere rij gezet, en dan glijdt hij niet (geen
     // transition) maar verschijnt hij op zijn nieuwe plek. Die laten we ook vliegen. Wie wel glijdt, blijft glijden.
     // Hooguit twee, anders (nieuwe opstelling na de rust) wordt het druk.
@@ -218,63 +256,120 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
       return !((b.sp && b.sp.classList.contains('landing')) || zone.dataset.dragId === id);
     });
     const phaseOf = (id) => { const a = before[id], b = after[id]; return a.w === 'f' && b.w === 'b' ? 0 : a.w === b.w ? 1 : 2; };
-    const has = [0, 1, 2].map((k) => ids.some((id) => phaseOf(id) === k));
-    // start van elke fase: de volgende begint als de vorige bijna geland is; lege fases slaan we over
-    const starts = [];
+    // Wissel voor wissel (v0.42.6): eerst de hele eerste wissel (eruit, schuiven, erin), dan de volgende. Wie bij
+    // welke wissel hoort volgt uit de plekken: de invaller of de doorschuiver landt waar wie eruit ging stond, en de
+    // invaller landt waar de doorschuiver stond. Ongedaan gaat zo vanzelf ook wissel voor wissel terug.
+    const near = (p, q) => p && q && p.w === 'f' && q.w === 'f' && Math.hypot(p.cx - q.cx, p.cy - q.cy) < 8;
+    const byPos = (x, y) => (before[x].cy - before[y].cy) || (before[x].cx - before[y].cx);
+    const outs = ids.filter((id) => phaseOf(id) === 0).sort(byPos);
+    const used = new Set();
+    const take = (k, f) => { const id = ids.find((x) => phaseOf(x) === k && !used.has(x) && f(x)); if (id) used.add(id); return id; };
+    const groups = [];
+    for (const o of outs) {
+      used.add(o);
+      const g = [o];
+      const sh = take(1, (x) => near(after[x], before[o]));
+      if (sh) g.push(sh);
+      const inn = take(2, (x) => near(after[x], before[sh || o]));
+      if (inn) g.push(inn);
+      groups.push(g);
+    }
+    // wat niet te koppelen viel (bijv. alleen schuiven, of een keten): elk een eigen stap, in de volgorde van de fases
+    for (const k of [1, 2]) for (const id of ids) if (phaseOf(id) === k && !used.has(id)) { used.add(id); groups.push([id]); }
+    const delayOf = {};
     let at = 0;
-    for (let k = 0; k < 3; k++) { starts[k] = at; if (has[k]) at += PHASE_MS; }
-    const inPhase = [0, 0, 0];
-    ids.sort((x, y) => phaseOf(x) - phaseOf(y));
-    // de zwevers van die wissel vervagen terwijl de invaller aan komt vliegen
-    if (opts.ghosts && step > 0) fadeGhosts(gs, has[2] ? starts[2] : 0);
-    // de bank houdt de plek van wie het veld in gaat vrij tot hij opstijgt (useBenchHold)
-    if (opts.onHold) opts.onHold(has[2] ? starts[2] : 0);
-    for (const id of ids) {
+    for (const g of groups) for (const id of g) { delayOf[id] = at; at += PHASE_MS; }
+    ids.sort((x, y) => delayOf[x] - delayOf[y]);
+    const ins = ids.filter((id) => phaseOf(id) === 2);
+    // de zwevers vervagen terwijl hun invaller aan komt vliegen
+    if (opts.ghosts && step > 0) fadeGhosts(gs, ins.length ? delayOf[ins[0]] : 0, ins.map((id) => ({ name: (after[id].el.textContent || '').trim(), at: delayOf[id] })));
+    // de bank houdt de plek van elke invaller vrij tot hij zelf opstijgt (useBenchHold)
+    if (opts.onHold) { const m = {}; for (const id of ins) m[id] = delayOf[id] + 40; opts.onHold(ins.length ? m : 0); }
+    // naar een plek op de bank: die plek kan intussen zijn opgeschoven (een eerdere invaller vertrok), dus vlak voor
+    // vertrek opnieuw gemeten
+    const benchTo = (el) => { const o = offIn(el, sc); return { x: br.left + sc.clientLeft + o.x - sc.scrollLeft, y: br.top + sc.clientTop + o.y }; };
+    const flyOne = (id, from, fw, fh, delay) => {
       const a = before[id], b = after[id];
-      const from = abs(a), to = abs(b);
-      // bankplek buiten beeld (volle bank): naar de rand van de bank vliegen en daar vervagen
-      let fade = false;
-      if (b.w === 'b' && (to.x < br.left - 4 || to.x + b.wd > br.right + 4)) { to.x = Math.max(br.left, Math.min(br.right - b.wd, to.x)); fade = true; }
+      const to = b.w === 'b' ? benchTo(b.el) : abs(b);
       const out = b.w === 'b' && a.w === 'f';
       const shift = a.w === b.w;
-      const fly = snapshot(b.el);
-      Object.assign(fly.style, { position: 'fixed', left: to.x + 'px', top: to.y + 'px', width: b.wd + 'px', height: b.ht + 'px', margin: '0', zIndex: '60', pointerEvents: 'none', translate: 'none', transform: 'none', opacity: '1', willChange: 'transform' });
+      // wie eruit gaat vliegt als zijn veldpil (die blijft staan tot hij aan de beurt is), de rest als hun nieuwe pil
+      const own0 = out && a.shot;
+      const fly = own0 ? a.shot.cloneNode(true) : snapshot(b.el);
+      const box = own0 ? { w: fw, h: fh } : { w: b.wd, h: b.ht };
+      Object.assign(fly.style, { position: 'fixed', left: (own0 ? from.x : to.x) + 'px', top: (own0 ? from.y : to.y) + 'px', width: box.w + 'px', height: box.h + 'px', margin: '0', zIndex: '60', pointerEvents: 'none', translate: 'none', transform: 'none', opacity: '1', willChange: 'transform' });
       const ring = shift ? '0 0 0 2px #7FA6FF' : out ? '0 0 0 2.5px #F59E0B' : '0 0 0 2.5px #22C55E';
       const own = fly.style.boxShadow && fly.style.boxShadow !== 'none' ? ', ' + fly.style.boxShadow : '';
       fly.style.boxShadow = ring + ', 0 12px 26px -10px rgba(17,24,39,.55)' + own;
       document.body.appendChild(fly);
       // in het veld de hele plek verbergen (ook de tijd eronder), op de bank de pil
-      const hid = b.w === 'f' && b.sp ? b.sp : b.el;
-      hid.setAttribute('data-fly', '1');
-      // verschil tussen de middens (de pil schaalt om zijn midden van de oude naar de nieuwe maat)
-      const dx = (from.x + a.wd / 2) - (to.x + b.wd / 2), dy = (from.y + a.ht / 2) - (to.y + b.ht / 2);
-      // gelijk schalen (geen uitgerekte letters): een invaller wacht nu even op de bank tot hij aan de beurt is
-      const u = a.ht / b.ht;
-      const sx = u, sy = u;
-      // lichte boog: halverwege een stukje opzij, weg van het midden van het veld. Een doorschuiver gaat recht,
-      // langs de stippellijn die zijn looproute liet zien.
-      const bend = shift ? 0 : (from.x + a.wd / 2 < fr.left + fr.width / 2 ? -1 : 1) * Math.min(26, Math.abs(dy) * 0.12);
-      const ph = phaseOf(id);
-      const delay = starts[ph] + inPhase[ph] * 90;
-      inPhase[ph]++;
-      n++;
-      let anim = null;
+      hide(id, b.w);
+      // gelijk schalen (geen uitgerekte letters)
+      const u = fh / b.ht;
+      const frames = (t) => {
+        // bankplek buiten beeld (volle bank): naar de rand van de bank vliegen en daar vervagen
+        let fade = false;
+        const tx = { x: t.x, y: t.y };
+        if (b.w === 'b' && (tx.x < br.left - 4 || tx.x + b.wd > br.right + 4)) { tx.x = Math.max(br.left, Math.min(br.right - b.wd, tx.x)); fade = true; }
+        if (own0) {
+          // van zijn veldplek (maat 1) naar de bankplek (kleiner), met dezelfde lichte boog
+          const ex = (tx.x + b.wd / 2) - (from.x + fw / 2), ey = (tx.y + b.ht / 2) - (from.y + fh / 2);
+          const v = b.ht / fh;
+          const bend0 = (from.x + fw / 2 < fr.left + fr.width / 2 ? -1 : 1) * Math.min(26, Math.abs(ey) * 0.12);
+          return [
+            { transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
+            { transform: `translate(${ex * 0.55 + bend0}px, ${ey * 0.55}px) scale(${(v + 1) / 2 * 1.06}, ${(v + 1) / 2 * 1.06})`, opacity: 1, offset: 0.5 },
+            { transform: `translate(${ex}px, ${ey}px) scale(${v}, ${v})`, opacity: fade ? 0 : 1 }
+          ];
+        }
+        fly.style.left = tx.x + 'px';
+        fly.style.top = tx.y + 'px';
+        // verschil tussen de middens (de pil schaalt om zijn midden van de oude naar de nieuwe maat)
+        const dx = (from.x + fw / 2) - (tx.x + b.wd / 2), dy = (from.y + fh / 2) - (tx.y + b.ht / 2);
+        // lichte boog: halverwege een stukje opzij, weg van het midden van het veld. Een doorschuiver gaat recht,
+        // langs de stippellijn die zijn looproute liet zien.
+        const bend = shift ? 0 : (from.x + fw / 2 < fr.left + fr.width / 2 ? -1 : 1) * Math.min(26, Math.abs(dy) * 0.12);
+        return [
+          { transform: `translate(${dx}px, ${dy}px) scale(${u}, ${u})`, opacity: 1 },
+          { transform: `translate(${dx * 0.45 + bend}px, ${dy * 0.45}px) scale(${(u + 1) / 2 * 1.06}, ${(u + 1) / 2 * 1.06})`, opacity: 1, offset: 0.5 },
+          { transform: 'translate(0, 0) scale(1, 1)', opacity: fade ? 0 : 1 }
+        ];
+      };
+      let anim = null, re = null;
       const done = () => {
+        clearTimeout(re);
         if (!fly.isConnected) return;
         try { if (anim) anim.cancel(); } catch (e) { /* al klaar */ }
         fly.remove();
-        hid.removeAttribute('data-fly');
+        unhide(id);
       };
       try {
-        anim = fly.animate([
-          { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 1 },
-          { transform: `translate(${dx * 0.45 + bend}px, ${dy * 0.45}px) scale(${(sx + 1) / 2 * 1.06}, ${(sy + 1) / 2 * 1.06})`, opacity: 1, offset: 0.5 },
-          { transform: 'translate(0, 0) scale(1, 1)', opacity: fade ? 0 : 1 }
-        ], { duration: FLY_MS, delay, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'backwards' });
+        anim = fly.animate(frames(to), { duration: FLY_MS, delay, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'backwards' });
         anim.onfinish = done;
         anim.oncancel = done;
-      } catch (e) { done(); continue; }
+        if (b.w === 'b' && delay > 0) re = setTimeout(() => { try { const el = sc.querySelector(`[data-pid="${id}"]`) || b.el; anim.effect.setKeyframes(frames(benchTo(el))); } catch (e) { /* oud toestel */ } }, Math.max(0, delay - 20));
+      } catch (e) { done(); return; }
       live.current.push({ done, fly });
+    };
+    for (const id of ids) {
+      const a = before[id], b = after[id];
+      const delay = delayOf[id];
+      if (a.w === 'b' && delay > 0) {
+        // een invaller die nog op zijn beurt wacht zit gewoon zichtbaar in de rij (useBenchHold) en schuift daar mee
+        // op; pas bij vertrek wordt hij een vlieger, vanaf de plek waar hij dan zit
+        hide(id, b.w);
+        const t = setTimeout(() => {
+          // opnieuw meten: de pil kan intussen een nieuw element zijn
+          const fresh = measureSpots(zone)[id];
+          if (fresh && fresh.w === b.w) after[id] = fresh;
+          const ph = sc.querySelector(`[data-hold="${id}"]`);
+          if (ph) { const r = ph.getBoundingClientRect(); flyOne(id, { x: r.left, y: r.top }, r.width, r.height, 0); }
+          else flyOne(id, abs(a), a.wd, a.ht, 0);
+        }, delay);
+        live.current.push({ done: () => { clearTimeout(t); unhide(id); }, fly: { get isConnected() { return false; } } });
+        continue;
+      }
+      flyOne(id, abs(a), a.wd, a.ht, delay);
     }
   });
 }
@@ -637,7 +732,11 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
   // 'done': de lijnen doven en de spelers ploppen van achter naar voor terug. Niet na eigen sleepwerk (dan is
   // thinking null) en niet bij Minder beweging.
   const eq = compact && !reduced() ? thinking : null;
-  const benchNow = peek && nx ? nx.bench : c.bench;
+  // bank als rij: vooraan wie het eerst weer in gaat (vanaf het getoonde moment)
+  const base = peek && nx ? i + 1 : i;
+  const rank = {};
+  for (let k = base + 1; k < cards.length; k++) for (const id of cards[k].ins || []) if (rank[id] == null) rank[id] = k;
+  const benchNow = M.benchQueue(peek && nx ? nx.bench : c.bench, rank);
   const hold = useBenchHold(benchNow, i, !peek && !eq);
   useBenchFly(zone, i, !peek && !eq, peek ? null : cards, { onHold: hold.onHold });
   const eqBelow = useMemo(() => (eq ? () => html`<span class="apx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d=${SPARK} /></svg></span>` : null), [eq]);
@@ -700,7 +799,7 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
         <span class="label">Bank</span>
         <${BenchScroll}>
           ${hold.list.map((id) => {
-            if (hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} aria-hidden="true">${nick(id)}</span>`;
+            if (hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}</span>`;
             const ac = accentFor(team)(id); const wo = !planner && ch.out.indexOf(id) !== -1;
             const goesIn = planner && !peek && nxIns.indexOf(id) !== -1;
             const pill = html`<button type="button" class=${'benchpill' + (wo ? ' wasout' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} key=${id} data-pid=${id}>${nick(id)}${M.guestMode(match, id) ? html`<span class="ginv" aria-label="invaller">inv</span>` : ''}${wo ? html`<span class="t">eruit</span>` : goesIn ? html`<span class="t">erin</span>` : M.guestMode(match, id) === 'reserve' ? html`<span class="t">reserve</span>` : M.guestMode(match, id) === 'half' && c.t >= M.halfAt(team) ? html`<span class="t">rust</span>` : ''}</button>`;

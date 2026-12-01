@@ -207,6 +207,19 @@ export function applyKeeperChange(s, ev) {
   s.keeper = nw;
 }
 
+// ---------- bank als rij ----------
+// De bank op volgorde van wie er het eerst weer in gaat: vooraan wie zo het veld in gaat, achteraan wie net
+// is gewisseld of niet meer meedoet. Bij een wissel vertrekt de invaller dus vooraan en schuift de rij door.
+export function benchQueue(bench, rank) {
+  return bench.map((id, k) => ({ id, k, r: rank[id] == null ? Infinity : rank[id] })).sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.id);
+}
+// live: wanneer gaat iemand volgens het plan weer in (vanaf nu)
+export function nextInTimes(match, now) {
+  const r = {};
+  for (const s of (match.plan && match.plan.steps) || []) if (s.type === 'swap' && s.in && s.t >= now - 1 && r[s.in] == null) r[s.in] = s.t;
+  return r;
+}
+
 // ---------- invallers ----------
 // Per wedstrijd hoe een invaller meedoet: 'normaal' (rouleert mee), 'half' (ongeveer de helft van de speeltijd)
 // of 'reserve' (op de bank, alleen als het nodig is). Half en reserve tellen niet mee voor de eerlijke verdeling.

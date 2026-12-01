@@ -1031,7 +1031,11 @@ function LiveView({ match, team }) {
   // De zwevers van die wissel vervagen. Ongedaan vliegt terug. Niet in de rust (eigen opstellingsvenster).
   const swapCount = match.events.reduce((n, e) => n + (e.type === 'swap' ? 1 : 0), 0);
   const flyOn = !reduced();
-  const hold = useBenchHold(d.state.bench, swapCount);
+  // bank als rij: vooraan wie het eerst weer in gaat; uitgeschakelde spelers achteraan
+  const nextIn = M.nextInTimes(match, M.gameTime(match, team));
+  for (const id of d.state.bench) if (d.state.disabled[id]) nextIn[id] = Infinity;
+  const benchQ = M.benchQueue(d.state.bench, nextIn);
+  const hold = useBenchHold(benchQ, swapCount);
   useBenchFly(zone, swapCount, !restLu && !goal, match.id, { any: true, track: true, ghosts: true, onHold: hold.onHold });
   // wie net naar de bank ging, valt erin (alleen bij Minder beweging; anders vliegt hij erheen)
   const benchMem = useRef({ ids: d.state.bench, at: {} });
@@ -1097,7 +1101,7 @@ function LiveView({ match, team }) {
         <span class="label">Bank</span>
         <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? (group.find((s) => d.state.bench.indexOf(s.in) !== -1) || {}).in : null}>
           ${(restLu ? restLu.bench : hold.list).map((id) => {
-            if (!restLu && hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`;
+            if (!restLu && hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`;
             const dis = d.state.disabled[id];
             const isNext = floating && group.some((s) => s.in === id);
             const ac = accent(id);
