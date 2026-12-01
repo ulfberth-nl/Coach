@@ -48,11 +48,12 @@ export function useAnimatedF(initial, maxF) {
 const FLY_MS = 650; // v0.35.1: was 420 (Raymond: te snel); iets langer dan het glijden binnen het veld (.55 s)
 const FLY_GAP = 170; // sneller achter elkaar = vlot vegen: dan springen
 const PHASE_MS = FLY_MS + 60; // v0.42.5: eruit, schuiven, erin echt na elkaar: de volgende vertrekt pas als de vorige geland is
-const FLY_CSS = ['display', 'alignItems', 'justifyContent', 'gap', 'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+// v0.42.7: ook justifyItems/-Self en marges boven/onder, anders staat het pijltje in een stip (grid, place-items) links
+const FLY_CSS = ['display', 'alignItems', 'justifyContent', 'justifyItems', 'alignSelf', 'justifySelf', 'gap', 'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
   'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
   'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor',
   'backgroundColor', 'backgroundImage', 'color', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'textTransform', 'whiteSpace', 'boxShadow',
-  'position', 'top', 'right', 'bottom', 'left', 'width', 'height', 'marginLeft', 'marginRight', 'opacity', 'transform', 'translate', 'textAlign', 'verticalAlign'];
+  'position', 'top', 'right', 'bottom', 'left', 'width', 'height', 'marginLeft', 'marginRight', 'marginTop', 'marginBottom', 'opacity', 'transform', 'translate', 'textAlign', 'verticalAlign'];
 function snapshot(src) {
   const dst = src.cloneNode(true);
   const a = [src, ...src.querySelectorAll('*')], b = [dst, ...dst.querySelectorAll('*')];
@@ -94,10 +95,13 @@ function measureSpots(zone, shots = null) {
       // een kopie van de veldpil zolang hij er nog is: wie eruit gaat en nog op zijn beurt wacht, blijft er zo
       // uitzien als zichzelf in het veld (bij de wissel is zijn veldpil al weg). Alleen opnieuw als hij verandert.
       if (shots) {
-        const sig = p.className + '|' + p.textContent + '|' + (p.getAttribute('style') || '') + '|' + wd;
+        // met zijn stip (oranje pijl omlaag) erbij, als hij die heeft: wie wacht blijft er zo uitzien als in het veld
+        const wrap = p.parentElement && p.parentElement.classList.contains('swwrap') ? p.parentElement : null;
+        const sig = p.className + '|' + p.textContent + '|' + (p.getAttribute('style') || '') + '|' + wd + '|' + (wrap ? wrap.lastElementChild.className : '');
         const c = shots.get(id);
-        if (c && c.sig === sig) map[id].shot = c.shot;
-        else { const shot = snapshot(p); shots.set(id, { sig, shot }); map[id].shot = shot; }
+        if (!c || c.sig !== sig) shots.set(id, { sig, shot: snapshot(wrap || p), badge: !!wrap });
+        map[id].shot = shots.get(id).shot;
+        map[id].badge = shots.get(id).badge;
       }
     }
   }
@@ -122,19 +126,28 @@ function ghostShots(zone, old) {
     if (!r.width) continue;
     const sig = g.textContent + '|' + g.className + '|' + Math.round(r.left) + ',' + Math.round(r.top);
     const prev = old.find((x) => x.sig === sig);
-    out.push(prev || { r, sig, c: snapshot(g) });
+    if (prev) { out.push(prev); continue; }
+    // v0.42.7: de kopie houdt de schuine stand, de doorzichtigheid en de gekleurde rand (::before) van de zwever,
+    // anders kantelt hij bij de wissel ineens recht en verspringt alles erin
+    const cs = getComputedStyle(g);
+    let rot = 0;
+    try { const m = new DOMMatrixReadOnly(cs.transform === 'none' ? undefined : cs.transform); rot = Math.atan2(m.b, m.a) * 180 / Math.PI; } catch (e) { /* oud toestel */ }
+    const c = snapshot(g);
+    const pb = getComputedStyle(g, '::before');
+    if (pb.content && pb.content !== 'none' && pb.backgroundImage && pb.backgroundImage !== 'none') { c.style.backgroundImage = pb.backgroundImage; c.style.boxShadow = pb.boxShadow; }
+    out.push({ r, sig, c, cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: g.offsetWidth, h: g.offsetHeight, rot, op: parseFloat(cs.opacity) || 1 });
   }
   return out;
 }
 function fadeGhosts(list, wait = 0, byName = []) {
-  for (const { r, c } of list) {
+  for (const { c, cx, cy, w: gw, h: gh, rot, op } of list) {
     const txt = (c.textContent || '').trim();
     const hit = byName.find((x) => x.name && txt.indexOf(x.name) !== -1);
     const w = hit ? hit.at : wait;
-    Object.assign(c.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '59', pointerEvents: 'none', translate: 'none', transform: 'none' });
+    Object.assign(c.style, { position: 'fixed', left: (cx - gw / 2) + 'px', top: (cy - gh / 2) + 'px', width: gw + 'px', height: gh + 'px', margin: '0', zIndex: '59', pointerEvents: 'none', translate: 'none', transform: `rotate(${rot}deg)`, opacity: String(op) });
     document.body.appendChild(c);
     try {
-      const a = c.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.86) translateY(6px)' }], { duration: FLY_MS * 0.8, delay: w, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
+      const a = c.animate([{ opacity: op, transform: `rotate(${rot}deg) scale(1)` }, { opacity: 0, transform: `translateY(6px) rotate(${rot}deg) scale(.86)` }], { duration: FLY_MS * 0.8, delay: w, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
       a.onfinish = () => c.remove();
       a.oncancel = () => c.remove();
     } catch (e) { c.remove(); }
@@ -299,8 +312,10 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
       const box = own0 ? { w: fw, h: fh } : { w: b.wd, h: b.ht };
       Object.assign(fly.style, { position: 'fixed', left: (own0 ? from.x : to.x) + 'px', top: (own0 ? from.y : to.y) + 'px', width: box.w + 'px', height: box.h + 'px', margin: '0', zIndex: '60', pointerEvents: 'none', translate: 'none', transform: 'none', opacity: '1', willChange: 'transform' });
       const ring = shift ? '0 0 0 2px #7FA6FF' : out ? '0 0 0 2.5px #F59E0B' : '0 0 0 2.5px #22C55E';
-      const own = fly.style.boxShadow && fly.style.boxShadow !== 'none' ? ', ' + fly.style.boxShadow : '';
-      fly.style.boxShadow = ring + ', 0 12px 26px -10px rgba(17,24,39,.55)' + own;
+      // met stip is de kopie een omhulsel om de pil heen: de rand hoort dan op de pil zelf
+      const face = own0 && a.badge ? fly.firstElementChild : fly;
+      const own = face.style.boxShadow && face.style.boxShadow !== 'none' ? ', ' + face.style.boxShadow : '';
+      face.style.boxShadow = ring + ', 0 12px 26px -10px rgba(17,24,39,.55)' + own;
       document.body.appendChild(fly);
       // in het veld de hele plek verbergen (ook de tijd eronder), op de bank de pil
       hide(id, b.w);
@@ -345,6 +360,8 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
       };
       try {
         anim = fly.animate(frames(to), { duration: FLY_MS, delay, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'backwards' });
+        // de stip gaat niet mee de bank op: hij vervaagt zodra de pil opstijgt
+        if (own0 && a.badge && fly.lastElementChild !== face) fly.lastElementChild.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], { duration: FLY_MS * 0.4, delay, easing: 'ease-in', fill: 'both' });
         anim.onfinish = done;
         anim.oncancel = done;
         if (b.w === 'b' && delay > 0) re = setTimeout(() => { try { const el = sc.querySelector(`[data-pid="${id}"]`) || b.el; anim.effect.setKeyframes(frames(benchTo(el))); } catch (e) { /* oud toestel */ } }, Math.max(0, delay - 20));
