@@ -806,7 +806,6 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
   const pgOf = (id) => (pgs ? pgs.findIndex((g) => g.indexOf(id) !== -1) : -1);
   const jks = M.jokersOf(match, team);
   const pgC = pgs && multi ? M.ploegOfMoment(match, team, c.ins.map((id) => ({ in: id }))) : -1;
-  const pgN = pgs && nx && nx.kind === 'swap' && nx.ins ? M.ploegOfMoment(match, team, nx.ins.map((id) => ({ in: id }))) : -1;
   const swapText = c.kind === 'swap' ? (multi ? `${c.ins.map(nick).join(', ')} erin` : `${nick(c.in)} erin voor ${nick(c.out)}`) : '';
 
   // thinking: de app rekent het plan door. 'run': de spelers worden Autopilot-icoontjes (✦), de belijning gloeit en er
@@ -869,7 +868,7 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
           ? html`<${Field} slots=${nx.slots} lines=${nx.lines || lines} keeperId=${nx.keeper || match.keeperId} nick=${nick} height=${compact ? 'auto' : 'clamp(380px, 56dvh, 560px)'}
               onTap=${() => {}} neon=${changes(cards, i + 1).in} accent=${accentFor(team)} />`
           : html`<${Field} slots=${c.slots} lines=${lines} animate=${false} formable=${canEdit || canPinHere} keeperDrag=${canEdit && !!match.keeperId} keeperId=${c.keeper || match.keeperId} nick=${nick} height=${compact ? 'auto' : 'clamp(380px, 56dvh, 560px)'}
-              onTap=${() => {}} swaps=${planner && !peek && !calm ? swapsFor(nx, c.pos) : null} marked=${planner ? [] : ch.in} dashed=${!planner && ch.shift ? [ch.shift.id] : []} accent=${accentFor(team)} ghosts=${planner && !peek && !calm && pgN < 0 ? ghostsFor(nx, c.pos, nick) : null} below=${eqBelow}
+              onTap=${() => {}} swaps=${planner && !peek && !calm ? swapsFor(nx, c.pos) : null} marked=${planner ? [] : ch.in} dashed=${!planner && ch.shift ? [ch.shift.id] : []} accent=${accentFor(team)} ghosts=${planner && !peek && !calm ? ghostsFor(nx, c.pos, nick) : null} below=${eqBelow}
               deco=${eq ? html`<svg class=${'nwsvg' + (eq === 'done' ? ' off' : '')} ref=${netRef} aria-hidden="true"></svg>` : null} />`}
         ${compact && !peek && cards.length > 1 && html`<button type="button" class=${'fstep prev' + (i === 0 ? ' off' : '')} key="fsp" aria-label="Moment ervoor" disabled=${i === 0}
             onClick=${() => { haptic('select'); setF(Math.round(getF()) - 1, true); }}><${Icon} name="chev" size=${18} /></button>

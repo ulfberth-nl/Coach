@@ -657,6 +657,10 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
     const en = id ? enterOf(id) : null;
     const g = ghosts && id ? ghosts[id] : null;
     const right = parseFloat(left) > 50;
+    // zwever naar het midden toe; heeft de buur in dezelfde linie er ook een (bij een hele ploeg tegelijk), dan
+    // allebei naar buiten, anders botsen ze in het midden
+    const sib = g && slots ? Object.keys(slots).some((k) => k !== key && k[0] === key[0] && slots[k] && ghosts[slots[k]]) : false;
+    const gLeft = sib ? !right && parseFloat(left) < 50 : right;
     const acc = accStyle(id);
     // lege plek die je kunt aantikken (game plan: eerst een speler kiezen, dan hier neerzetten)
     if (!id && onEmpty) {
@@ -665,7 +669,7 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
         <span class="sp-in"><span class="pill empty" style=${pillStyle}>+</span></span></button>`;
     }
     const pill = html`<span class=${'pill ' + pillKind(id) + (acc ? ' acc' : '')} style=${pillStyle + acc}>${name}</span>`;
-    const ghost = g ? html`<span class=${'ghost ' + g.kind + (g.hot ? ' hot' : '') + (right ? ' right' : '')} aria-hidden="true"><b>${/^in\b/.test(g.kind) && swaps ? html`<i class="gb">${SW_UP}</i>` : ''}${g.name}${g.dir ? html`<small>${g.dir}</small>` : ''}</b></span>` : null;
+    const ghost = g ? html`<span class=${'ghost ' + g.kind + (g.hot ? ' hot' : '') + (gLeft ? ' right' : '')} aria-hidden="true"><b>${/^in\b/.test(g.kind) && swaps ? html`<i class="gb">${SW_UP}</i>` : ''}${g.name}${g.dir ? html`<small>${g.dir}</small>` : ''}</b></span>` : null;
     // volgende wissel: vaste badge op de pil (oranje omlaag = eruit, blauw = schuift door), net als op tv
     const sw = swaps && id ? swaps.marks[id] : null;
     // de doorschuiver krijgt een ander teken (gebogen pijl), zodat blauw nooit lijkt op 'eruit'

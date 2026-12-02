@@ -553,7 +553,8 @@ function LiveView({ match, team }) {
   const d = useMemo(() => M.derive(match, team, T), [match, team, tick]);
   const nick = (id) => M.nickOf(team, id);
   const group = M.nextGroup(match, team);
-  // vaste ploegen (zaal): is de volgende wissel een hele ploeg? dan 'Ploeg B erin', geen losse zwevers
+  // vaste ploegen (zaal): is de volgende wissel een hele ploeg? dan 'Ploeg B erin' (de zwevers blijven: die wijzen bij
+  // een hele ploeg naar buiten, zodat ze niet botsen)
   const pgs = M.ploegenOf(match, team);
   const pgIn = pgs && group.length ? M.ploegOfMoment(match, team, group) : -1;
   const pgOf = (id) => (pgs ? pgs.findIndex((g) => g.indexOf(id) !== -1) : -1);
@@ -1008,7 +1009,7 @@ function LiveView({ match, team }) {
 
   // zwevende wisselspelers achter de plekken die gaan veranderen
   const ghosts = {};
-  if (floating && pgIn < 0) {
+  if (floating) {
     const hot = countdown <= 60;
     for (const s of group) {
       if (s.shift && s.shift.id in d.state.pos) {
