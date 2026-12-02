@@ -21,9 +21,11 @@ function Scale({ state, tilt }) {
   </svg>`;
 }
 
-// pm: een 'wedstrijd' met wie er nu in het blad staat (aanwezig, keeper, invallers, opstelling). groups: de indeling
-// die nu geldt (of null), onChange(nieuwe indeling).
-export function PloegenPart({ team, pm, groups, onChange, onRedo, canUndo, onUndo }) {
+// pm: een 'wedstrijd' met wie er nu in het blad staat (aanwezig, keeper, invallers, opstelling). ploeg: de indeling
+// die nu geldt ({ groups, jokers } of null), onChange(nieuwe indeling).
+export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo }) {
+  const groups = ploeg ? ploeg.groups : null;
+  const jokers = ploeg ? ploeg.jokers || [] : [];
   const info = M.ploegInfo(pm, team);
   const [sel, setSel] = useState(null);
   const box = useRef(null);
@@ -50,7 +52,9 @@ export function PloegenPart({ team, pm, groups, onChange, onRedo, canUndo, onUnd
       ? 'Met een invaller voor de halve wedstrijd wissel je deze keer per speler.'
       : info.reason === 'eigen'
         ? 'Je plant zelf met een game plan; vaste ploegen werken met Autopilot.'
-        : `${info.n} veldspelers: deze keer wissel je per speler. Vaste ploegen kan bij ${2 * info.F} of ${3 * info.F} veldspelers.`;
+        : info.n < 2 * info.F - 1
+          ? `${info.n} veldspelers: deze keer wissel je per speler. Vaste ploegen kan vanaf ${2 * info.F - 1} veldspelers.`
+          : `${info.n} veldspelers: deze keer wissel je per speler.`;
     return html`<div class="pg-part pg-off"><span class="label">Ploegen</span><span class="small">${txt}</span></div>`;
   }
   if (!groups) return null;
@@ -59,20 +63,26 @@ export function PloegenPart({ team, pm, groups, onChange, onRedo, canUndo, onUnd
   const lus = M.ploegLineups(groups, lines, team);
   const bal = ploegBalance(groups, M.playersMap(team), lines);
   const pin = Date.now() < pinOpenUntil();
-  const gi = (id) => groups.findIndex((g) => g.indexOf(id) !== -1);
+  // ploegen en jokers als 'bakken': ruilen kan tussen elke twee bakken
+  const bins = groups.concat([jokers]);
+  const gi = (id) => bins.findIndex((g) => g.indexOf(id) !== -1);
   const tap = (id) => {
     if (!sel) { haptic('select'); setSel(id); return; }
     if (sel === id) { setSel(null); return; }
     const a = gi(sel), b = gi(id);
     if (a === b) { haptic('select'); setSel(id); return; }
     haptic('tap');
-    const next = groups.map((g) => g.map((x) => (x === sel ? id : x === id ? sel : x)));
+    const next = bins.map((g) => g.map((x) => (x === sel ? id : x === id ? sel : x)));
     setSel(null);
-    onChange(next);
+    onChange({ groups: next.slice(0, groups.length), jokers: next[groups.length] });
   };
+  const short = groups.findIndex((g) => g.length < info.F);
   const balTxt = !bal ? '' : bal.state === 'ok' ? 'In balans' : bal.state === 'bijna' ? 'Bijna in balans' : 'Niet in balans';
   const stronger = pin && bal && bal.stronger != null && bal.state !== 'ok' ? ` · ${ploegName(bal.stronger)} is sterker` : '';
-  const hint = sel ? `Tik iemand in een andere ploeg om met ${nick(sel)} te ruilen.` : 'Tik een speler en dan een speler in een andere ploeg om ze te ruilen.';
+  const hint = sel ? `Tik iemand in een andere ploeg${jokers.length ? ' of bij de jokers' : ''} om met ${nick(sel)} te ruilen.` : `Tik een speler en dan een speler in een andere ploeg${jokers.length ? ' of bij de jokers' : ''} om ze te ruilen.`;
+  const chip = (id, i, line) => html`<button type="button" key=${id} data-pg=${id}
+        class=${'pg-p' + (sel === id ? ' sel' : '') + (sel && gi(sel) !== i ? ' tgt' : '')} style=${'--c:' + (line ? POS_COLORS[line] : 'var(--line-3)')}
+        aria-pressed=${sel === id ? 'true' : 'false'} aria-label=${nick(id) + ', ' + (i < groups.length ? ploegName(i) : 'joker') + (line ? ', ' + ({ V: 'voor', M: 'midden', A: 'achter' })[line] : '')} onClick=${() => tap(id)}>${nick(id)}</button>`;
   return html`<div class="pg-part" ref=${box}>
     <div class="between"><span class="label">Ploegen</span>
       <span class="pg-acts">${canUndo && html`<button type="button" class="link" onClick=${() => { setSel(null); onUndo(); }}>Ongedaan</button>`}
@@ -80,10 +90,12 @@ export function PloegenPart({ team, pm, groups, onChange, onRedo, canUndo, onUnd
     </div>
     <div class="pg-cols" style=${'--k:' + groups.length}>${lus.map((g, i) => html`<div key=${i} class=${'pg-col p' + i}>
       <span class="pg-h"><b>${ploegName(i)}</b>${i === 0 ? html`<small>begint</small>` : ''}</span>
-      ${g.ids.slice().sort((x, y) => (LORDER[g.pos[x]] - LORDER[g.pos[y]]) || nick(x).localeCompare(nick(y))).map((id) => html`<button type="button" key=${id} data-pg=${id}
-        class=${'pg-p' + (sel === id ? ' sel' : '') + (sel && gi(sel) !== i ? ' tgt' : '')} style=${'--c:' + (POS_COLORS[g.pos[id]] || 'var(--line-3)')}
-        aria-pressed=${sel === id ? 'true' : 'false'} aria-label=${nick(id) + ', ' + ploegName(i) + ', ' + ({ V: 'voor', M: 'midden', A: 'achter' })[g.pos[id]]} onClick=${() => tap(id)}>${nick(id)}</button>`)}
+      ${g.ids.slice().sort((x, y) => (LORDER[g.pos[x]] - LORDER[g.pos[y]]) || nick(x).localeCompare(nick(y))).map((id) => chip(id, i, g.pos[id]))}
+      ${i === short && html`<span class="pg-p pg-help" aria-hidden="true">springt bij</span>`}
     </div>`)}</div>
+    ${jokers.length > 0 && html`<div class="pg-jok"><span class="pg-jh"><b>${jokers.length === 1 ? 'Joker' : 'Jokers'}</b><small>${jokers.length === 1 ? 'speelt' : 'spelen'} om de beurt in elke ploeg mee</small></span>
+      <div class="pg-jrow">${jokers.map((id) => chip(id, groups.length, null))}</div></div>`}
+    ${short >= 0 && html`<span class="small">Bij ploeg ${String.fromCharCode(65 + short)} springt telkens iemand van een andere ploeg bij, steeds een ander.</span>`}
     ${bal && html`<div class=${'pg-bal ' + bal.state}><${Scale} state=${bal.state} tilt=${pin && bal.stronger != null ? (bal.stronger === 0 ? -1 : 1) : 0} /><span>${balTxt}${stronger}</span></div>`}
     <span class="small pg-hint">${hint}</span>
   </div>`;

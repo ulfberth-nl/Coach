@@ -356,11 +356,21 @@ function fixedBreak(state, ctx, t, period) {
 }
 
 // ---------- vaste ploegen (zaal, v0.43) ----------
-// ctx.ploegen = [{ ids, pos, slots }]: elke ploeg met een eigen opstelling; ctx.ploegSlot = { id: 'A0' } (zijn plek).
-// Op elk wisselmoment gaat de hele ploeg eruit en komt de volgende erin; iedereen neemt de plek van zijn
-// tegenhanger, dus niemand schuift door.
-function ploegOnField(state, P) { return P.findIndex((g) => g.ids.every((id) => id in state.pos)); }
-function ploegPlayed(state, g) { return g.ids.reduce((s, id) => s + (state.played[id] || 0), 0); }
+// ctx.ploegen = [{ ids, pos, slots }]: elke ploeg met een eigen opstelling; ctx.ploegSlot = { id: 'A0' } (zijn plek);
+// ctx.jokers = wie bij geen ploeg hoort (jokers, en ook een laatkomer). Op elk wisselmoment komt de volgende ploeg
+// erin. Wie er dan speelt kiest de app op speeltijd: de ploeg, aangevuld of afgewisseld met jokers; is de ploeg te
+// klein (9 spelers) dan springt iemand van een andere ploeg bij. Iedereen neemt een vrije plek op het veld in, dus
+// niemand schuift door.
+const slotKeys = (lines) => LINES.flatMap((l) => Array.from({ length: lines[l] || 0 }, (_, i) => l + i));
+function ploegOf(P, id) { for (let i = 0; i < P.length; i++) if (P[i].ids.indexOf(id) !== -1) return i; return -1; }
+// welke ploeg staat er nu (de meeste spelers op het veld)?
+function ploegOnField(state, P) {
+  let best = -1, bn = 0;
+  P.forEach((g, i) => { const n = g.ids.filter((id) => id in state.pos).length; if (n > bn) { bn = n; best = i; } });
+  return best;
+}
+// gemiddelde speeltijd per speler van een ploeg (ploegen kunnen verschillen in grootte)
+function ploegPlayed(state, g) { return g.ids.reduce((s, id) => s + (state.played[id] || 0), 0) / Math.max(1, g.ids.length); }
 // de ploeg die het minst speelde; bij gelijk de eerstvolgende na wie er nu staat (die zelf als laatste)
 function pickPloeg(state, P, on, withOn) {
   let best = -1, bp = Infinity;
@@ -372,45 +382,120 @@ function pickPloeg(state, P, on, withOn) {
   }
   return best;
 }
-function ploegMoment(state, ctx, t, steps) {
-  const P = ctx.ploegen;
-  const nx = pickPloeg(state, P, ploegOnField(state, P), false);
-  if (nx < 0) return false;
-  const target = P[nx];
-  if (target.ids.some((id) => isDisabled(state, id, t, ctx) || (!(id in state.pos) && state.bench.indexOf(id) === -1))) return false;
-  const outs = Object.keys(state.pos).filter((id) => !(id in target.pos));
-  const ins = target.ids.filter((id) => !(id in state.pos));
-  if (!ins.length || ins.length !== outs.length) return false;
-  const so = ctx.ploegSlot || {};
-  const used = new Set(), pairs = [];
-  // eerst zijn tegenhanger (zelfde plek), dan iemand in dezelfde linie, dan wat over is
-  const tries = [(x, y) => so[x] && so[x] === so[y], (x, y) => state.pos[x] === target.pos[y], () => true];
-  for (const f of tries) for (const y of ins) {
-    if (pairs.some((q) => q.in === y)) continue;
-    const x = outs.find((o) => !used.has(o) && f(o, y));
-    if (x) { used.add(x); pairs.push({ out: x, in: y }); }
+// huidige plek per veldspeler (sleutel 'A0'), bijgehouden in state.pslot
+function initPslot(state, start, ctx) {
+  const keys = slotKeys(ctx.lines);
+  const ps = {}, used = new Set();
+  const sl = start.slots || {};
+  for (const k in sl) if (sl[k] && sl[k] in state.pos && keys.indexOf(k) !== -1 && !used.has(k)) { ps[sl[k]] = k; used.add(k); }
+  for (const id in state.pos) {
+    if (ps[id]) continue;
+    const own = ctx.ploegSlot && ctx.ploegSlot[id];
+    const k = own && !used.has(own) ? own : keys.find((x) => !used.has(x) && x[0] === state.pos[id]) || keys.find((x) => !used.has(x));
+    if (k) { ps[id] = k; used.add(k); }
   }
+  state.pslot = ps;
+}
+// Wie speelt er als ploeg i aan de beurt is? De ploeg en de jokers, op speeltijd. Bij gelijke speeltijd gaat een joker
+// voor (eerst wie net bij de andere ploeg speelde: zo draait hij om en om in elke ploeg mee). Iemand van een andere
+// ploeg springt alleen bij als het nodig is, of bij een kleine ploeg (9 spelers) om een ander even rust te geven.
+// Alles volgt uit de stand op dat moment (geen geheugen), zodat het plan en de wedstrijd hetzelfde uitkomen.
+function ploegPick(state, ctx, t, i, unit) {
+  const P = ctx.ploegen;
+  const F = slotKeys(ctx.lines).length;
+  const all = Object.keys(state.pos).concat(state.bench).filter((id) => !isDisabled(state, id, t, ctx));
+  const kind = (id) => { const g = ploegOf(P, id); return g === i ? 1 : g === -1 ? 0 : 2; };
+  const short = P.some((g) => g.ids.length < F);
+  const cost = (id) => {
+    const k = kind(id);
+    return (state.played[id] || 0) + (k === 2 ? (short ? 0.5 : 3) * unit : 0) + (k === 0 ? (id in state.pos ? -0.01 : -0.005) : 0);
+  };
+  // een joker die nu staat, staat op de plek van iemand: die rust dan liefst
+  const held = new Set(Object.keys(state.pos).filter((id) => kind(id) !== 1).map((id) => state.pslot[id]));
+  const sorted = all.slice().sort((a, b) => (cost(a) - cost(b)) || (kind(b) - kind(a)) ||
+    ((held.has(ctx.ploegSlot[a]) ? 1 : 0) - (held.has(ctx.ploegSlot[b]) ? 1 : 0)) || (a < b ? -1 : 1));
+  // niet te veel jokers tegelijk: zo blijft het de ploeg die speelt (gemiddeld zijn er jokers × F / n plekken voor jokers)
+  const nAll = P.reduce((a, g) => a + g.ids.length, 0) + all.filter((id) => kind(id) === 0).length;
+  const cap = Math.max(1, Math.round((all.filter((id) => kind(id) === 0).length * F) / Math.max(1, nAll) + 0.5));
+  const sel = [], skipped = [];
+  let nj = 0;
+  for (const id of sorted) {
+    if (sel.length === F) break;
+    if (kind(id) === 0 && nj >= cap) { skipped.push(id); continue; }
+    if (kind(id) === 0) nj++;
+    sel.push(id);
+  }
+  for (const id of skipped) if (sel.length < F) sel.push(id);
+  return sel.length === F ? sel : null;
+}
+// Plekken voor wie erin komt: wie blijft staan houdt zijn plek; ploegspelers op hun eigen plek als die vrij is;
+// jokers en bijspringers op een vrije plek, liefst in hun linie.
+function ploegSlots(state, ctx, sel, i) {
+  const keys = slotKeys(ctx.lines);
+  const P = ctx.ploegen;
+  const cont = sel.filter((id) => id in state.pos);
+  const taken = new Set(cont.map((id) => state.pslot[id]));
+  const assign = {};
+  for (const id of cont) assign[id] = state.pslot[id];
+  const isFree = (k) => !taken.has(k) && !Object.values(assign).some((x) => x === k);
+  const fresh = sel.filter((id) => !(id in state.pos));
+  for (const id of fresh) { const own = ctx.ploegSlot[id]; if (ploegOf(P, id) === i && own && isFree(own)) assign[id] = own; }
+  for (const id of fresh.filter((x) => !assign[x])) {
+    const p = ctx.players[id] || {};
+    const pref = (p.main && p.main !== 'K' ? [p.main] : []).concat(fieldPrefs(p));
+    const left = keys.filter(isFree);
+    assign[id] = left.find((k) => pref[0] && k[0] === pref[0]) || left.find((k) => pref.indexOf(k[0]) !== -1) || left[0];
+  }
+  return assign;
+}
+function ploegMoment(state, ctx, t, steps, unit) {
+  const P = ctx.ploegen;
+  const i = pickPloeg(state, P, ploegOnField(state, P), false);
+  if (i < 0) return false;
+  const sel = ploegPick(state, ctx, t, i, unit);
+  if (!sel) return false;
+  const assign = ploegSlots(state, ctx, sel, i);
+  const holder = {};
+  for (const id in state.pos) holder[state.pslot[id]] = id;
+  const pairs = [];
+  for (const id of sel) {
+    if (id in state.pos) continue;
+    const out = holder[assign[id]];
+    if (!out || sel.indexOf(out) !== -1) return false;
+    pairs.push({ out, in: id, k: assign[id] });
+  }
+  // van voor naar achter, zoals de plekken op het veld
+  pairs.sort((a, b) => keysOrder(a.k) - keysOrder(b.k));
   for (const pr of pairs) {
     const pos = { ...state.pos };
-    const line = pos[pr.out];
     delete pos[pr.out];
-    pos[pr.in] = line;
-    steps.push({ type: 'swap', t, out: pr.out, in: pr.in, line, shift: null, pos: { ...pos } });
+    pos[pr.in] = pr.k[0];
+    steps.push({ type: 'swap', t, out: pr.out, in: pr.in, line: pr.k[0], shift: null, pos: { ...pos }, ploeg: i });
     applySwap(state, { out: pr.out, in: pr.in, pos }, t);
+    delete state.pslot[pr.out];
+    state.pslot[pr.in] = pr.k;
   }
   return true;
 }
+const keysOrder = (k) => LINES.indexOf(k[0]) * 10 + Number(k.slice(1));
 // Na de rust: de ploeg die het minst speelde begint (bij gelijk de ploeg die niet op het veld stond).
-function ploegBreak(state, ctx, t) {
+function ploegBreak(state, ctx, t, unit) {
   const P = ctx.ploegen;
   const on = ploegOnField(state, P);
   const i = pickPloeg(state, P, on, true);
-  if (i < 0 || i === on) return null;
-  const g = P[i];
-  if (g.ids.some((id) => isDisabled(state, id, t, ctx))) return null;
-  const all = Object.keys(state.pos).concat(state.bench);
-  if (g.ids.some((id) => all.indexOf(id) === -1)) return null;
-  return { pos: { ...g.pos }, bench: all.filter((id) => !(id in g.pos)), slots: { ...g.slots }, ploeg: i };
+  if (i < 0) return null;
+  // in de rust telt niemand als 'blijft staan': iedereen krijgt zijn eigen plek (of een vrije)
+  const saved = state.pos;
+  const sel = ploegPick(state, ctx, t, i, unit);
+  if (!sel) return null;
+  state.pos = {};
+  const assign = ploegSlots(state, ctx, sel, i);
+  state.pos = saved;
+  const pos = {}, slots = {};
+  for (const id of sel) { pos[id] = assign[id][0]; slots[assign[id]] = id; }
+  if (sel.every((id) => id in saved && state.pslot[id] === assign[id])) return null;
+  const all = Object.keys(saved).concat(state.bench);
+  return { pos, bench: all.filter((id) => !(id in pos)), slots: Object.fromEntries(slotKeys(ctx.lines).map((k) => [k, slots[k] || null])), ploeg: i, pslot: assign };
 }
 
 // Simuleer de rest van de wedstrijd met m wissels (verdeeld over de resterende periodes).
@@ -420,6 +505,7 @@ function simulate(start, ctx, T, m, opt = {}) {
   const end = periods * periodLen;
   const state = cloneState(start);
   state.skip = ctx.excludeFair || null;
+  if (ctx.ploegen) initPslot(state, start, ctx);
   const segments = [];
   const curP = Math.min(periods - 1, Math.floor(T / periodLen));
   for (let p = curP; p < periods; p++) {
@@ -445,11 +531,12 @@ function simulate(start, ctx, T, m, opt = {}) {
       now = sg.p * periodLen;
       const fx = fixedBreak(state, ctx, now, sg.p);
       // vaste ploegen: geen nieuwe mix in de rust, hooguit een andere ploeg die begint
-      const pl = !fx && ctx.ploegen ? ploegBreak(state, ctx, now) : null;
+      const pl = !fx && ctx.ploegen ? ploegBreak(state, ctx, now, sg.len / (sg.k + 1)) : null;
       if (fx || pl || (rules.newLineupAtBreak && !ctx.ploegen)) {
         const lu = fx || pl || breakLineup(state, ctx, now, opt.breakChanges === undefined ? null : opt.breakChanges, !!opt.edges);
         steps.push({ type: 'lineup', t: now, pos: lu.pos, bench: lu.bench, period: sg.p, fixed: !!fx, slots: fx || pl ? lu.slots : undefined });
         applyLineup(state, lu, now);
+        if (ctx.ploegen) { if (pl) state.pslot = pl.pslot; else initPslot(state, { slots: lu.slots }, ctx); }
       }
     }
     const interval = sg.first ? (sg.b - sg.first) / Math.max(1, sg.k) : sg.len / (sg.k + 1);
@@ -458,7 +545,7 @@ function simulate(start, ctx, T, m, opt = {}) {
       advance(state, now, t);
       now = t;
       // vaste ploegen: de hele ploeg tegelijk
-      if (ctx.ploegen && ploegMoment(state, ctx, t, steps)) continue;
+      if (ctx.ploegen && ploegMoment(state, ctx, t, steps, interval)) continue;
       // per moment 1–5 spelers tegelijk (instelling Team → Wisselen)
       const used = new Set();
       for (let q = 0; q < perMoment; q++) {
@@ -467,6 +554,8 @@ function simulate(start, ctx, T, m, opt = {}) {
         if (!sw) break;
         steps.push({ type: 'swap', t, out: sw.out, in: sw.in, line: sw.line, shift: sw.shift, pos: { ...sw.pos } });
         applySwap(state, sw, t);
+        // vaste ploegen, maar dit moment ging per speler: de plekken bijhouden
+        if (state.pslot) { const k = state.pslot[sw.out]; delete state.pslot[sw.out]; if (sw.shift) { state.pslot[sw.in] = state.pslot[sw.shift.id]; state.pslot[sw.shift.id] = k; } else state.pslot[sw.in] = k; }
         used.add(sw.out); used.add(sw.in);
       }
     }

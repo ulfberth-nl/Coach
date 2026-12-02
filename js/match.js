@@ -2,7 +2,7 @@
 import { naturalMoments, project, candidates as ownCands, decideLineup, fitOf, inKracht, FIT } from './ownplanner.js';
 import { planRest, planPinned, planOwn, stateAt, advise, breakLineup, initialState, LINES, lineStatus, isDisabled, placeIn, FIT_W, assignLines } from './planner.js';
 import { uid } from './store.js';
-import { splitPloegen, ploegCount, validPloegen } from './ploegen.js';
+import { splitPloegen, ploegShape, validPloegen, balancedStart } from './ploegen.js';
 
 export const periodLen = (team) => team.periodMin * 60;
 // Opstelling van deze wedstrijd (de coach kan hem per wedstrijd veranderen door te slepen); anders die van het team.
@@ -241,7 +241,7 @@ export function ploegPool(match, team) {
   const res = reservesOf(match);
   return match.present.filter((id) => id !== match.keeperId && res.indexOf(id) === -1);
 }
-// { k, groups, n, F, reason }: k = aantal ploegen (0 = deze keer per speler wisselen, met de reden)
+// { k, shape, groups, jokers, n, F, reason }: k = aantal ploegen (0 = deze keer per speler wisselen, met de reden)
 export function ploegInfo(match, team) {
   if (!ploegenOn(team)) return null;
   const lines = linesOf(match, team);
@@ -250,13 +250,18 @@ export function ploegInfo(match, team) {
   const n = pool.length;
   if (isOwn(match, team)) return { k: 0, n, F, reason: 'eigen' };
   if (Object.keys(match.guests || {}).some((id) => match.guests[id] === 'half' && pool.indexOf(id) !== -1)) return { k: 0, n, F, reason: 'half' };
-  const k = ploegCount(n, F);
-  if (!k) return { k: 0, n, F, reason: 'aantal' };
-  return { k, n, F, groups: validPloegen(match.ploegen, pool, F) ? match.ploegen : null };
+  const shape = ploegShape(n, F);
+  if (!shape) return { k: 0, n, F, reason: 'aantal' };
+  const ok = validPloegen(match.ploegen, match.jokers || [], pool, F);
+  return { k: shape.k, shape, n, F, groups: ok ? match.ploegen : null, jokers: ok ? match.jokers || [] : null };
 }
 export function ploegenOf(match, team) {
   const i = ploegInfo(match, team);
   return i && i.groups ? i.groups : null;
+}
+export function jokersOf(match, team) {
+  const i = ploegInfo(match, team);
+  return i && i.groups ? i.jokers || [] : [];
 }
 // Elke ploeg een eigen opstelling (altijd met dezelfde weging, zodat de plekken overal hetzelfde uitkomen).
 export function ploegLineups(groups, lines, team) {
@@ -266,11 +271,24 @@ export function ploegLineups(groups, lines, team) {
     return { ids: ids.slice(), pos, slots: makeSlots(pos, lines, players) };
   });
 }
-// Nieuwe indeling door Autopilot (seed = vorige indeling om zoveel mogelijk te laten staan).
+// Nieuwe indeling door Autopilot: { groups, jokers } (seed = vorige indeling om zoveel mogelijk te laten staan).
 export function autoPloegen(match, team, seed = null) {
   const i = ploegInfo(match, team);
   if (!i || !i.k) return null;
-  return splitPloegen(ploegPool(match, team), playersMap(team), linesOf(match, team), i.k, seed);
+  return splitPloegen(ploegPool(match, team), playersMap(team), linesOf(match, team), seed);
+}
+// Welke ploeg komt er bij dit wisselmoment in? Uit het plan (s.ploeg), anders: de ploeg met de meeste spelers erin.
+export function ploegOfMoment(match, team, steps) {
+  const pg = ploegenOf(match, team);
+  if (!pg || !steps || !steps.length) return -1;
+  if (steps[0].ploeg != null) return steps[0].ploeg;
+  const ins = steps.map((s) => s.in);
+  const lines = linesOf(match, team);
+  const F = (lines.A || 0) + (lines.M || 0) + (lines.V || 0);
+  if (ins.length < Math.ceil(F / 2)) return -1;
+  let best = -1, bn = 0;
+  pg.forEach((g, i) => { const n = ins.filter((id) => g.indexOf(id) !== -1).length; if (n > bn) { bn = n; best = i; } });
+  return bn >= Math.ceil(ins.length / 2) ? best : -1;
 }
 // Welke ploeg is dit (alle spelers in één ploeg)? Anders -1.
 export function ploegIndex(groups, ids) {
@@ -753,6 +771,7 @@ export function createMatch(team, opts) {
     standMode: opts.standMode || 'auto',
     manualStand: opts.manualStand || 'balans',
     ploegen: null,
+    jokers: null,
     clock: { period: 0, running: false, startedAt: 0, accum: 0 },
     started: false,
     finished: false,
@@ -765,7 +784,13 @@ export function createMatch(team, opts) {
   const pi = ploegInfo(match, team);
   if (pi && pi.k) {
     const pool = ploegPool(match, team);
-    match.ploegen = validPloegen(opts.ploegen, pool, pi.F) ? opts.ploegen.map((g) => g.slice()) : autoPloegen(match, team, opts.ploegen || team.lastPloegen || null);
+    if (validPloegen(opts.ploegen, opts.jokers || [], pool, pi.F)) { match.ploegen = opts.ploegen.map((g) => g.slice()); match.jokers = (opts.jokers || []).slice(); }
+    else {
+      const seed = opts.ploegen ? { groups: opts.ploegen, jokers: opts.jokers || [] } : team.lastPloegen ? { groups: team.lastPloegen, jokers: team.lastJokers || [] } : null;
+      const r = autoPloegen(match, team, seed);
+      match.ploegen = r ? r.groups : null;
+      match.jokers = r ? r.jokers : null;
+    }
   }
   const ctx = makeCtx(match, team, 'balans');
   const lines = linesOf(match, team);
@@ -775,6 +800,13 @@ export function createMatch(team, opts) {
   const starters = fieldIds.filter((id) => res.indexOf(id) === -1);
   const st = initialState(starters.length >= F ? starters : fieldIds, ctx);
   if (starters.length >= F) st.bench = st.bench.concat(fieldIds.filter((id) => res.indexOf(id) !== -1));
+  // zaal zonder ploegen, met meer spelers tegelijk wisselen: niet de sterksten samen beginnen (dan speelt steeds een
+  // sterk tegen een zwak groepje), maar een start in balans met de bank
+  if (!match.ploegen && team.type === 'zaal' && (effRules(match, team).perMoment || 1) > 1 && starters.length > F) {
+    const bal = balancedStart(starters, players, lines, F);
+    st.pos = assignLines(bal, lines, players, ctx.stand);
+    st.bench = fieldIds.filter((id) => !(id in st.pos));
+  }
   // eigen plan: de startopstelling van de coach blijft staan zolang hij nog klopt (zelfde spelers en opstelling)
   const own0 = isOwn(match, team) && match.periodLineups && match.periodLineups[0];
   const fits = own0 && Object.keys(own0.pos).length === F && Object.keys(own0.pos).every((id) => fieldIds.indexOf(id) !== -1) &&

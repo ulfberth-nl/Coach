@@ -804,8 +804,9 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
   // vaste ploegen (zaal): een wissel van een hele ploeg heet 'Ploeg B erin'; op de bank een naambordje per ploeg
   const pgs = M.ploegenOf(match, team);
   const pgOf = (id) => (pgs ? pgs.findIndex((g) => g.indexOf(id) !== -1) : -1);
-  const pgC = pgs && multi ? M.ploegIndex(pgs, c.ins) : -1;
-  const pgN = pgs && nx && nx.kind === 'swap' && nx.ins ? M.ploegIndex(pgs, nx.ins) : -1;
+  const jks = M.jokersOf(match, team);
+  const pgC = pgs && multi ? M.ploegOfMoment(match, team, c.ins.map((id) => ({ in: id }))) : -1;
+  const pgN = pgs && nx && nx.kind === 'swap' && nx.ins ? M.ploegOfMoment(match, team, nx.ins.map((id) => ({ in: id }))) : -1;
   const swapText = c.kind === 'swap' ? (multi ? `${c.ins.map(nick).join(', ')} erin` : `${nick(c.in)} erin voor ${nick(c.out)}`) : '';
 
   // thinking: de app rekent het plan door. 'run': de spelers worden Autopilot-icoontjes (✦), de belijning gloeit en er
@@ -881,11 +882,11 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
         <${BenchScroll}>
           ${hold.list.map((id, k, arr) => {
             const pi = pgOf(id);
-            const tag = pi >= 0 && (k === 0 || pgOf(arr[k - 1]) !== pi) ? html`<span class=${'benchtag p' + pi} key=${'tag' + pi} aria-hidden="true">${ploegName(pi)}</span>` : null;
+            const tag = pi >= 0 && arr.slice(0, k).every((x) => pgOf(x) !== pi) ? html`<span class=${'benchtag p' + pi} key=${'tag' + pi} aria-hidden="true">${ploegName(pi)}</span>` : null;
             if (hold.held.indexOf(id) !== -1) return [tag, html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}</span>`];
             const ac = accentFor(team)(id); const wo = !planner && ch.out.indexOf(id) !== -1;
             const goesIn = planner && !peek && nxIns.indexOf(id) !== -1;
-            const pill = html`<button type="button" class=${'benchpill' + (wo ? ' wasout' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} key=${id} data-pid=${id}>${nick(id)}${M.guestMode(match, id) ? html`<span class="ginv" aria-label="invaller">inv</span>` : ''}${wo ? html`<span class="t">eruit</span>` : goesIn ? html`<span class="t">erin</span>` : M.guestMode(match, id) === 'reserve' ? html`<span class="t">reserve</span>` : M.guestMode(match, id) === 'half' && c.t >= M.halfAt(team) ? html`<span class="t">rust</span>` : ''}</button>`;
+            const pill = html`<button type="button" class=${'benchpill' + (wo ? ' wasout' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} key=${id} data-pid=${id}>${nick(id)}${jks.indexOf(id) !== -1 ? html`<span class="jk" aria-label="joker">J</span>` : ''}${M.guestMode(match, id) ? html`<span class="ginv" aria-label="invaller">inv</span>` : ''}${wo ? html`<span class="t">eruit</span>` : goesIn ? html`<span class="t">erin</span>` : M.guestMode(match, id) === 'reserve' ? html`<span class="t">reserve</span>` : M.guestMode(match, id) === 'half' && c.t >= M.halfAt(team) ? html`<span class="t">rust</span>` : ''}</button>`;
             return [tag, goesIn ? html`<${Neon} key=${'n' + id}>${pill}</${Neon}>` : pill];
           })}
           ${!c.bench.length && html`<span class="small">niemand</span>`}

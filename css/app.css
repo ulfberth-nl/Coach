@@ -3356,3 +3356,15 @@ html.reduce .nw-item { animation: none; }
 .benchtag { flex: none; align-self: center; padding: 4px 9px; border-radius: 99px; font-size: 12px; font-weight: 900; white-space: nowrap; color: #0F766E; background: #E6F6F2; }
 .benchtag.p1 { color: #5B3FC4; background: #F0ECFE; }
 .benchtag.p2 { color: #A0520C; background: #FDF1E2; }
+/* v0.43.2: jokers en de lege plek bij een kleine ploeg */
+.pg-help { display: grid; place-items: center; padding-left: 8px; color: var(--muted); font-size: 12.5px; font-weight: 800; background: transparent; box-shadow: none; border: 1.5px dashed color-mix(in srgb, var(--pc) 45%, transparent); }
+.pg-help::before { display: none; }
+.pg-jok { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: #F4F5F8; --pc: #4B5563; }
+.pg-jh { display: flex; align-items: baseline; gap: 8px; padding: 0 2px; color: #374151; font-size: 14px; }
+.pg-jh b { font-weight: 900; }
+.pg-jh small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.pg-jrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.pg-jrow .pg-p { padding-left: 10px; }
+.pg-jrow .pg-p::before { display: none; }
+/* joker op de bank: een klein J'tje */
+.benchpill .jk { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 4px; border-radius: 5px; background: #4B5563; color: #fff; font-size: 10.5px; font-weight: 900; vertical-align: 1px; }
