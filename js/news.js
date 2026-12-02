@@ -5,6 +5,10 @@ import { devicePrefs, setDevicePref } from './motion.js';
 // Wat is er nieuw: na een update één keer een venster met de nieuwe dingen sinds de vorige versie op deze telefoon.
 // Alleen versies met iets om te vertellen staan hier; kleine reparaties niet. Nieuwste bovenaan.
 export const NEWS = [
+  { v: '0.43.1', items: [
+    { icon: 'team', title: 'Vaste ploegen in de zaal', text: html`Speel je in de zaal met twee ploegen van 5? Zet bij Team → Wisselen <b>Wissel in vaste ploegen</b> aan. Autopilot deelt de ploegen in balans in; bij <b>Wie is er?</b> ruil je spelers met twee tikken. Tijdens de wedstrijd wisselt telkens de hele ploeg.` },
+    { icon: 'swaparrows', title: 'Tik om over te slaan', text: html`Wisselen er veel spelers tegelijk? Tik tijdens de wissel op het veld, dan staat iedereen meteen op zijn plek.` }
+  ] },
   { v: '0.41.0', items: [
     { icon: 'team', title: 'Invallers', text: html`Bij <b>Wie is er?</b> voeg je een invaller toe: naam en posities (de eerste is zijn sterkste plek, keeper kan ook). Per wedstrijd kies je hoe hij meedoet: <b>normaal</b>, <b>half</b> (tot de rust) of <b>reserve</b>. Bewaar hem voor een volgende keer.` },
     { icon: 'spark', title: 'Wat is er nieuw', text: html`Na een update zie je voortaan hier wat er veranderd is. Terugkijken kan bij Instellingen → Over deze app.` }
