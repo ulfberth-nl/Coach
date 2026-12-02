@@ -3327,3 +3327,32 @@ a.trow:active { background: var(--blue-tint); }
 @keyframes nwIn { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
 html.reduce .nw-item { animation: none; }
 
+
+/* ===== v0.43: vaste ploegen in de zaal (Wie is er?) ===== */
+.pg-part { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.pg-part.pg-off { gap: 4px; }
+.pg-acts { display: inline-flex; align-items: center; gap: 14px; }
+.pg-acts .link { min-height: 36px; font-weight: 800; }
+.pg-cols { display: grid; grid-template-columns: repeat(var(--k), minmax(0, 1fr)); gap: 8px; }
+.pg-col { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; --pc: #0F766E; --pt: #E6F6F2; background: var(--pt); }
+.pg-col.p1 { --pc: #5B3FC4; --pt: #F0ECFE; }
+.pg-col.p2 { --pc: #A0520C; --pt: #FDF1E2; }
+.pg-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 6px; padding: 0 2px 2px; color: var(--pc); font-size: 14px; }
+.pg-h b { font-weight: 900; white-space: nowrap; }
+.pg-h small { font-size: 11.5px; font-weight: 800; opacity: .8; }
+.pg-p { position: relative; min-height: 40px; padding: 6px 8px 6px 16px; border: none; border-radius: 12px; background: #fff; color: var(--ink); font-size: 14.5px; font-weight: 800; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 1px 0 rgba(17,24,39,.06); transition: box-shadow .2s ease, scale .2s ease; }
+.pg-p::before { content: ''; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 4px; border-radius: 99px; background: var(--c); }
+.pg-p.sel { box-shadow: 0 0 0 2.5px var(--pc), 0 8px 16px -10px rgba(17,24,39,.5); scale: 1.03; }
+.pg-p.tgt { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--pc) 55%, transparent); }
+.pg-p:active { scale: .97; }
+.pg-bal { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: #15803D; }
+.pg-bal.bijna { color: #B45309; }
+.pg-bal.scheef { color: #B42318; }
+.pg-scale g { transition: transform .5s cubic-bezier(.3,1.3,.5,1); }
+.pg-hint { margin-top: -2px; }
+.reduce .pg-scale g, .reduce .pg-p { transition: none; }
+/* naambordje van een ploeg op de bank */
+.benchtag { flex: none; align-self: center; padding: 4px 9px; border-radius: 99px; font-size: 12px; font-weight: 900; white-space: nowrap; color: #0F766E; background: #E6F6F2; }
+.benchtag.p1 { color: #5B3FC4; background: #F0ECFE; }
+.benchtag.p2 { color: #A0520C; background: #FDF1E2; }

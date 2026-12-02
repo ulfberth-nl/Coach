@@ -15,6 +15,8 @@ import { APP_VERSION } from './team.js';
 import { Rooster } from './gameplan.js';
 import { mutate, undoAction, liveAct, SwapSheet, GroupSwapSheet, BenchSheet, GoalSheet, JoinSheet, KeeperSheet } from './live.js';
 import { GuestForm, GuestModeSeg, GuestMark, guestModeText } from '../guests.js';
+import { PloegenPart, ploegenShort } from '../ploegenui.js';
+import { ploegName } from '../ploegen.js';
 import { POS_COLORS, Field, Neon, Roll, Sheet, Reveal, CallStory, Confirm, Seg, Stepper, Icon, accentFor, TeamBadge, OppBadge, OpponentInput, ShieldColors, useNow, useWakeLock, useDragSwap, justDragged, BenchScroll, beep, flash, unlockAudio, toast, go, Portal } from '../ui.js';
 
 // slepen in de startopstelling: twee spelers ruilen, of een speler naar een lege plek in een andere linie
@@ -125,8 +127,9 @@ export function rebuildConcept(d, changes = {}) {
   else if (present.indexOf(keeperId) === -1) keeperId = suggestKeeper(t, present, keeperCounts(d, t));
   // eigen opstelling (gesleept) blijft staan, behalve als de coach om een nieuw voorstel vraagt
   const lines = changes.resetLines ? null : m.lines || null;
-  const keep = changes.resetLines ? { planMode: m.planMode, guests: m.guests } : { guests: m.guests, pins: m.pins, fairness: m.fairness, standMode: m.standMode, manualStand: m.manualStand, planMode: m.planMode, periodLineups: m.periodLineups, ownStash: m.ownStash, planStyle: m.planStyle, planRhythm: m.planRhythm, ownSteps: m.ownSteps, gameplan: m.gameplan, breakLineups: m.breakLineups };
+  const keep = changes.resetLines ? { planMode: m.planMode, guests: m.guests, ploegen: m.ploegen } : { guests: m.guests, ploegen: m.ploegen, pins: m.pins, fairness: m.fairness, standMode: m.standMode, manualStand: m.manualStand, planMode: m.planMode, periodLineups: m.periodLineups, ownStash: m.ownStash, planStyle: m.planStyle, planRhythm: m.planRhythm, ownSteps: m.ownSteps, gameplan: m.gameplan, breakLineups: m.breakLineups };
   if ('guests' in changes) keep.guests = changes.guests;
+  if ('ploegen' in changes) keep.ploegen = changes.ploegen;
   const n = M.createMatch(t, { present, keeperId, priority: changes.priority || m.priority, opponent: m.opponent, date: m.date, lines, rules: matchRules(t, present, keeperId), ...keep });
   n.id = m.id;
   n.setup = m.setup || { present: false, keeper: false, opponent: false };
@@ -548,6 +551,10 @@ function LiveView({ match, team }) {
   const d = useMemo(() => M.derive(match, team, T), [match, team, tick]);
   const nick = (id) => M.nickOf(team, id);
   const group = M.nextGroup(match, team);
+  // vaste ploegen (zaal): is de volgende wissel een hele ploeg? dan 'Ploeg B erin', geen losse zwevers
+  const pgs = M.ploegenOf(match, team);
+  const pgIn = pgs && group.length ? M.ploegIndex(pgs, group.map((s) => s.in)) : -1;
+  const pgOf = (id) => (pgs ? pgs.findIndex((g) => g.indexOf(id) !== -1) : -1);
   const next = group[0] || null;
   // game plan: een moment met alleen plekwissels (of een andere opstelling) dat vóór de volgende wissel komt
   const mo = M.nextMovesOnly(match, team);
@@ -916,9 +923,9 @@ function LiveView({ match, team }) {
     isl = {
       st: late ? 'hot late' : countdown <= 60 ? 'hot' : '',
       k: late ? `Te laat · wissel ${n}` : countdown <= 60 ? `Bijna · wissel ${n} van ${counts.total}` : `Volgende wissel · ${n} van ${counts.total}`,
-      t1: group.length > 1 ? html`${group.length} spelers tegelijk` : html`<em>${nick(s0.in)}</em> erin voor ${nick(s0.out)}`,
+      t1: pgIn >= 0 ? html`<em>${ploegName(pgIn)}</em> erin` : group.length > 1 ? html`${group.length} spelers tegelijk` : html`<em>${nick(s0.in)}</em> erin voor ${nick(s0.out)}`,
       // in dezelfde taal als de uitleg: waar wie erin komt staat, en wie van plek verandert
-      t2: (s0.fixed && !s0.own ? 'Aangepast · ' : '') + (group.length > 1 ? group.map((s) => nick(s.in)).join(', ') + ' erin'
+      t2: (s0.fixed && !s0.own ? 'Aangepast · ' : '') + (pgIn >= 0 ? group.map((s) => nick(s.in)).join(', ') : group.length > 1 ? group.map((s) => nick(s.in)).join(', ') + ' erin'
         + (said.length > group.length ? ` · ${said.length - group.length} van plek` : '')
         : said.slice(0, 2).map((x) => `${nick(x.id)} ${x.in ? (x.pos ? x.pos.kort : '') : x.pos ? x.pos.naar : 'schuift door'}`).join(' · ') + (said.length > 2 ? ` · +${said.length - 2}` : '')),
       ring: countdown <= 0 ? 'nu' : M.fmt(countdown),
@@ -998,7 +1005,7 @@ function LiveView({ match, team }) {
 
   // zwevende wisselspelers achter de plekken die gaan veranderen
   const ghosts = {};
-  if (floating) {
+  if (floating && pgIn < 0) {
     const hot = countdown <= 60;
     for (const s of group) {
       if (s.shift && s.shift.id in d.state.pos) {
@@ -1100,15 +1107,18 @@ function LiveView({ match, team }) {
       <div class="benchrow">
         <span class="label">Bank</span>
         <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? benchQ.find((id) => group.some((s) => s.in === id)) : null}>
-          ${(restLu ? restLu.bench : hold.list).map((id) => {
-            if (!restLu && hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`;
+          ${(restLu ? restLu.bench : hold.list).map((id, k, arr) => {
+            // vaste ploegen: een naambordje voor elke ploeg op de bank (de volgende ploeg zit vooraan)
+            const pi = pgOf(id);
+            const tag = pi >= 0 && (k === 0 || pgOf(arr[k - 1]) !== pi) ? html`<span class=${'benchtag p' + pi} key=${'tag' + pi} aria-hidden="true">${ploegName(pi)}</span>` : null;
+            if (!restLu && hold.held.indexOf(id) !== -1) return [tag, html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`];
             const dis = d.state.disabled[id];
             const isNext = floating && group.some((s) => s.in === id);
             const ac = accent(id);
             const pill = html`<button type="button" key=${id} data-pid=${id} class=${'benchpill' + (dis ? ' off' : '') + (everDropped(id) ? ' dropped' : '') + (dropped(id) && !flyOn ? ' drop' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} onClick=${() => tapBench(id)}>
               ${nick(id)}${M.guestMode(match, id) ? html`<${GuestMark} />` : ''}${d.goals[id] ? html`<span class="bgoal">${d.goals[id]}</span>` : ''}<span class="t">${dis && !restLu ? (dis === 'wedstrijd' ? (M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar') : 'rust') : isNext ? 'klaarmaken' : M.guestMode(match, id) === 'half' && M.gameTime(match, team) >= M.halfAt(team) ? 'rust' : M.mins(d.state.played[id]) + ' min'}</span>
             </button>`;
-            return isNext ? html`<${Neon} key=${'n' + id}>${pill}</${Neon}>` : pill;
+            return [tag, isNext ? html`<${Neon} key=${'n' + id}>${pill}</${Neon}>` : pill];
           })}
           ${!d.state.bench.length && html`<span class="small">Niemand</span>`}
         </${BenchScroll}>
@@ -1226,7 +1236,8 @@ function SquadBar({ match, team, onOpen }) {
   const ok = !!setup.present && (!team.keeper || !!setup.keeper);
   const keeper = team.keeper && match.keeperId ? M.nickOf(team, match.keeperId) : null;
   const title = ok ? `${field.length} ${field.length === 1 ? 'speler' : 'spelers'}` : 'Wie zijn er?';
-  const sub = ok ? (keeper ? html`<span class="kbadge">K</span>${keeper} keept` : team.keeper ? 'nog geen keeper' : `${match.present.length} van ${active.length} aangemeld`)
+  const pl = ok && match.ploegen ? ' · ' + ploegenShort(match.ploegen) : '';
+  const sub = ok ? (keeper ? html`<span class="kbadge">K</span>${keeper} keept${pl}` : team.keeper ? 'nog geen keeper' : `${match.present.length} van ${active.length} aangemeld${pl}`)
     : team.keeper ? 'En wie keept er?' : 'Tik om aan te melden';
   return html`<button type="button" class=${'sqbar ' + (ok ? 'ok' : 'todo')} onClick=${() => { haptic('select'); onOpen('players'); }}
     aria-label=${ok ? `Spelers: ${field.length}${keeper ? ', keeper ' + keeper : ''}. Tik om te wijzigen` : 'Spelers aanmelden'}>
@@ -1538,15 +1549,28 @@ function SquadSheet({ match, team, counts, onClose }) {
   const kOk = !team.keeper || (keeper && present.indexOf(keeper) !== -1);
   const grid = useRef(null);
   const fly = useRef(null);
+  // vaste ploegen (zaal): de indeling van deze wedstrijd; klopt hij niet meer met wie er is, dan deelt Autopilot
+  // opnieuw in met de vorige indeling als begin
+  const [pg, setPg] = useState(match.ploegen || null);
+  const [pgPrev, setPgPrev] = useState(null);
+  const gmNow = {};
+  for (const p of hereG) gmNow[p.id] = modes[p.id] || 'normaal';
+  const pm = { ...match, present: active.map((p) => p.id).concat(hereG.map((p) => p.id)).filter((id) => present.indexOf(id) !== -1), keeperId: team.keeper && keeper && present.indexOf(keeper) !== -1 ? keeper : null, guests: gmNow, ploegen: pg };
+  const pInfo = M.ploegInfo(pm, team);
+  const pgAuto = useMemo(() => (pInfo && pInfo.k && !pInfo.groups ? M.autoPloegen(pm, team, pg || team.lastPloegen || null) : null), [pm.present.join(), pm.keeperId, JSON.stringify(gmNow), pInfo && pInfo.k, !!(pInfo && pInfo.groups)]);
+  const groups = pInfo && pInfo.k ? pInfo.groups || pgAuto : null;
   const done = () => {
     const ids = active.map((p) => p.id).concat(hereG.map((p) => p.id)).filter((id) => present.indexOf(id) !== -1);
     const gm = {};
     for (const p of hereG) gm[p.id] = modes[p.id] || 'normaal';
-    const changed = ids.join(',') !== match.present.join(',') || keeper !== match.keeperId || JSON.stringify(gm) !== JSON.stringify(match.guests || {});
+    const pgChanged = !!groups && JSON.stringify(groups) !== JSON.stringify(match.ploegen || null);
+    const changed = ids.join(',') !== match.present.join(',') || keeper !== match.keeperId || JSON.stringify(gm) !== JSON.stringify(match.guests || {}) || pgChanged;
     update((d) => {
-      if (changed) rebuildConcept(d, { present: ids, keeperId: kOk ? keeper : null, guests: Object.keys(gm).length ? gm : null });
+      if (changed) rebuildConcept(d, { present: ids, keeperId: kOk ? keeper : null, guests: Object.keys(gm).length ? gm : null, ploegen: groups || null });
       // niet-bewaarde invaller die toch niet meedoet: weer weg
       const t = d.teams.find((x) => x.id === team.id);
+      // de ploegen van deze keer zijn het begin voor de volgende wedstrijd
+      if (t && groups) t.lastPloegen = groups.map((g) => g.slice());
       if (t) t.players = t.players.filter((p) => !(p.guest && !p.saved && !d.matches.some((x) => x.present.indexOf(p.id) !== -1)));
       const m = d.matches.find((x) => x.id === d.currentMatchId);
       m.setup = { ...(m.setup || {}), present: true, keeper: !team.keeper || m.keeperId === keeper || !!m.keeperId };
@@ -1650,6 +1674,8 @@ function SquadSheet({ match, team, counts, onClose }) {
         <span class="sq-kn">${nick(p)}</span><small>${(counts[p.id] || 0) + '×'}</small>${p.id === sugg && html`<i class="sq-sugg" title="Voorstel van de app">✦</i>`}
       </button>`)}</div></${Reveal}>
     </div>`}
+    <${PloegenPart} team=${team} pm=${pm} groups=${groups} onChange=${(g) => { setPgPrev(groups); setPg(g); }}
+      onRedo=${() => { setPgPrev(groups); setPg(M.autoPloegen(pm, team, null)); }} canUndo=${!!pgPrev} onUndo=${() => { setPg(pgPrev); setPgPrev(null); }} />
     <button type="button" class="btn primary block" onClick=${done}>Klaar</button>
   </${Sheet}>`;
 }

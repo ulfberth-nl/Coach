@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.42.8';
+export const APP_VERSION = '0.43.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -339,6 +339,7 @@ export function Team({ state, sub = null }) {
       </div>
 
       <${Setting} title="Nieuwe opstelling na de rust" sub="Gratis moment om meerdere spelers te wisselen"><${Switch} label="Nieuwe opstelling na de rust" on=${r.newLineupAtBreak} onChange=${(v) => setRule('newLineupAtBreak', v)} /></${Setting}>
+      ${team.type === 'zaal' && html`<${Setting} title="Wissel in vaste ploegen" sub=${`Twee ploegen van ${F} die om de beurt spelen. Autopilot deelt in, jij ruilt bij Wie is er?`}><${Switch} label="Wissel in vaste ploegen" on=${!!r.ploegen} onChange=${(v) => setRule('ploegen', v)} /></${Setting}>`}
 
       <button type="button" class="between" style="background:none;border:none;padding:0;min-height:44px;width:100%" aria-expanded=${more ? 'true' : 'false'} onClick=${() => setMore(!more)}>
         <span class="label">Eigen instellingen</span><span class=${'chev' + (more ? ' open' : '')}><${Icon} name="chev" size=${18} /></span>

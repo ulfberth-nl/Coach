@@ -3,6 +3,7 @@
 import { html, useState, useMemo, useRef, useEffect, useLayoutEffect } from '../vendor/preact-htm.js';
 import * as M from './match.js';
 import { LINE_NAMES } from './planner.js';
+import { ploegName } from './ploegen.js';
 import { Field, Icon, Neon, POS_COLORS, useDragSwap, BenchScroll, accentFor, CallStory } from './ui.js';
 import { haptic, reduced } from './motion.js';
 
@@ -800,6 +801,11 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
   const pillText = label(t) + (live ? (i < nowIndex ? ' · geweest' : until != null ? (until > 0 ? ' · over ' + M.fmt(until) : ' · nu!') : '') : '');
   const isNext = live && i === nowIndex + 1 && c.kind === 'swap' && onSwapNow;
   const multi = c.kind === 'swap' && c.ins && c.ins.length > 1;
+  // vaste ploegen (zaal): een wissel van een hele ploeg heet 'Ploeg B erin'; op de bank een naambordje per ploeg
+  const pgs = M.ploegenOf(match, team);
+  const pgOf = (id) => (pgs ? pgs.findIndex((g) => g.indexOf(id) !== -1) : -1);
+  const pgC = pgs && multi ? M.ploegIndex(pgs, c.ins) : -1;
+  const pgN = pgs && nx && nx.kind === 'swap' && nx.ins ? M.ploegIndex(pgs, nx.ins) : -1;
   const swapText = c.kind === 'swap' ? (multi ? `${c.ins.map(nick).join(', ')} erin` : `${nick(c.in)} erin voor ${nick(c.out)}`) : '';
 
   // thinking: de app rekent het plan door. 'run': de spelers worden Autopilot-icoontjes (✦), de belijning gloeit en er
@@ -852,7 +858,7 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
       <span class="col grow" style="gap:0;min-width:0"><b>${until > 0 ? 'Over ' + M.fmt(until) : 'Nu wisselen'}</b><span class="small" style="color:var(--ink)">${swapText}</span></span>
       <button type="button" class="btn primary" style="min-height:44px;padding:0 16px" onClick=${onSwapNow}>Nu wisselen</button>
     </div>`}
-    ${compact && html`<div class="fieldcap">${onLocked ? html`<span class="fc-lock" title="Game plan: alleen bekijken"><${Icon} name="lock" size=${13} /></span>` : null}${title}${i > 0 && c.kind === 'swap' ? html` · ${multi ? html`<b>${c.ins.map(nick).join(', ')}</b> erin` : html`<b>${nick(c.in)}</b> erin voor ${nick(c.out)}`}` : ''}</div>`}
+    ${compact && html`<div class="fieldcap">${onLocked ? html`<span class="fc-lock" title="Game plan: alleen bekijken"><${Icon} name="lock" size=${13} /></span>` : null}${title}${i > 0 && c.kind === 'swap' ? html` · ${pgC >= 0 ? html`<b>${ploegName(pgC)}</b> erin` : multi ? html`<b>${c.ins.map(nick).join(', ')}</b> erin` : html`<b>${nick(c.in)}</b> erin voor ${nick(c.out)}`}` : ''}</div>`}
     ${!compact && planner && html`<${NextCaption} i=${i} nx=${nx} c=${c} lines=${lines} team=${team} match=${match} nick=${nick} canPlan=${canPlan}
       swapNo=${nx ? swapNoOf(nx) : 0} total=${cards.filter((x) => x.kind === 'swap').length} label=${label} onUnpin=${onUnpin}
       isNow=${live ? i === nowIndex : i === 0} until=${live && nx ? nx.t - liveT : null} />`}
@@ -862,7 +868,7 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
           ? html`<${Field} slots=${nx.slots} lines=${nx.lines || lines} keeperId=${nx.keeper || match.keeperId} nick=${nick} height=${compact ? 'auto' : 'clamp(380px, 56dvh, 560px)'}
               onTap=${() => {}} neon=${changes(cards, i + 1).in} accent=${accentFor(team)} />`
           : html`<${Field} slots=${c.slots} lines=${lines} animate=${false} formable=${canEdit || canPinHere} keeperDrag=${canEdit && !!match.keeperId} keeperId=${c.keeper || match.keeperId} nick=${nick} height=${compact ? 'auto' : 'clamp(380px, 56dvh, 560px)'}
-              onTap=${() => {}} swaps=${planner && !peek && !calm ? swapsFor(nx, c.pos) : null} marked=${planner ? [] : ch.in} dashed=${!planner && ch.shift ? [ch.shift.id] : []} accent=${accentFor(team)} ghosts=${planner && !peek && !calm ? ghostsFor(nx, c.pos, nick) : null} below=${eqBelow}
+              onTap=${() => {}} swaps=${planner && !peek && !calm ? swapsFor(nx, c.pos) : null} marked=${planner ? [] : ch.in} dashed=${!planner && ch.shift ? [ch.shift.id] : []} accent=${accentFor(team)} ghosts=${planner && !peek && !calm && pgN < 0 ? ghostsFor(nx, c.pos, nick) : null} below=${eqBelow}
               deco=${eq ? html`<svg class=${'nwsvg' + (eq === 'done' ? ' off' : '')} ref=${netRef} aria-hidden="true"></svg>` : null} />`}
         ${compact && !peek && cards.length > 1 && html`<button type="button" class=${'fstep prev' + (i === 0 ? ' off' : '')} key="fsp" aria-label="Moment ervoor" disabled=${i === 0}
             onClick=${() => { haptic('select'); setF(Math.round(getF()) - 1, true); }}><${Icon} name="chev" size=${18} /></button>
@@ -873,12 +879,14 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
       <div class="benchrow">
         <span class="label">Bank</span>
         <${BenchScroll}>
-          ${hold.list.map((id) => {
-            if (hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}</span>`;
+          ${hold.list.map((id, k, arr) => {
+            const pi = pgOf(id);
+            const tag = pi >= 0 && (k === 0 || pgOf(arr[k - 1]) !== pi) ? html`<span class=${'benchtag p' + pi} key=${'tag' + pi} aria-hidden="true">${ploegName(pi)}</span>` : null;
+            if (hold.held.indexOf(id) !== -1) return [tag, html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}</span>`];
             const ac = accentFor(team)(id); const wo = !planner && ch.out.indexOf(id) !== -1;
             const goesIn = planner && !peek && nxIns.indexOf(id) !== -1;
             const pill = html`<button type="button" class=${'benchpill' + (wo ? ' wasout' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} key=${id} data-pid=${id}>${nick(id)}${M.guestMode(match, id) ? html`<span class="ginv" aria-label="invaller">inv</span>` : ''}${wo ? html`<span class="t">eruit</span>` : goesIn ? html`<span class="t">erin</span>` : M.guestMode(match, id) === 'reserve' ? html`<span class="t">reserve</span>` : M.guestMode(match, id) === 'half' && c.t >= M.halfAt(team) ? html`<span class="t">rust</span>` : ''}</button>`;
-            return goesIn ? html`<${Neon} key=${'n' + id}>${pill}</${Neon}>` : pill;
+            return [tag, goesIn ? html`<${Neon} key=${'n' + id}>${pill}</${Neon}>` : pill];
           })}
           ${!c.bench.length && html`<span class="small">niemand</span>`}
         </${BenchScroll}>

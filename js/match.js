@@ -1,7 +1,8 @@
 // Wedstrijdlogica: klok, gebeurtenissen, afgeleide stand en (her)planning.
 import { naturalMoments, project, candidates as ownCands, decideLineup, fitOf, inKracht, FIT } from './ownplanner.js';
-import { planRest, planPinned, planOwn, stateAt, advise, breakLineup, initialState, LINES, lineStatus, isDisabled, placeIn, FIT_W } from './planner.js';
+import { planRest, planPinned, planOwn, stateAt, advise, breakLineup, initialState, LINES, lineStatus, isDisabled, placeIn, FIT_W, assignLines } from './planner.js';
 import { uid } from './store.js';
+import { splitPloegen, ploegCount, validPloegen } from './ploegen.js';
 
 export const periodLen = (team) => team.periodMin * 60;
 // Opstelling van deze wedstrijd (de coach kan hem per wedstrijd veranderen door te slepen); anders die van het team.
@@ -232,6 +233,51 @@ export const halfAt = (team) => Math.max(1, Math.floor(team.periods / 2)) * peri
 const reservesOf = (match) => Object.keys(match.guests || {}).filter((id) => match.guests[id] === 'reserve' && match.present.indexOf(id) !== -1 && id !== match.keeperId);
 
 // ---------- afgeleide stand uit de gebeurtenissen ----------
+// ---------- vaste ploegen (zaal, v0.43) ----------
+// Aan bij het team (Team → Wisselen, alleen zaal), per wedstrijd een indeling in match.ploegen (lijst van lijsten).
+export const ploegenOn = (team) => !!(team && team.type === 'zaal' && team.rules && team.rules.ploegen);
+// wie meedoet in de ploegen: iedereen die er is, zonder keeper en zonder reserve-invaller
+export function ploegPool(match, team) {
+  const res = reservesOf(match);
+  return match.present.filter((id) => id !== match.keeperId && res.indexOf(id) === -1);
+}
+// { k, groups, n, F, reason }: k = aantal ploegen (0 = deze keer per speler wisselen, met de reden)
+export function ploegInfo(match, team) {
+  if (!ploegenOn(team)) return null;
+  const lines = linesOf(match, team);
+  const F = (lines.A || 0) + (lines.M || 0) + (lines.V || 0);
+  const pool = ploegPool(match, team);
+  const n = pool.length;
+  if (isOwn(match, team)) return { k: 0, n, F, reason: 'eigen' };
+  if (Object.keys(match.guests || {}).some((id) => match.guests[id] === 'half' && pool.indexOf(id) !== -1)) return { k: 0, n, F, reason: 'half' };
+  const k = ploegCount(n, F);
+  if (!k) return { k: 0, n, F, reason: 'aantal' };
+  return { k, n, F, groups: validPloegen(match.ploegen, pool, F) ? match.ploegen : null };
+}
+export function ploegenOf(match, team) {
+  const i = ploegInfo(match, team);
+  return i && i.groups ? i.groups : null;
+}
+// Elke ploeg een eigen opstelling (altijd met dezelfde weging, zodat de plekken overal hetzelfde uitkomen).
+export function ploegLineups(groups, lines, team) {
+  const players = playersMap(team);
+  return groups.map((ids) => {
+    const pos = assignLines(ids, lines, players, 'balans');
+    return { ids: ids.slice(), pos, slots: makeSlots(pos, lines, players) };
+  });
+}
+// Nieuwe indeling door Autopilot (seed = vorige indeling om zoveel mogelijk te laten staan).
+export function autoPloegen(match, team, seed = null) {
+  const i = ploegInfo(match, team);
+  if (!i || !i.k) return null;
+  return splitPloegen(ploegPool(match, team), playersMap(team), linesOf(match, team), i.k, seed);
+}
+// Welke ploeg is dit (alle spelers in één ploeg)? Anders -1.
+export function ploegIndex(groups, ids) {
+  if (!groups || !ids || !ids.length) return -1;
+  return groups.findIndex((g) => ids.length === g.length && ids.every((id) => g.indexOf(id) !== -1));
+}
+
 export function derive(match, team, T) {
   const players = playersMap(team);
   const L = periodLen(team);
@@ -366,6 +412,8 @@ export function makeCtx(match, team, stand) {
   // daarna rust hij (vaak speelt hij die dag nog zijn eigen wedstrijd)
   const until = {};
   for (const id in match.guests || {}) if (match.guests[id] === 'half') until[id] = halfAt(team);
+  // vaste ploegen: gelijke speeltijd telt, niet hoe vaak iemand naar de bank ging (de rust telt anders als beurt mee)
+  const pc = ploegCtx(match, team);
   return {
     players,
     until,
@@ -373,17 +421,26 @@ export function makeCtx(match, team, stand) {
     lines: linesOf(match, team),
     periodLen: periodLen(team),
     periods: team.periods,
-    rules: { ...r, priority: match.priority || r.priority, turnsTarget: turnsTarget(team, match), turnsSlack: r.turnsSlack || 0 },
+    rules: { ...r, priority: match.priority || r.priority, turnsTarget: turnsTarget(team, match), turnsSlack: r.turnsSlack || 0, ...(pc.ploegen ? { evenOften: false } : {}) },
     breakLineups: isOwn(match, team) ? null : match.breakLineups || null,
-    stand
+    stand,
+    ...pc
   };
+}
+function ploegCtx(match, team) {
+  const pg = ploegenOf(match, team);
+  if (!pg) return {};
+  const ploegen = ploegLineups(pg, linesOf(match, team), team);
+  const ploegSlot = {};
+  for (const g of ploegen) for (const k in g.slots) if (g.slots[k]) ploegSlot[g.slots[k]] = k;
+  return { ploegen, ploegSlot };
 }
 
 export function lineupPending(match, team) {
   const p = match.clock.period;
   // eigen plan: na de rust kiest de coach altijd de opstelling (zijn plan, of zoals start of eind)
   return !match.finished && p > 0 && !match.clock.running && match.clock.accum === 0 &&
-    (!!team.rules.newLineupAtBreak || isOwn(match, team)) && !match.events.some((e) => e.type === 'lineup' && e.period === p);
+    (!!team.rules.newLineupAtBreak || isOwn(match, team) || !!ploegenOf(match, team)) && !match.events.some((e) => e.type === 'lineup' && e.period === p);
 }
 
 // Ankerpunt van het plan: de laatste wissel of opstelling in deze periode. Zo verschuift het plan niet bij een goal.
@@ -695,6 +752,7 @@ export function createMatch(team, opts) {
     guests: opts.guests ? Object.fromEntries(Object.entries(opts.guests).filter(([id]) => present.indexOf(id) !== -1)) : null,
     standMode: opts.standMode || 'auto',
     manualStand: opts.manualStand || 'balans',
+    ploegen: null,
     clock: { period: 0, running: false, startedAt: 0, accum: 0 },
     started: false,
     finished: false,
@@ -702,6 +760,13 @@ export function createMatch(team, opts) {
     events: [],
     plan: null
   };
+  // vaste ploegen (zaal): de indeling die meekwam als die nog klopt, anders een nieuwe van Autopilot (met de vorige
+  // indeling, of die van vorige keer, als begin)
+  const pi = ploegInfo(match, team);
+  if (pi && pi.k) {
+    const pool = ploegPool(match, team);
+    match.ploegen = validPloegen(opts.ploegen, pool, pi.F) ? opts.ploegen.map((g) => g.slice()) : autoPloegen(match, team, opts.ploegen || team.lastPloegen || null);
+  }
   const ctx = makeCtx(match, team, 'balans');
   const lines = linesOf(match, team);
   const F = Object.values(lines).reduce((a, b) => a + b, 0);
@@ -714,7 +779,10 @@ export function createMatch(team, opts) {
   const own0 = isOwn(match, team) && match.periodLineups && match.periodLineups[0];
   const fits = own0 && Object.keys(own0.pos).length === F && Object.keys(own0.pos).every((id) => fieldIds.indexOf(id) !== -1) &&
     Object.keys(own0.slots || {}).every((k) => +k.slice(1) < (lines[k[0]] || 0)) && LINES.every((l) => Object.keys(own0.pos).filter((id) => own0.pos[id] === l).length === (lines[l] || 0));
+  const pl0 = !fits && ctx.ploegen ? ctx.ploegen[0] : null;
   if (fits) match.events.push({ id: uid(), type: 'lineup', t: 0, period: 0, pos: { ...own0.pos }, bench: fieldIds.filter((id) => !(id in own0.pos)), slots: { ...own0.slots } });
+  // ploeg A begint, ieder op zijn eigen plek
+  else if (pl0) match.events.push({ id: uid(), type: 'lineup', t: 0, period: 0, pos: { ...pl0.pos }, bench: fieldIds.filter((id) => !(id in pl0.pos)), slots: { ...pl0.slots } });
   else match.events.push({ id: uid(), type: 'lineup', t: 0, period: 0, pos: st.pos, bench: st.bench, slots: makeSlots(st.pos, lines, players) });
   if (match.gameplan) gpClean(match);
   replan(match, team);
