@@ -5,6 +5,9 @@ import { devicePrefs, setDevicePref } from './motion.js';
 // Wat is er nieuw: na een update één keer een venster met de nieuwe dingen sinds de vorige versie op deze telefoon.
 // Alleen versies met iets om te vertellen staan hier; kleine reparaties niet. Nieuwste bovenaan.
 export const NEWS = [
+  { v: '0.43.4', items: [
+    { icon: 'team', title: 'Ploegen ook bij 9 tot 13 spelers', text: html`Vaste ploegen werken nu ook met <b>9 spelers</b>: bij de kleinste ploeg springt telkens iemand bij, steeds een ander. Met <b>11 tot 13 spelers</b> zijn de extra spelers jokers die om de beurt in elke ploeg meespelen. Vanaf 14 spelers zijn er drie ploegen.` }
+  ] },
   { v: '0.43.1', items: [
     { icon: 'team', title: 'Vaste ploegen in de zaal', text: html`Speel je in de zaal met twee ploegen van 5? Zet bij Team → Wisselen <b>Wissel in vaste ploegen</b> aan. Autopilot deelt de ploegen in balans in; bij <b>Wie is er?</b> ruil je spelers met twee tikken. Tijdens de wedstrijd wisselt telkens de hele ploeg.` },
     { icon: 'swaparrows', title: 'Tik om over te slaan', text: html`Wisselen er veel spelers tegelijk? Tik tijdens de wissel op het veld, dan staat iedereen meteen op zijn plek.` }
