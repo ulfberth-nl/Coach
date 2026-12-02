@@ -1099,7 +1099,7 @@ function LiveView({ match, team }) {
       </div>
       <div class="benchrow">
         <span class="label">Bank</span>
-        <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? (group.find((s) => d.state.bench.indexOf(s.in) !== -1) || {}).in : null}>
+        <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? benchQ.find((id) => group.some((s) => s.in === id)) : null}>
           ${(restLu ? restLu.bench : hold.list).map((id) => {
             if (!restLu && hold.held.indexOf(id) !== -1) return html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`;
             const dis = d.state.disabled[id];

@@ -994,6 +994,22 @@ export function BenchScroll({ focus = null, children }) {
   // spelers die op de bank van plek veranderen glijden naar hun nieuwe plek (FLIP). Gemeten binnen de bank zelf,
   // zodat een veeg over het veld (dat even meeschuift) geen grote sprong geeft; nieuwe spelers komen zacht in beeld.
   const at = useRef(null);
+  // v0.42.8: verandert wie er op de bank zit (wissel, vrijgehouden plekken die weggaan), dan even niet 'snappen':
+  // anders zet de browser de rij zelf een stukje opzij naar een andere speler
+  const rows = useRef('');
+  const calm = useRef(0);
+  useEffect(() => () => clearTimeout(calm.current), []);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sig = [...el.querySelectorAll('[data-pid], [data-hold]')].map((n) => n.dataset.pid || 'h' + n.dataset.hold).join();
+    if (rows.current && sig !== rows.current) {
+      el.classList.add('nosnap');
+      clearTimeout(calm.current);
+      calm.current = setTimeout(() => { if (ref.current) ref.current.classList.remove('nosnap'); }, 700);
+    }
+    rows.current = sig;
+  });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;

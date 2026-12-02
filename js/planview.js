@@ -48,6 +48,10 @@ export function useAnimatedF(initial, maxF) {
 const FLY_MS = 650; // v0.35.1: was 420 (Raymond: te snel); iets langer dan het glijden binnen het veld (.55 s)
 const FLY_GAP = 170; // sneller achter elkaar = vlot vegen: dan springen
 const PHASE_MS = FLY_MS + 60; // v0.42.5: eruit, schuiven, erin echt na elkaar: de volgende vertrekt pas als de vorige geland is
+// v0.42.8: vanaf drie wissels tegelijk (zaal: soms de hele veldploeg) in golven: alle eruit kort na elkaar, dan
+// schuiven, dan alle erin. Wissel voor wissel zou dan 7 tot 11 seconden duren; zo blijft het rond de 2 seconden.
+const WAVE_FROM = 3;
+const WAVE_GAP = 70;
 // v0.42.7: ook justifyItems/-Self en marges boven/onder, anders staat het pijltje in een stip (grid, place-items) links
 const FLY_CSS = ['display', 'alignItems', 'justifyContent', 'justifyItems', 'alignSelf', 'justifySelf', 'gap', 'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
   'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
@@ -140,18 +144,21 @@ function ghostShots(zone, old) {
   return out;
 }
 function fadeGhosts(list, wait = 0, byName = []) {
+  const made = [];
   for (const { c, cx, cy, w: gw, h: gh, rot, op } of list) {
     const txt = (c.textContent || '').trim();
     const hit = byName.find((x) => x.name && txt.indexOf(x.name) !== -1);
     const w = hit ? hit.at : wait;
     Object.assign(c.style, { position: 'fixed', left: (cx - gw / 2) + 'px', top: (cy - gh / 2) + 'px', width: gw + 'px', height: gh + 'px', margin: '0', zIndex: '59', pointerEvents: 'none', translate: 'none', transform: `rotate(${rot}deg)`, opacity: String(op) });
     document.body.appendChild(c);
+    made.push(c);
     try {
       const a = c.animate([{ opacity: op, transform: `rotate(${rot}deg) scale(1)` }, { opacity: 0, transform: `translateY(6px) rotate(${rot}deg) scale(.86)` }], { duration: FLY_MS * 0.8, delay: w, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
       a.onfinish = () => c.remove();
       a.oncancel = () => c.remove();
     } catch (e) { c.remove(); }
   }
+  return made;
 }
 
 // De bank houdt de plek vrij van wie het veld in gaat, tot hij echt opstijgt: zonder dat schuift de buurman al onder
@@ -213,11 +220,46 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     if (!h.el) { h.el = document.createElement('style'); document.head.appendChild(h.el); }
     h.el.textContent = [...h.ids.values()].join(',') + '{opacity:0 !important}';
   };
-  const hide = (id, w) => { hidden.current.ids.set(id, w === 'f' ? `.field .spot[data-pid="${id}"]` : `.benchrow [data-pid="${id}"]`); paintHidden(); };
-  const unhide = (id) => { hidden.current.ids.delete(id); paintHidden(); };
+  const hide = (id, w) => { hidden.current.ids.set(id, w === 'f' ? `.field .spot[data-pid="${id}"]` : w === 'h' ? `.benchrow [data-hold="${id}"]` : `.benchrow [data-pid="${id}"]`); paintHidden(); };
+  const unhide = (id) => { hidden.current.ids.delete(id); hidden.current.ids.delete(id + ':h'); paintHidden(); };
   useEffect(() => () => { hidden.current.ids.clear(); paintHidden(); }, []);
-  const land = () => { for (const x of live.current) x.done(); live.current = []; };
+  // de kopieën van de zwevers die nog vervagen
+  const fading = useRef([]);
+  const busyUntil = useRef(0);
+  const land = () => {
+    for (const x of live.current) x.done();
+    live.current = [];
+    for (const c of fading.current) c.remove();
+    fading.current = [];
+    busyUntil.current = 0;
+  };
   useEffect(() => land, []);
+  // v0.42.8: tik op het veld of de bank terwijl er gewisseld wordt: alles staat meteen op zijn plek. Vegen blijft
+  // gewoon werken (dat gaat door); alleen de tik zelf doet verder niets, zodat er niet per ongeluk iets opengaat.
+  const holdRef = useRef(opts.onHold);
+  holdRef.current = opts.onHold;
+  useEffect(() => {
+    let swallow = 0;
+    const down = (e) => {
+      const z = zoneRef.current;
+      if (!z || performance.now() > busyUntil.current || !z.contains(e.target)) return;
+      // alleen op het veld of de bank zelf; knoppen (pijltjes door de tijd, de wisselknop) doen gewoon hun werk
+      const t = e.target.closest ? e.target : e.target.parentElement;
+      if (!t || !t.closest('.field, .benchrow') || t.closest('.fstep, button:not(.spot):not(.benchpill)')) return;
+      land();
+      if (holdRef.current) holdRef.current(0);
+      swallow = performance.now();
+    };
+    const click = (e) => {
+      if (!swallow || performance.now() - swallow > 700) return;
+      swallow = 0;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('click', click, true);
+    return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('click', click, true); };
+  }, []);
   useLayoutEffect(() => {
     const zone = zoneRef.current;
     if (!zone) return;
@@ -260,7 +302,10 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     // dan de invaller erin. Bij Ongedaan vanzelf andersom (wie erin kwam gaat eerst terug naar de bank).
     // Een doorschuiver binnen zijn linie (die zou glijden) vliegt nu ook, zodat hij op zijn beurt wacht.
     const moves = Object.keys(after).filter((id) => { const a = before[id], b = after[id]; return a && a.w === 'f' && b.w === 'f' && Math.hypot(a.cx - b.cx, a.cy - b.cy) > 4; });
-    const flyMoves = moves.length <= 3 ? moves : relink.length <= 2 ? relink : [];
+    const nOut = Object.keys(after).filter((id) => before[id] && before[id].w === 'f' && after[id].w === 'b').length;
+    const waves = nOut >= WAVE_FROM;
+    // in golven mogen er meer doorschuivers vliegen (die gaan dan samen, na wie eruit ging)
+    const flyMoves = moves.length <= (waves ? 5 : 3) ? moves : relink.length <= 2 ? relink : [];
     const ids = Object.keys(after).filter((id) => {
       const a = before[id], b = after[id];
       if (!a) return false;
@@ -291,13 +336,26 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     for (const k of [1, 2]) for (const id of ids) if (phaseOf(id) === k && !used.has(id)) { used.add(id); groups.push([id]); }
     const delayOf = {};
     let at = 0;
-    for (const g of groups) for (const id of g) { delayOf[id] = at; at += PHASE_MS; }
+    if (waves) {
+      // per golf in de volgorde van de plekken (van voor naar achter), ook voor wie erin komt: zo landt de invaller
+      // ongeveer in dezelfde volgorde als waarin zijn voorganger vertrok
+      const spot = (id) => (before[id].w === 'f' ? before[id] : after[id]);
+      for (const k of [0, 1, 2]) {
+        const ph = ids.filter((id) => phaseOf(id) === k).sort((x, y) => (spot(x).cy - spot(y).cy) || (spot(x).cx - spot(y).cx));
+        if (!ph.length) continue;
+        ph.forEach((id, n) => { delayOf[id] = at + n * WAVE_GAP; });
+        at += (ph.length - 1) * WAVE_GAP + PHASE_MS;
+      }
+    } else for (const g of groups) for (const id of g) { delayOf[id] = at; at += PHASE_MS; }
     ids.sort((x, y) => delayOf[x] - delayOf[y]);
     const ins = ids.filter((id) => phaseOf(id) === 2);
+    busyUntil.current = performance.now() + (ids.length ? Math.max(...ids.map((id) => delayOf[id])) + FLY_MS : 0);
     // de zwevers vervagen terwijl hun invaller aan komt vliegen
-    if (opts.ghosts && step > 0) fadeGhosts(gs, ins.length ? delayOf[ins[0]] : 0, ins.map((id) => ({ name: (after[id].el.textContent || '').trim(), at: delayOf[id] })));
-    // de bank houdt de plek van elke invaller vrij tot hij zelf opstijgt (useBenchHold)
-    if (opts.onHold) { const m = {}; for (const id of ins) m[id] = delayOf[id] + 40; opts.onHold(ins.length ? m : 0); }
+    if (opts.ghosts && step > 0) fading.current = fadeGhosts(gs, ins.length ? delayOf[ins[0]] : 0, ins.map((id) => ({ name: (after[id].el.textContent || '').trim(), at: delayOf[id] })));
+    // de bank houdt de plek van elke invaller vrij tot hij zelf opstijgt (useBenchHold); in golven tot de laatste
+    // van de golf vertrekt, zodat de rij zich één keer sluit en niet vijf keer kort na elkaar
+    const waveEnd = ins.length ? Math.max(...ins.map((id) => delayOf[id])) : 0;
+    if (opts.onHold) { const m = {}; for (const id of ins) m[id] = (waves ? waveEnd : delayOf[id]) + 40; opts.onHold(ins.length ? m : 0); }
     // naar een plek op de bank: die plek kan intussen zijn opgeschoven (een eerdere invaller vertrok), dus vlak voor
     // vertrek opnieuw gemeten
     const benchTo = (el) => { const o = offIn(el, sc); return { x: br.left + sc.clientLeft + o.x - sc.scrollLeft, y: br.top + sc.clientTop + o.y }; };
@@ -380,7 +438,7 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
           const fresh = measureSpots(zone)[id];
           if (fresh && fresh.w === b.w) after[id] = fresh;
           const ph = sc.querySelector(`[data-hold="${id}"]`);
-          if (ph) { const r = ph.getBoundingClientRect(); flyOne(id, { x: r.left, y: r.top }, r.width, r.height, 0); }
+          if (ph) { const r = ph.getBoundingClientRect(); flyOne(id, { x: r.left, y: r.top }, r.width, r.height, 0); hidden.current.ids.set(id + ':h', `.benchrow [data-hold="${id}"]`); paintHidden(); }
           else flyOne(id, abs(a), a.wd, a.ht, 0);
         }, delay);
         live.current.push({ done: () => { clearTimeout(t); unhide(id); }, fly: { get isConnected() { return false; } } });

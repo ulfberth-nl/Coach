@@ -3311,6 +3311,9 @@ a.trow:active { background: var(--blue-tint); }
 /* v0.42.5/6: wie zo het veld in gaat blijft zichtbaar in de rij op de bank (groene rand) tot hij vertrekt */
 .benchpill.hold { pointer-events: none; flex: none; box-shadow: 0 0 0 2px #22C55E, 0 2px 8px rgba(17,24,39,.12); }
 .benchrow .benchpill.hold { animation: none; }
+/* v0.42.8: de browser mag de bank niet zelf verschuiven als de vrijgehouden plekken weggaan (scroll anchoring) */
+.benchrow .scroll { overflow-anchor: none; }
+.benchrow .scroll.ovf.nosnap { scroll-snap-type: none; }
 
 /* ---------- v0.41 · wat is er nieuw ---------- */
 .nw-head { display: flex; align-items: center; gap: 12px; }
