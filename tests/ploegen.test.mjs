@@ -197,7 +197,8 @@ for (const n of [9, 10]) {
 
 // validPloegen
 assert.ok(P.validPloegen([['a', 'b'], ['c']], [], ['a', 'b', 'c'], 2), '3 bij 2 plekken: ploegen van 2 en 1');
-assert.ok(!P.validPloegen([['c'], ['a', 'b']], [], ['a', 'b', 'c'], 2), 'kleine ploeg niet vooraan');
+assert.ok(P.validPloegen([['c'], ['a', 'b']], [], ['a', 'b', 'c'], 2), 'kleine ploeg mag ook vooraan (wie begint kiest een volle ploeg)');
+assert.equal(M.ploegStartOf({ teamId: 'x', date: '2026-12-06' }, [['c'], ['a', 'b']], 2), 1, 'een volle ploeg begint');
 assert.ok(P.validPloegen([['a', 'b'], ['c', 'd']], [], ['a', 'b', 'c', 'd'], 2), 'klopt');
 assert.ok(P.validPloegen([['a', 'b', 'c'], ['d', 'e', 'f']], ['g'], ['a', 'b', 'c', 'd', 'e', 'f', 'g'], 3), 'met joker');
 assert.ok(!P.validPloegen([['a', 'b'], ['c', 'a']], [], ['a', 'b', 'c', 'd'], 2), 'dubbel');

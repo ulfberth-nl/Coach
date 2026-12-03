@@ -362,8 +362,10 @@ function fixedBreak(state, ctx, t, period) {
 // erin. Wie er dan speelt kiest de app op speeltijd: de ploeg, aangevuld of afgewisseld met jokers; is de ploeg te
 // klein (9 spelers) dan springt iemand van een andere ploeg bij. Iedereen neemt een vrije plek op het veld in, dus
 // niemand schuift door.
-// het lot bij gelijke stand (zie lotOf in match.js); zonder lot (oude aanroep) blijft de volgorde staan
-const lotCmp = (ctx, a, b) => (ctx && ctx.lot ? ctx.lot(a) - ctx.lot(b) : 0);
+// het lot bij gelijke stand (zie lotOf in match.js); zonder lot (oude aanroep) blijft de volgorde staan. Niet bij
+// Sterkste ploeg: daar mag de volgorde vast blijven (het lot gaf daar via kettingeffecten soms een sterkere speler
+// minuten minder dan een zwakkere)
+const lotCmp = (ctx, a, b) => (ctx && ctx.lot && !(ctx.rules && ctx.rules.priority === 'bezetting') ? ctx.lot(a) - ctx.lot(b) : 0);
 const slotKeys = (lines) => LINES.flatMap((l) => Array.from({ length: lines[l] || 0 }, (_, i) => l + i));
 function ploegOf(P, id) { for (let i = 0; i < P.length; i++) if (P[i].ids.indexOf(id) !== -1) return i; return -1; }
 // welke ploeg staat er nu (de meeste spelers op het veld)?

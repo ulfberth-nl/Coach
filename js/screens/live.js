@@ -189,9 +189,10 @@ export function GroupSwapSheet({ match, team, d, counts, onClose, onDone }) {
   const run = (close) => {
     mutate((m, t) => {
       M.doSwapGroup(m, t, pairs);
-      if (after !== 'terug') for (const p of pairs) M.disablePlayer(m, t, p.out, after);
+      if (after !== 'terug' && pairs.length === 1) M.disablePlayer(m, t, pairs[0].out, after);
     });
-    if (onDone) onDone({ outs: pairs.map((p) => p.out), status: after, undos: 1 + (after !== 'terug' ? pairs.length : 0) });
+    const st1 = pairs.length === 1 ? after : 'terug';
+    if (onDone) onDone({ outs: pairs.map((p) => p.out), status: st1, undos: 1 + (st1 !== 'terug' ? 1 : 0) });
     else toast(`${pairs.length} wissels: ${pairs.map((p) => nick(p.in)).join(', ')} erin`, undoAction);
     close();
   };
@@ -263,10 +264,10 @@ export function GroupSwapSheet({ match, team, d, counts, onClose, onDone }) {
     </div>
     <span class="swapnote">Tik op een naam om een andere speler te kiezen</span>
 
-    <div class="col">
-      <span class="label">Wie eruit gaat, daarna</span>
+    ${pairs.length === 1 ? html`<div class="col">
+      <span class="label">${nick(pairs[0].out)} daarna</span>
       <${Seg} label="Daarna" value=${after} onChange=${setAfter} options=${[['terug', 'Kan terug'], ['periode', 'Rust deze ' + pw], ['wedstrijd', 'Klaar']]} />
-    </div>
+    </div>` : html`<span class="small">Kan iemand na deze wissel niet meer? Tik hem daarna op de bank aan.</span>`}
 
     ${preview && html`<div class="effects">
       <div class="fxrow">${ok(!preview.lines.some((l) => l.light))}<span>${preview.lines.some((l) => l.light) ? 'Lichter: ' + preview.lines.filter((l) => l.light).map((l) => l.name).join(', ') : 'Linies blijven in balans'}</span></div>

@@ -3373,3 +3373,10 @@ html.reduce .nw-item { animation: none; }
 .pg-p.pg-out::before { display: none; }
 .pg-p.pg-out small { font-size: 11px; font-weight: 800; text-decoration: none; }
 .pg-outnote b { font-weight: 900; color: var(--ink); }
+/* v0.43.7: slepen in de ploegen: alleen de namen zelf zijn sleepbaar, het blad blijft scrollen */
+.pg-part.draggable { touch-action: pan-y !important; }
+.pg-part.draggable .pg-col, .pg-part.draggable .pg-jok, .pg-part.draggable .pg-cols { touch-action: pan-y !important; }
+.pg-part .pg-p[data-pid] { cursor: grab; }
+.pg-part .drag-src { opacity: .35; }
+.pg-part .drop-target { box-shadow: 0 0 0 3px var(--pc, #374151), 0 10px 20px -10px rgba(17,24,39,.5); scale: 1.04; }
+.pg-part .pg-help.drop-target { border-style: solid; color: var(--ink); }

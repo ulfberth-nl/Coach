@@ -137,8 +137,6 @@ export function validPloegen(groups, jokers, ids, F) {
   if (js.length !== shape.jokers) return false;
   const want = shape.sizes.slice().sort().join();
   if (groups.map((g) => (Array.isArray(g) ? g.length : -1)).sort().join() !== want) return false;
-  // de kleine ploeg (bij 2F−1) staat achteraan: ploeg A begint altijd met een volle ploeg
-  if (groups[0].length !== F) return false;
   const seen = new Set();
   for (const id of groups.flat().concat(js)) { if (seen.has(id) || ids.indexOf(id) === -1) return false; seen.add(id); }
   return seen.size === ids.length;
