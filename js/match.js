@@ -250,7 +250,10 @@ export function lotOf(match) {
 
 // ---------- vaste ploegen (zaal, v0.43) ----------
 // Aan bij het team (Team → Wisselen, alleen zaal), per wedstrijd een indeling in match.ploegen (lijst van lijsten).
-export const ploegenOn = (team) => !!(team && team.type === 'zaal' && team.rules && team.rules.ploegen);
+// v0.43.9: in de zaal standaard aan bij een selectie van meer dan 8 spelers (de gouden standaard daar); wie het
+// zelf aan- of uitzet, houdt zijn keuze
+export const ploegenDefault = (team) => (team.players || []).filter((p) => p.active !== false && !p.guest).length > 8;
+export const ploegenOn = (team) => !!(team && team.type === 'zaal' && team.rules && (team.rules.ploegen != null ? team.rules.ploegen : ploegenDefault(team)));
 // wie meedoet in de ploegen: iedereen die er is, zonder keeper en zonder reserve-invaller
 export function ploegPool(match, team) {
   const res = reservesOf(match);

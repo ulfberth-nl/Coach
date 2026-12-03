@@ -566,7 +566,7 @@ function LiveView({ match, team }) {
     toast('Ploegen aangepast · vanaf de volgende wissel', { label: 'Ongedaan', run: () => { mutate((m, t) => { m.ploegen = before.groups; m.jokers = before.jokers; M.replan(m, t); }); toast('Ploegen teruggezet'); } });
   };
   // na een blessure ('Klaar'): zeg wat er gebeurt, en stel bij twee of meer missers voor opnieuw te verdelen
-  const outN = M.ploegenOn(team) ? M.outForGood(match).length : 0;
+  const outN = M.ploegenOn(team) && match.ploegen ? M.outForGood(match).length : 0;
   const prevOut = useRef(outN);
   useEffect(() => {
     const info = outN > prevOut.current ? M.ploegInfo(match, team) : null;
@@ -1654,10 +1654,10 @@ function SquadSheet({ match, team, counts, onClose }) {
   const timesK = (id) => (counts[id] ? `${counts[id]}× gekeept` : 'nog niet gekeept');
   return html`<${Sheet} onClose=${done} label="Spelers en keeper">
     <div class="sq-head">
-      <span class="h2" style="font-size:22px">Wie is er?</span>
+      <span class="sq-title">Wie is er?</span>
       <span class="sq-count num" aria-live="polite"><b key=${present.length - hereG.length}>${present.length - hereG.length}</b> van ${active.length}${hereG.length ? html` <small>+${hereG.length} inv</small>` : ''}</span>
     </div>
-    <span class="sub" style="margin-top:-6px">Tik om aan of af te melden.</span>
+    <span class="sub sq-intro">Tik om aan of af te melden. Iemand van buiten het team? Voeg een invaller toe.</span>
     <div class="sq-grid" ref=${grid}>${active.map((p, k) => {
       const on = present.indexOf(p.id) !== -1;
       // kleur van de vaste rol; zonder vaste rol leisteen (niet het blauw van achter)
@@ -1702,7 +1702,7 @@ function SquadSheet({ match, team, counts, onClose }) {
         <span class="sq-kn">${nick(p)}</span><small>${(counts[p.id] || 0) + '×'}</small>${p.id === sugg && html`<i class="sq-sugg" title="Voorstel van de app">✦</i>`}
       </button>`)}</div></${Reveal}>
     </div>`}
-    <${PloegenPart} team=${team} pm=${pm} ploeg=${ploeg} onChange=${setPg} redo=${() => M.autoPloegen(pm, team, null)} />
+    <${PloegenPart} team=${team} pm=${pm} ploeg=${ploeg} onChange=${setPg} redo=${() => M.autoPloegen(pm, team, null)} band />
     <button type="button" class="btn primary block" onClick=${done}>Klaar</button>
   </${Sheet}>`;
 }

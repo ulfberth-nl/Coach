@@ -207,4 +207,21 @@ assert.deepEqual(P.ploegShape(9, 5), { k: 2, sizes: [5, 4], jokers: 0 });
 assert.deepEqual(P.ploegShape(11, 5), { k: 2, sizes: [5, 5], jokers: 1 });
 assert.deepEqual(P.ploegShape(14, 5), { k: 3, sizes: [5, 5, 4], jokers: 0 });
 
+// v0.43.9: standaard aan in de zaal bij meer dan 8 spelers; een eigen keuze blijft staan
+{
+  const z = (nField, val) => { const { t, kp, field } = zaalTeam(nField); t.players = [kp].concat(field); if (val === undefined) delete t.rules.ploegen; else t.rules.ploegen = val; return t; };
+  assert.equal(M.ploegenOn(z(10)), true, 'zaal, 11 spelers, nooit ingesteld: aan');
+  assert.equal(M.ploegenOn(z(7)), false, 'zaal, 8 spelers: uit');
+  assert.equal(M.ploegenOn(z(8)), true, 'zaal, 9 spelers: aan');
+  assert.equal(M.ploegenOn(z(10, false)), false, 'zelf uitgezet: blijft uit');
+  assert.equal(M.ploegenOn(z(7, true)), true, 'zelf aangezet: blijft aan');
+  const v = z(10); v.type = 'veld';
+  assert.equal(M.ploegenOn(v), false, 'veld: nooit');
+  const g = z(7); g.players.push({ id: 'inv', name: 'Inv', nick: 'Inv', kracht: 50, guest: true, active: false, prefs: ['M'] });
+  assert.equal(M.ploegenOn(g), false, 'invallers tellen niet mee voor de standaard');
+  // een nieuwe wedstrijd van een team dat het nooit instelde, krijgt meteen ploegen
+  const { t, kp, present } = zaalTeam(10); delete t.rules.ploegen;
+  assert.equal(make(t, present, kp).ploegen.length, 2, 'meteen twee ploegen');
+}
+
 console.log('ploegen: ok');

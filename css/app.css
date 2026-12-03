@@ -3418,3 +3418,16 @@ html.reduce .nw-item { animation: none; }
 .pg-said { display: inline-flex; align-items: center; gap: 5px; animation: pgSaid .35s cubic-bezier(.3,1.2,.5,1); }
 @keyframes pgSaid { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 .reduce .pg-part .pg-p.pg-flash, .reduce .pg-said { animation-duration: .01s; }
+
+/* v0.43.9: Wie is er? in twee secties: wie er is (met invallers en keeper) en de ploegen. Elke sectie een kop met
+   rechts de stand (aantal, balans) en eronder één grijze uitlegzin. */
+.sq-title { font-size: 22px; font-weight: 850; letter-spacing: -.01em; color: var(--ink); }
+.sq-intro, .pg-intro { margin-top: -6px; line-height: 1.4; }
+.sq-guests { border-top: 0; padding-top: 2px; }
+.pg-part { padding: 0; background: transparent; box-shadow: none; border-radius: 0; }
+.pg-part.pg-band { margin: 10px -16px 0; padding: 18px 16px 0; border-top: 8px solid #F1F3F7; }
+.pg-part .pg-intro { margin-top: -4px; }
+.pg-head { align-items: center; }
+.pg-head .pg-bal { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; white-space: nowrap; }
+.pg-head .pg-scale { width: 26px; height: 19px; }
+.pg-part .pg-hint { min-height: 1.4em; margin-top: -2px; }
