@@ -770,6 +770,15 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
       if (!el || !el.dataset.pid || isSlot(el.dataset.pid) || el.dataset.pid.slice(0, 5) === 'zone:' || el.dataset.pid.slice(0, 6) === 'empty:' || !root.contains(el)) return;
       const sc = el.closest('.benchrow .scroll');
       st = { id: el.dataset.pid, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, el, ghost: null, tip: null, over: null, targets: [], scroller: sc && sc.classList.contains('ovf') ? sc : null, dirty: false };
+      // v0.43.8 hold: eerst even vasthouden, dan pas oppakken (met een vinger; de muis pakt meteen op). Wie meteen
+      // beweegt, scrollt gewoon: zo verschuif je nooit per ongeluk iemand tijdens het scrollen.
+      const hold = ob.current.hold;
+      if (hold && e.pointerType !== 'mouse') {
+        st.held = true;
+        el.classList.add('pressing');
+        const me = st;
+        st.timer = setTimeout(() => { if (st === me && !st.ghost) { begin(); place(); aim(); } }, hold);
+      }
     };
     // doelen opnieuw opmeten (de bank kan tijdens het slepen scrollen)
     const measure = () => {
@@ -778,6 +787,7 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
     };
     const begin = () => {
       cancelPress();
+      if (st.held) st.el.classList.remove('pressing');
       const src = st.el.querySelector('.pill');
       let g;
       if (src) { g = src.cloneNode(true); g.querySelectorAll('.hx').forEach((n) => n.remove()); }
@@ -806,10 +816,17 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
         const slot = isSlot(t.dataset.pid);
         const label = slot && !slotsToo ? null : hb.current ? hb.current(st.id, t.dataset.pid) : '';
         if (label === null) { if (slot) t.classList.add('off'); return null; }
+        if (ob.current.hold) t.classList.add('drop-ok');
         return { el: t, id: t.dataset.pid, label, slot, line: slot ? t.dataset.l : null, k: slot ? +t.dataset.pid.split(':')[2] : 0, ...centre(t) };
       }).filter(Boolean);
       if (!reduced()) { try { g.animate([{ scale: '1' }, { scale: '1.15' }], { duration: T.small, easing: SPRING.play }); } catch (x) { /* oud toestel */ } }
-      haptic('select');
+      haptic(st.held ? 'tap' : 'select');
+    };
+    const place = () => {
+      st.ghost.style.left = st.px + 'px';
+      st.ghost.style.top = st.py + 'px';
+      st.tip.style.left = st.px + 'px';
+      st.tip.style.top = st.py + 'px';
     };
     // buren in de linie schuiven een stukje opzij om ruimte te maken voor de nieuwe plek
     const nudge = (t) => {
@@ -880,15 +897,14 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
       if (!st.ghost) {
         const dx = e.clientX - st.x, dy = e.clientY - st.y;
         if (Math.hypot(dx, dy) < 8) return;
+        // nog niet lang genoeg vastgehouden: dit is scrollen, geen slepen
+        if (st.held) { clearTimeout(st.timer); st.el.classList.remove('pressing'); st = null; return; }
         // op een lange bank: opzij vegen = scrollen, omhoog = slepen
         if (st.scroller && Math.abs(dx) > Math.abs(dy)) { st = null; return; }
         begin();
       }
       e.preventDefault();
-      st.ghost.style.left = e.clientX + 'px';
-      st.ghost.style.top = e.clientY + 'px';
-      st.tip.style.left = e.clientX + 'px';
-      st.tip.style.top = e.clientY + 'px';
+      place();
       aim();
       if (!raf) raf = requestAnimationFrame(edgeScroll);
     };
@@ -908,6 +924,7 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
       } catch (x) { g.remove(); }
     };
     const clear = () => {
+      root.querySelectorAll('.drop-ok').forEach((n) => n.classList.remove('drop-ok'));
       root.classList.remove('dragging', 'drag-field');
       delete root.dataset.dragLine;
       nudge(null);
@@ -916,6 +933,8 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
     // sleep afbreken zonder iets te doen: zwever en markeringen weg, alles terug zoals het was
     const abort = () => {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (st && st.timer) clearTimeout(st.timer);
+      root.querySelectorAll('.pressing').forEach((n) => n.classList.remove('pressing'));
       if (st && st.ghost) {
         st.ghost.remove(); if (st.tip) st.tip.remove();
         if (st.el) st.el.classList.remove('drag-src');
@@ -929,6 +948,8 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
     const hide = () => { if (document.hidden) abort(); };
     const up = () => {
       if (!st) return;
+      if (st.timer) clearTimeout(st.timer);
+      if (st.held) st.el.classList.remove('pressing');
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (st.ghost) {
         st.el.classList.remove('drag-src');
@@ -958,7 +979,10 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
     const rescroll = () => { if (st && st.ghost) st.dirty = true; };
     // iPhone: tijdens het slepen nooit de pagina laten scrollen (daarvoor wel, zodat de bank kan scrollen)
     const noScroll = (e) => { if (st && st.ghost) e.preventDefault(); };
+    // lang vasthouden op Android: geen menu of tekstselectie, het oppakken gaat voor
+    const noMenu = (e) => { if (st) e.preventDefault(); };
     root.addEventListener('touchmove', noScroll, { passive: false });
+    root.addEventListener('contextmenu', noMenu);
     root.addEventListener('pointerdown', down);
     root.addEventListener('scroll', rescroll, true);
     window.addEventListener('pointermove', move, { passive: false });
@@ -970,6 +994,7 @@ export function useDragSwap(ref, enabled, onSwap, hint, opts = {}) {
     return () => {
       abort();
       root.removeEventListener('touchmove', noScroll);
+      root.removeEventListener('contextmenu', noMenu);
       root.classList.remove('draggable');
       window.removeEventListener('blur', cancel);
       document.removeEventListener('visibilitychange', hide);

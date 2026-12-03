@@ -1,7 +1,9 @@
 // Vaste ploegen in Wie is er? (zaal, v0.43): de indeling van Autopilot, ruilen met twee tikken, de weegschaal.
 // De balans staat er zonder cijfers; welke ploeg sterker is, zie je alleen met de pincode open.
-import { html, useLayoutEffect, useRef, useState } from '../vendor/preact-htm.js';
-import { Sheet } from './ui.js';
+// v0.43.8: slepen pas na even vasthouden (scrollen verschuift nooit iemand), elke wijziging licht op met een
+// regel wat er gebeurde, en Ongedaan gaat stap voor stap terug.
+import { html, useEffect, useLayoutEffect, useRef, useState } from '../vendor/preact-htm.js';
+import { Sheet, Icon } from './ui.js';
 import * as M from './match.js';
 import { ploegBalance, ploegName } from './ploegen.js';
 import { POS_COLORS, useDragSwap, justDragged } from './ui.js';
@@ -9,6 +11,12 @@ import { haptic, reduced } from './motion.js';
 import { pinOpenUntil } from './screens/spelers.js';
 
 const LORDER = { V: 0, M: 1, A: 2 };
+const HOLD = 350;
+const binsOf = (p) => p.groups.concat([p.jokers || []]);
+const binOf = (p, id) => binsOf(p).findIndex((g) => g.indexOf(id) !== -1);
+// wie zit er in de nieuwe indeling in een andere ploeg (of is joker geworden)?
+const movedIds = (a, b) => (!a || !b ? [] : binsOf(b).flat().filter((id) => binOf(a, id) !== binOf(b, id)));
+const keyOf = (p) => (!p ? '' : binsOf(p).map((g) => g.slice().sort().join()).join('|'));
 
 // Weegschaal: recht bij in balans; scheef (naar de sterkere ploeg) alleen met de pincode open.
 function Scale({ state, tilt }) {
@@ -25,13 +33,23 @@ function Scale({ state, tilt }) {
 // pm: een 'wedstrijd' met wie er nu in het blad staat (aanwezig, keeper, invallers, opstelling). ploeg: de indeling
 // die nu geldt ({ groups, jokers } of null), onChange(nieuwe indeling).
 // live: tijdens de wedstrijd (geen 'begint', wie niet meer meedoet staat erbij maar kan niet ruilen)
-export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo, live = false }) {
+// redo(): een nieuwe indeling van Autopilot (of null). startHist: eerdere indelingen waar Ongedaan naar terug kan.
+export function PloegenPart({ team, pm, ploeg, onChange, redo, startHist = null, live = false }) {
   const groups = ploeg ? ploeg.groups : null;
   const jokers = ploeg ? ploeg.jokers || [] : [];
   const info = M.ploegInfo(pm, team);
   const [sel, setSel] = useState(null);
   const box = useRef(null);
   const at = useRef({});
+  // Ongedaan: de vorige indelingen, stap voor stap. Verandert wie er is, dan begint de rij opnieuw.
+  const [hist, setHist] = useState(() => startHist || []);
+  const pool = M.ploegPool(pm, team).slice().sort().join();
+  const poolAt = useRef(pool);
+  useEffect(() => { if (poolAt.current !== pool) { poolAt.current = pool; setHist([]); } }, [pool]);
+  // wat er net gebeurde, een paar tellen in de regel onderaan (en voorgelezen)
+  const [msg, setMsg] = useState(null);
+  useEffect(() => { if (!msg) return undefined; const t = setTimeout(() => setMsg(null), 3800); return () => clearTimeout(t); }, [msg]);
+  const flash = useRef(null);
   // spelers die van ploeg ruilen glijden naar hun nieuwe plek
   useLayoutEffect(() => {
     const el = box.current;
@@ -47,10 +65,24 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
       try { n.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.3,1.25,.5,1)' }); } catch (e) { /* oud toestel */ }
     }
     at.current = now;
+    // wie net van ploeg wisselde, licht even op in de kleur van zijn nieuwe ploeg
+    // (pas als de nieuwe indeling er echt staat: soms tekent dit blok eerst nog even de oude)
+    const fl = flash.current;
+    if (fl && fl.want === keyOf(ploeg)) {
+      flash.current = null;
+      for (const id of fl.ids) {
+        const n = [...el.querySelectorAll('[data-pg]')].find((x) => x.dataset.pg === id);
+        if (!n) continue;
+        n.classList.remove('pg-flash');
+        void n.offsetWidth;
+        n.classList.add('pg-flash');
+        setTimeout(() => n.classList.remove('pg-flash'), 1300);
+      }
+    }
   });
   // hooks staan vóór de vroege returns; de handlers lezen de laatste stand via een ref
   const dragRef = useRef({});
-  useDragSwap(box, !!(info && info.k && groups), (a, b) => dragRef.current.drop && dragRef.current.drop(a, b), (a, b) => (dragRef.current.hint ? dragRef.current.hint(a, b) : null));
+  useDragSwap(box, !!(info && info.k && groups), (a, b) => dragRef.current.drop && dragRef.current.drop(a, b), (a, b) => (dragRef.current.hint ? dragRef.current.hint(a, b) : null), { hold: HOLD });
   if (!info) return null;
   if (!info.k) {
     const txt = info.reason === 'blessure'
@@ -74,6 +106,38 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
   const bins = groups.concat([jokers]);
   const gi = (id) => bins.findIndex((g) => g.indexOf(id) !== -1);
   const out = live ? M.outForGood(pm) : [];
+  const say = (text) => setMsg({ text, k: Date.now() });
+  // elke wijziging: onthouden voor Ongedaan, laten oplichten en in één regel zeggen wat er gebeurde
+  const glow = (next) => { flash.current = { ids: movedIds(ploeg, next), want: keyOf(next) }; };
+  const apply = (next, text) => {
+    glow(next);
+    setHist((h) => h.concat([ploeg]).slice(-15));
+    setSel(null);
+    say(text);
+    onChange(next);
+  };
+  const undo = () => {
+    if (!hist.length) return;
+    const prev = hist[hist.length - 1];
+    haptic('tap');
+    glow(prev);
+    setHist((h) => h.slice(0, -1));
+    setSel(null);
+    say(hist.length > 1 ? 'Een stap teruggezet' : 'Teruggezet');
+    onChange(prev);
+  };
+  const doRedo = (e) => {
+    setSel(null);
+    const ic = e && e.currentTarget && e.currentTarget.querySelector('.ai-grad');
+    if (ic && !reduced() && ic.animate) { try { ic.animate([{ rotate: '0deg', scale: 1 }, { rotate: '180deg', scale: 1.35 }, { rotate: '360deg', scale: 1 }], { duration: 520, easing: 'cubic-bezier(.3,1.2,.5,1)' }); } catch (x) { /* oud toestel */ } }
+    const next = redo ? redo() : null;
+    if (!next || !movedIds(ploeg, next).length) { haptic('select'); say('Dit is al de beste verdeling'); return; }
+    haptic('tap');
+    const n = movedIds(ploeg, next).length;
+    apply(next, `Opnieuw verdeeld: ${n} ${n === 1 ? 'speler wisselt' : 'spelers wisselen'} van ploeg`);
+  };
+  const where = (k) => (k < groups.length ? 'ploeg ' + String.fromCharCode(65 + k) : 'de jokers');
+  const swapText = (a, b) => (gi(b) === groups.length ? `${nick(a)} is nu joker, ${nick(b)} gaat naar ${where(gi(a))}` : gi(a) === groups.length ? `${nick(b)} is nu joker, ${nick(a)} gaat naar ${where(gi(b))}` : `${nick(a)} en ${nick(b)} geruild`);
   const tap = (id) => {
     if (out.indexOf(id) !== -1 || justDragged(box)) return;
     if (!sel) { haptic('select'); setSel(id); return; }
@@ -82,8 +146,7 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
     if (a === b) { haptic('select'); setSel(id); return; }
     haptic('tap');
     const next = bins.map((g) => g.map((x) => (x === sel ? id : x === id ? sel : x)));
-    setSel(null);
-    onChange({ groups: next.slice(0, groups.length), jokers: next[groups.length] });
+    apply({ groups: next.slice(0, groups.length), jokers: next[groups.length] }, swapText(sel, id));
   };
   const short = groups.findIndex((g) => g.length < info.F);
   // slepen (v0.43.7): een speler op een speler in een andere ploeg (of bij de jokers) = ruilen; op 'springt bij' =
@@ -95,14 +158,12 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
       const to = +b.slice(9);
       if (to === from || from === groups.length) return;
       const next = bins.map((g, k) => (k === from ? g.filter((x) => x !== a) : k === to ? g.concat([a]) : g));
-      setSel(null);
-      onChange({ groups: next.slice(0, groups.length), jokers: next[groups.length] });
+      apply({ groups: next.slice(0, groups.length), jokers: next[groups.length] }, `${nick(a)} naar ${where(to)}`);
       return;
     }
     if (gi(b) < 0 || gi(b) === from) return;
     const next = bins.map((g) => g.map((x) => (x === a ? b : x === b ? a : x)));
-    setSel(null);
-    onChange({ groups: next.slice(0, groups.length), jokers: next[groups.length] });
+    apply({ groups: next.slice(0, groups.length), jokers: next[groups.length] }, swapText(a, b));
   };
   dragRef.current.drop = (a, b) => drop(a, b);
   dragRef.current.hint = (a, b) => dragHint(a, b);
@@ -115,7 +176,8 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
   const start = M.ploegStartOf(pm, groups, info.F);
   const balTxt = !bal ? '' : bal.state === 'ok' ? 'In balans' : bal.state === 'bijna' ? 'Bijna in balans' : 'Niet in balans';
   const stronger = pin && bal && bal.stronger != null && bal.state !== 'ok' ? ` · ${ploegName(bal.stronger)} is sterker` : '';
-  const hint = sel ? `Tik iemand in een andere ploeg${jokers.length ? ' of bij de jokers' : ''} om met ${nick(sel)} te ruilen.` : `Tik een speler en dan een speler in een andere ploeg${jokers.length ? ' of bij de jokers' : ''} om ze te ruilen.`;
+  const elders = `een andere ploeg${jokers.length ? ' of bij de jokers' : ''}`;
+  const hint = sel ? `Tik iemand in ${elders} om met ${nick(sel)} te ruilen.` : `Houd een naam even vast en sleep naar ${elders}. Of tik twee namen om ze te ruilen.`;
   const chip = (id, i, line) => out.indexOf(id) !== -1
     ? html`<span key=${id} data-pg=${id} class="pg-p pg-out" aria-label=${nick(id) + ', doet niet meer mee'}>${nick(id)}<small>klaar</small></span>`
     : html`<button type="button" key=${id} data-pg=${id} data-pid=${id}
@@ -123,10 +185,7 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
         aria-pressed=${sel === id ? 'true' : 'false'} aria-label=${nick(id) + ', ' + (i < groups.length ? ploegName(i) : 'joker') + (line ? ', ' + ({ V: 'voor', M: 'midden', A: 'achter' })[line] : '')} onClick=${() => tap(id)}>${nick(id)}</button>`;
   const outIn = out.filter((id) => groups.some((g) => g.indexOf(id) !== -1) || jokers.indexOf(id) !== -1);
   return html`<div class="pg-part" ref=${box}>
-    <div class="between"><span class="label">${live ? '' : 'Ploegen'}</span>
-      <span class="pg-acts">${canUndo && html`<button type="button" class="link" onClick=${() => { setSel(null); onUndo(); }}>Ongedaan</button>`}
-        <button type="button" class="link pg-redo" onClick=${() => { haptic('select'); setSel(null); onRedo(); }}><span class="ai-grad">✦</span> Opnieuw verdelen</button></span>
-    </div>
+    ${!live && html`<span class="label">Ploegen</span>`}
     <div class="pg-cols" style=${'--k:' + groups.length}>${lus.map((g, i) => html`<div key=${i} class=${'pg-col p' + i}>
       <span class="pg-h"><b>${ploegName(i)}</b>${!live && i === start ? html`<small>begint</small>` : ''}</span>
       ${g.ids.slice().sort((x, y) => (LORDER[g.pos[x]] - LORDER[g.pos[y]]) || nick(x).localeCompare(nick(y))).map((id) => chip(id, i, g.pos[id]))}
@@ -137,7 +196,11 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
     ${outIn.length > 0 && html`<span class="small pg-outnote">${outIn.map(nick).join(' en ')} ${outIn.length === 1 ? 'doet' : 'doen'} niet meer mee. Zijn ploeg speelt verder met iemand die bijspringt, of tik <b>Opnieuw verdelen</b>.</span>`}
     ${short >= 0 && html`<span class="small">Bij ploeg ${String.fromCharCode(65 + short)} springt telkens iemand van een andere ploeg bij, steeds een ander.</span>`}
     ${bal && html`<div class=${'pg-bal ' + bal.state}><${Scale} state=${bal.state} tilt=${pin && bal.stronger != null ? (bal.stronger === 0 ? -1 : 1) : 0} /><span>${balTxt}${stronger}</span></div>`}
-    <span class="small pg-hint">${hint}</span>
+    <div class="pg-bar">
+      <button type="button" class=${'pg-btn pg-undo' + (hist.length ? ' on' : '')} disabled=${!hist.length} onClick=${undo} aria-label="Ongedaan"><${Icon} name="undo" size=${18} /><span class="t">Ongedaan</span></button>
+      <button type="button" class="pg-btn pg-redo" onClick=${doRedo}><span class="ai-grad">✦</span> Opnieuw verdelen</button>
+    </div>
+    <span class=${'small pg-hint' + (!sel && msg ? ' said' : '')} role="status" aria-live="polite">${!sel && msg ? html`<span key=${msg.k} class="pg-said"><${Icon} name="check" size=${15} /> ${msg.text}</span>` : hint}</span>
   </div>`;
 }
 
@@ -148,14 +211,13 @@ export const ploegenShort = (groups) => (!groups ? '' : groups.length === 2 ? 'p
 export function PloegenLiveSheet({ match, team, redo = false, onClose, onSave }) {
   const cur = { groups: match.ploegen, jokers: match.jokers || [] };
   const [pg, setPg] = useState(() => (redo ? M.autoPloegen(match, team, cur, true) || cur : cur));
-  const [prev, setPrev] = useState(redo ? cur : null);
   const pm = { ...match, ploegen: pg.groups, jokers: pg.jokers };
   const changed = JSON.stringify([pg.groups, pg.jokers]) !== JSON.stringify([cur.groups, cur.jokers]);
   const footer = (close) => html`<button type="button" class="btn primary block" onClick=${() => { if (changed) onSave(pg); close(); }}>${changed ? 'Opslaan' : 'Klaar'}</button>`;
   return html`<${Sheet} onClose=${onClose} label="Ploegen" footer=${footer}>
     <span class="h2">Ploegen</span>
     <span class="sub">Wat je hier verandert, geldt vanaf de volgende wissel.</span>
-    <${PloegenPart} team=${team} pm=${pm} ploeg=${pg} live onChange=${(g) => { setPrev(pg); setPg(g); }}
-      onRedo=${() => { setPrev(pg); setPg(M.autoPloegen(match, team, pg, true) || pg); }} canUndo=${!!prev} onUndo=${() => { setPg(prev); setPrev(null); }} />
+    <${PloegenPart} team=${team} pm=${pm} ploeg=${pg} live onChange=${setPg} startHist=${redo ? [cur] : null}
+      redo=${() => M.autoPloegen(match, team, pg, true)} />
   </${Sheet}>`;
 }

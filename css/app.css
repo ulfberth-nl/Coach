@@ -3331,8 +3331,6 @@ html.reduce .nw-item { animation: none; }
 /* ===== v0.43: vaste ploegen in de zaal (Wie is er?) ===== */
 .pg-part { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .pg-part.pg-off { gap: 4px; }
-.pg-acts { display: inline-flex; align-items: center; gap: 14px; }
-.pg-acts .link { min-height: 36px; font-weight: 800; }
 .pg-cols { display: grid; grid-template-columns: repeat(var(--k), minmax(0, 1fr)); gap: 8px; }
 .pg-col { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; --pc: #0F766E; --pt: #E6F6F2; background: var(--pt); }
 .pg-col.p1 { --pc: #5B3FC4; --pt: #F0ECFE; }
@@ -3380,3 +3378,43 @@ html.reduce .nw-item { animation: none; }
 .pg-part .drag-src { opacity: .35; }
 .pg-part .drop-target { box-shadow: 0 0 0 3px var(--pc, #374151), 0 10px 20px -10px rgba(17,24,39,.5); scale: 1.04; }
 .pg-part .pg-help.drop-target { border-style: solid; color: var(--ink); }
+
+/* v0.43.8: ploegen. Slepen pas na even vasthouden: de namen laten het blad gewoon scrollen. */
+.pg-part.draggable .pg-p[data-pid] { touch-action: pan-y !important; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pg-part .pg-p { -webkit-user-select: none; user-select: none; }
+/* vasthouden: de naam zakt een fractie en krijgt een rand; na 350 ms komt hij los */
+.pg-part .pg-p.pressing { scale: .95; box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--pc) 70%, transparent), 0 1px 0 rgba(17,24,39,.06);
+  transition: scale .3s cubic-bezier(.3,0,.5,1) .06s, box-shadow .3s ease .06s; }
+/* opgepakt: de plek blijft als stippellijn staan, waar hij heen kan staat klaar, de rest stapt terug */
+.pg-part.dragging .pg-p.drag-src { opacity: 1; background: transparent; color: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc) 55%, transparent); outline: 1.5px dashed color-mix(in srgb, var(--pc) 55%, transparent); outline-offset: -1.5px; }
+.pg-part.dragging .pg-p.drag-src::before { opacity: .3; }
+.pg-part.dragging .pg-p[data-pid]:not(.drop-ok):not(.drag-src):not(.pg-help) { opacity: .4; scale: .97; }
+.pg-part.dragging .pg-p.drop-ok { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--pc) 50%, transparent), 0 1px 0 rgba(17,24,39,.06); }
+.pg-part.dragging .pg-p.drop-target { box-shadow: 0 0 0 3px var(--pc), 0 10px 20px -10px rgba(17,24,39,.5); scale: 1.06; }
+.pg-part .pg-p { transition: box-shadow .2s ease, scale .2s ease, opacity .2s ease; }
+/* net gewisseld: even oplichten in de kleur van de nieuwe ploeg */
+@keyframes pgFlash {
+  0%, 30% { box-shadow: 0 0 0 3px var(--pc), 0 8px 18px -8px rgba(17,24,39,.45); background-color: color-mix(in srgb, var(--pc) 16%, #fff); }
+  100% { box-shadow: 0 1px 0 rgba(17,24,39,.06); background-color: #fff; }
+}
+.pg-part .pg-p.pg-flash { animation: pgFlash 1.25s cubic-bezier(.3,0,.4,1); }
+/* knoppen onder de ploegen: altijd op dezelfde plek, Ongedaan grijs tot er iets terug te zetten is */
+.pg-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 8px; }
+/* smalle telefoon: Ongedaan alleen als pijltje, dan past Opnieuw verdelen er heel naast */
+@media (max-width: 359px) {
+  .pg-bar { grid-template-columns: 48px minmax(0, 1fr); }
+  .pg-btn.pg-undo { padding: 0; }
+  .pg-btn.pg-undo .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.pg-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: none; border-radius: 14px;
+  background: #F1F3F7; color: var(--ink); font: inherit; font-size: 14.5px; font-weight: 850; white-space: nowrap; transition: background .2s ease, color .2s ease, opacity .2s ease, scale .15s ease; }
+.pg-btn:active:not(:disabled) { scale: .97; }
+.pg-btn:disabled { color: var(--muted); opacity: .55; }
+.pg-btn.pg-undo.on { background: #E8EEFB; color: var(--blue); }
+.pg-btn.pg-redo { background: #fff; box-shadow: inset 0 0 0 1.5px #D9DDE7; }
+.pg-btn.pg-redo .ai-grad { display: inline-block; font-size: 16px; }
+.pg-hint { min-height: 2.6em; }
+.pg-hint.said { color: #15803D; font-weight: 800; }
+.pg-said { display: inline-flex; align-items: center; gap: 5px; animation: pgSaid .35s cubic-bezier(.3,1.2,.5,1); }
+@keyframes pgSaid { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+.reduce .pg-part .pg-p.pg-flash, .reduce .pg-said { animation-duration: .01s; }

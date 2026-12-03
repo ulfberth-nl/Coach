@@ -1579,7 +1579,6 @@ function SquadSheet({ match, team, counts, onClose }) {
   // vaste ploegen (zaal): de indeling van deze wedstrijd; klopt hij niet meer met wie er is, dan deelt Autopilot
   // opnieuw in met de vorige indeling als begin
   const [pg, setPg] = useState(match.ploegen ? { groups: match.ploegen, jokers: match.jokers || [] } : null);
-  const [pgPrev, setPgPrev] = useState(null);
   const gmNow = {};
   for (const p of hereG) gmNow[p.id] = modes[p.id] || 'normaal';
   const pm = { ...match, present: active.map((p) => p.id).concat(hereG.map((p) => p.id)).filter((id) => present.indexOf(id) !== -1), keeperId: team.keeper && keeper && present.indexOf(keeper) !== -1 ? keeper : null, guests: gmNow, ploegen: pg ? pg.groups : null, jokers: pg ? pg.jokers : null };
@@ -1703,8 +1702,7 @@ function SquadSheet({ match, team, counts, onClose }) {
         <span class="sq-kn">${nick(p)}</span><small>${(counts[p.id] || 0) + '×'}</small>${p.id === sugg && html`<i class="sq-sugg" title="Voorstel van de app">✦</i>`}
       </button>`)}</div></${Reveal}>
     </div>`}
-    <${PloegenPart} team=${team} pm=${pm} ploeg=${ploeg} onChange=${(g) => { setPgPrev(ploeg); setPg(g); }}
-      onRedo=${() => { setPgPrev(ploeg); setPg(M.autoPloegen(pm, team, null)); }} canUndo=${!!pgPrev} onUndo=${() => { setPg(pgPrev); setPgPrev(null); }} />
+    <${PloegenPart} team=${team} pm=${pm} ploeg=${ploeg} onChange=${setPg} redo=${() => M.autoPloegen(pm, team, null)} />
     <button type="button" class="btn primary block" onClick=${done}>Klaar</button>
   </${Sheet}>`;
 }
