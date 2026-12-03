@@ -256,6 +256,16 @@ export function ploegPool(match, team) {
   const res = reservesOf(match);
   return match.present.filter((id) => id !== match.keeperId && res.indexOf(id) === -1);
 }
+// Wie doet na een blessure niet meer mee ('Klaar' voor de rest van de wedstrijd)? Reserves tellen hier niet.
+export function outForGood(match) {
+  const out = new Set();
+  for (const e of match.events || []) {
+    if (e.type === 'disable' && e.mode === 'wedstrijd') out.add(e.playerId);
+    else if (e.type === 'enable') out.delete(e.playerId);
+  }
+  const res = reservesOf(match);
+  return [...out].filter((id) => res.indexOf(id) === -1);
+}
 // { k, shape, groups, jokers, n, F, reason }: k = aantal ploegen (0 = deze keer per speler wisselen, met de reden)
 export function ploegInfo(match, team) {
   if (!ploegenOn(team)) return null;
@@ -267,8 +277,13 @@ export function ploegInfo(match, team) {
   if (Object.keys(match.guests || {}).some((id) => match.guests[id] === 'half' && pool.indexOf(id) !== -1)) return { k: 0, n, F, reason: 'half' };
   const shape = ploegShape(n, F);
   if (!shape) return { k: 0, n, F, reason: 'aantal' };
-  const ok = validPloegen(match.ploegen, match.jokers || [], pool, F);
-  return { k: shape.k, shape, n, F, groups: ok ? match.ploegen : null, jokers: ok ? match.jokers || [] : null };
+  const out = outForGood(match).filter((id) => pool.indexOf(id) !== -1);
+  // na blessures te weinig over voor ploegen (minder dan 2F−1): vanaf nu per speler wisselen
+  if (out.length && n - out.length < 2 * F - 1) return { k: 0, n, F, reason: 'blessure', out };
+  let ok = validPloegen(match.ploegen, match.jokers || [], pool, F);
+  // tijdens de wedstrijd opnieuw verdeeld zonder wie er niet meer meedoet: ook goed
+  if (!ok && out.length) ok = validPloegen(match.ploegen, match.jokers || [], pool.filter((id) => out.indexOf(id) === -1), F);
+  return { k: ok ? match.ploegen.length : shape.k, shape, n, F, groups: ok ? match.ploegen : null, jokers: ok ? match.jokers || [] : null, out };
 }
 export function ploegenOf(match, team) {
   const i = ploegInfo(match, team);
@@ -287,10 +302,20 @@ export function ploegLineups(groups, lines, team) {
   });
 }
 // Nieuwe indeling door Autopilot: { groups, jokers } (seed = vorige indeling om zoveel mogelijk te laten staan).
-export function autoPloegen(match, team, seed = null) {
+// avail: alleen wie nog mee kan doen (tijdens de wedstrijd, na een blessure)
+export function autoPloegen(match, team, seed = null, avail = false) {
   const i = ploegInfo(match, team);
   if (!i || !i.k) return null;
-  return splitPloegen(ploegPool(match, team), playersMap(team), linesOf(match, team), seed);
+  const out = avail ? outForGood(match) : [];
+  return splitPloegen(ploegPool(match, team).filter((id) => out.indexOf(id) === -1), playersMap(team), linesOf(match, team), seed);
+}
+// Hoeveel spelers mist elke ploeg nu (blessure, rust)? [{ i, missing }], alleen ploegen die iemand missen.
+export function ploegShort(match, team, state) {
+  const i = ploegInfo(match, team);
+  if (!i || !i.groups) return [];
+  const F = i.F;
+  const gone = (id) => (state && state.disabled && state.disabled[id]) || i.out.indexOf(id) !== -1;
+  return i.groups.map((g, k) => ({ i: k, missing: F - g.filter((id) => !gone(id)).length })).filter((x) => x.missing > 0);
 }
 // Welke ploeg komt er bij dit wisselmoment in? Uit het plan (s.ploeg), anders: de ploeg met de meeste spelers erin.
 export function ploegOfMoment(match, team, steps) {
@@ -1177,8 +1202,24 @@ export function enablePlayer(match, team, playerId) {
 }
 
 export function joinPlayer(match, team, playerId) {
+  // vaste ploegen: de laatkomer gaat in een ploeg die iemand tekort komt, anders wordt hij joker; past dat niet, dan
+  // deelt de app opnieuw in (met de huidige indeling als begin). Bij Ongedaan komt de oude indeling terug.
+  const before = ploegenOf(match, team) ? { groups: match.ploegen.map((g) => g.slice()), jokers: (match.jokers || []).slice() } : null;
   if (match.present.indexOf(playerId) === -1) match.present.push(playerId);
-  match.events.push({ id: uid(), type: 'join', t: gameTime(match, team), playerId });
+  const ev = { id: uid(), type: 'join', t: gameTime(match, team), playerId };
+  if (before) {
+    ev.prevPloegen = before;
+    const lines = linesOf(match, team);
+    const F = (lines.A || 0) + (lines.M || 0) + (lines.V || 0);
+    const pool = ploegPool(match, team);
+    const tryIt = (g, j) => (validPloegen(g, j, pool, F) ? { groups: g, jokers: j } : null);
+    const short = before.groups.findIndex((g) => g.length < F);
+    const next = (short !== -1 && tryIt(before.groups.map((g, i) => (i === short ? g.concat([playerId]) : g)), before.jokers))
+      || tryIt(before.groups, before.jokers.concat([playerId]))
+      || autoPloegen(match, team, before);
+    if (next) { match.ploegen = next.groups; match.jokers = next.jokers; ev.ploegen = 'nieuw'; }
+  }
+  match.events.push(ev);
   replan(match, team);
 }
 
@@ -1227,7 +1268,10 @@ export function undo(match, team) {
   const grp = u.ev.g ? match.events.filter((e) => e.g === u.ev.g) : [u.ev];
   match.events.splice(u.index, 1);
   if (u.ev.g) match.events = match.events.filter((e) => e.g !== u.ev.g);
-  if (u.ev.type === 'join') match.present = match.present.filter((id) => id !== u.ev.playerId);
+  if (u.ev.type === 'join') {
+    match.present = match.present.filter((id) => id !== u.ev.playerId);
+    if (u.ev.prevPloegen) { match.ploegen = u.ev.prevPloegen.groups; match.jokers = u.ev.prevPloegen.jokers; }
+  }
   // opstellingswijziging (ook als die meeging met een gepland moment): terug naar de opstelling van daarvoor
   const form = grp.find((e) => e.type === 'formation');
   if (form) match.lines = form.prev;

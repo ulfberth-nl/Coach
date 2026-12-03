@@ -3,6 +3,9 @@ import { update, currentMatch, makeGuest } from '../store.js';
 import { GuestForm } from '../guests.js';
 import * as M from '../match.js';
 import { LINE_NAMES } from '../planner.js';
+import { ploegName } from '../ploegen.js';
+// vaste ploegen: waar is de laatkomer terechtgekomen? (' · ploeg B', ' · joker')
+const joinedWhere = (m, t, id) => { const pg = M.ploegenOf(m, t); if (!pg) return ''; const i = pg.findIndex((g) => g.indexOf(id) !== -1); return i >= 0 ? ' · ' + ploegName(i).toLowerCase() : (m.jokers || []).indexOf(id) !== -1 ? ' · joker' : ''; };
 import { Field, accentFor, Neon, Sheet, Confirm, Seg, Switch, Icon, TeamBadge, OppBadge, useNow, useWakeLock, useDragSwap, justDragged, BenchScroll, beep, flash, unlockAudio, toast, go, STANDS, POS_COLORS, POS_NAMES } from '../ui.js';
 
 
@@ -379,12 +382,12 @@ export function JoinSheet({ match, team, onClose }) {
   const missing = team.players.filter((p) => p.active !== false && match.present.indexOf(p.id) === -1);
   const guests = team.players.filter((p) => p.guest && p.saved && match.present.indexOf(p.id) === -1);
   const [addG, setAddG] = useState(false);
-  const join = (p) => { mutate((m, t) => { if (p.guest) m.guests = { ...(m.guests || {}), [p.id]: 'normaal' }; M.joinPlayer(m, t, p.id); }); toast((p.nick || p.name) + ' zit op de bank', undoAction); onClose(); };
+  const join = (p) => { const w = mutate((m, t) => { if (p.guest) m.guests = { ...(m.guests || {}), [p.id]: 'normaal' }; M.joinPlayer(m, t, p.id); return joinedWhere(m, t, p.id); }); toast((p.nick || p.name) + ' zit op de bank' + (w || ''), undoAction); onClose(); };
   // nieuwe invaller tijdens de wedstrijd: bij het team en meteen op de bank
   const addGuest = (o) => {
     const g = makeGuest(team, o);
-    mutate((m, t) => { t.players.push(g); m.guests = { ...(m.guests || {}), [g.id]: 'normaal' }; M.joinPlayer(m, t, g.id); });
-    toast(g.nick + ' zit op de bank');
+    const w = mutate((m, t) => { t.players.push(g); m.guests = { ...(m.guests || {}), [g.id]: 'normaal' }; M.joinPlayer(m, t, g.id); return joinedWhere(m, t, g.id); });
+    toast(g.nick + ' zit op de bank' + (w || ''));
     onClose();
   };
   return html`<${Sheet} onClose=${onClose} label="Later gekomen">

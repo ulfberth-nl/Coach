@@ -138,6 +138,63 @@ for (const n of [9, 11, 12, 13, 14]) {
   assert.equal(make(t, present, kp).ploegen, null, 'vinkje uit: geen ploegen');
 }
 
+// blessure tijdens de wedstrijd: 'Klaar' → zijn ploeg speelt verder met iemand die bijspringt; daarna opnieuw verdelen
+{
+  const { t, kp, field, present } = zaalTeam(10);
+  const m = make(t, present, kp);
+  fakeNow += 10;
+  M.startClock(m);
+  const first = M.nextGroup(m, t);
+  m.clock.startedAt = Date.now() - first[0].t * 1000;
+  M.doSwapGroup(m, t, first.map((s) => ({ out: s.out, in: s.in, shift: s.shift })));
+  // een speler van de ploeg die nu staat raakt geblesseerd: eruit voor de minst gespeelde van de bank, en klaar
+  const d0 = M.derive(m, t, M.gameTime(m, t));
+  const hurt = Object.keys(d0.state.pos).find((id) => id !== kp.id);
+  const sub = d0.state.bench.slice().sort((a, b) => d0.state.played[a] - d0.state.played[b])[0];
+  m.clock.startedAt -= 60_000;
+  M.doSwap(m, t, hurt, sub, null);
+  M.disablePlayer(m, t, hurt, 'wedstrijd');
+  assert.ok(M.ploegenOf(m, t), 'ploegen blijven gelden na een blessure');
+  assert.deepEqual(M.outForGood(m), [hurt]);
+  const short = M.ploegShort(m, t, M.derive(m, t, M.gameTime(m, t)).state);
+  assert.equal(short.length, 1, 'één ploeg mist iemand');
+  assert.equal(short[0].missing, 1);
+  // het plan zet de geblesseerde nergens meer in, en elk moment brengt nog steeds een ploeg erin
+  const later = m.plan.steps.filter((s) => s.type === 'swap' && s.t > M.gameTime(m, t));
+  assert.ok(later.length > 0, 'er wordt verder gewisseld');
+  assert.ok(!later.some((s) => s.in === hurt), 'de geblesseerde komt er niet meer in');
+  const tl = M.timeline(m, t).cards.filter((c) => c.t > M.gameTime(m, t));
+  for (const c of tl) { const ids = Object.values(c.slots).filter(Boolean); assert.equal(ids.length, 5, 'vijf in het veld'); assert.ok(ids.indexOf(hurt) === -1, 'geblesseerde niet in het veld'); }
+  // opnieuw verdelen zonder hem: 9 spelers → ploegen van 5 en 4, en dat blijft gelden
+  const r = M.autoPloegen(m, t, { groups: m.ploegen, jokers: m.jokers }, true);
+  assert.deepEqual(r.groups.map((g) => g.length).sort(), [4, 5], 'opnieuw verdeeld: 5 en 4');
+  assert.ok(r.groups.flat().indexOf(hurt) === -1, 'zonder de geblesseerde');
+  m.ploegen = r.groups; m.jokers = r.jokers;
+  M.replan(m, t);
+  assert.ok(M.ploegenOf(m, t), 'nieuwe indeling geldt');
+  const later2 = m.plan.steps.filter((s) => s.type === 'swap' && s.t > M.gameTime(m, t));
+  assert.ok(!later2.some((s) => s.in === hurt), 'ook daarna niet meer erin');
+}
+
+// laatkomer: bij 10 spelers wordt hij joker (11), bij 9 gaat hij in de kleine ploeg (10); Ongedaan zet het terug
+for (const n of [9, 10]) {
+  const { t, kp, field, present } = zaalTeam(n);
+  const late = { id: 'nl-laat', name: 'Laat', nick: 'Laat', kracht: 50, main: null, prefs: ['M', 'A'], flex: true, strengths: [], active: true };
+  t.players.push(late);
+  const m = make(t, present, kp);
+  fakeNow += 10;
+  M.startClock(m);
+  m.clock.startedAt = Date.now() - 200 * 1000;
+  const before = JSON.stringify([m.ploegen, m.jokers]);
+  M.joinPlayer(m, t, late.id);
+  assert.ok(M.ploegenOf(m, t), n + '+1: ploegen blijven gelden');
+  if (n === 10) assert.deepEqual(m.jokers, [late.id], '10+1: laatkomer wordt joker');
+  else assert.ok(m.ploegen.every((g) => g.length === 5) && m.ploegen.some((g) => g.indexOf(late.id) !== -1), '9+1: laatkomer gaat in de kleine ploeg');
+  M.undo(m, t);
+  assert.equal(JSON.stringify([m.ploegen, m.jokers]), before, n + '+1: Ongedaan zet de indeling terug');
+  assert.ok(M.ploegenOf(m, t), n + '+1: na Ongedaan gelden de ploegen weer');
+}
+
 // validPloegen
 assert.ok(P.validPloegen([['a', 'b'], ['c']], [], ['a', 'b', 'c'], 2), '3 bij 2 plekken: ploegen van 2 en 1');
 assert.ok(!P.validPloegen([['c'], ['a', 'b']], [], ['a', 'b', 'c'], 2), 'kleine ploeg niet vooraan');

@@ -408,7 +408,8 @@ function ploegPick(state, ctx, t, i, unit) {
   const F = slotKeys(ctx.lines).length;
   const all = Object.keys(state.pos).concat(state.bench).filter((id) => !isDisabled(state, id, t, ctx));
   const kind = (id) => { const g = ploegOf(P, id); return g === i ? 1 : g === -1 ? 0 : 2; };
-  const short = P.some((g) => g.ids.length < F);
+  // een kleine ploeg (9 spelers) of een ploeg die iemand mist (blessure, rust): dan mag een ander vaker bijspringen
+  const short = P.some((g) => g.ids.filter((id) => !isDisabled(state, id, t, ctx)).length < F);
   const cost = (id) => {
     const k = kind(id);
     return (state.played[id] || 0) + (k === 2 ? (short ? 0.5 : 3) * unit : 0) + (k === 0 ? (id in state.pos ? -0.01 : -0.005) : 0);

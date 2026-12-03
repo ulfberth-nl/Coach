@@ -15,7 +15,7 @@ import { APP_VERSION } from './team.js';
 import { Rooster } from './gameplan.js';
 import { mutate, undoAction, liveAct, SwapSheet, GroupSwapSheet, BenchSheet, GoalSheet, JoinSheet, KeeperSheet } from './live.js';
 import { GuestForm, GuestModeSeg, GuestMark, guestModeText } from '../guests.js';
-import { PloegenPart, ploegenShort } from '../ploegenui.js';
+import { PloegenPart, PloegenLiveSheet, ploegenShort } from '../ploegenui.js';
 import { ploegName } from '../ploegen.js';
 // 'Duco, Yibbi, Lisa, Guusje · met Sem': eerst de spelers van de ploeg, dan wie er als joker of bijspringer bij komt
 const ploegLine = (g, ins, nick) => { const own = ins.filter((id) => g.indexOf(id) !== -1), other = ins.filter((id) => g.indexOf(id) === -1); return own.map(nick).join(', ') + (other.length ? (own.length ? ' · met ' : 'met ') + other.map(nick).join(', ') : ''); };
@@ -559,6 +559,26 @@ function LiveView({ match, team }) {
   const pgIn = pgs && group.length ? M.ploegOfMoment(match, team, group) : -1;
   const pgOf = (id) => (pgs ? pgs.findIndex((g) => g.indexOf(id) !== -1) : -1);
   const jks = M.jokersOf(match, team);
+  // ploegen aanpassen tijdens de wedstrijd (geldt vanaf de volgende wissel), met Ongedaan
+  const savePloegen = (pg) => {
+    const before = { groups: match.ploegen, jokers: match.jokers || [] };
+    mutate((m, t) => { m.ploegen = pg.groups.map((g) => g.slice()); m.jokers = pg.jokers.slice(); M.replan(m, t); });
+    toast('Ploegen aangepast · vanaf de volgende wissel', { label: 'Ongedaan', run: () => { mutate((m, t) => { m.ploegen = before.groups; m.jokers = before.jokers; M.replan(m, t); }); toast('Ploegen teruggezet'); } });
+  };
+  // na een blessure ('Klaar'): zeg wat er gebeurt, en stel bij twee of meer missers voor opnieuw te verdelen
+  const outN = M.ploegenOn(team) ? M.outForGood(match).length : 0;
+  const prevOut = useRef(outN);
+  useEffect(() => {
+    const info = outN > prevOut.current ? M.ploegInfo(match, team) : null;
+    if (info && info.reason === 'blessure') setTimeout(() => toast(`Nog ${info.n - info.out.length} veldspelers: vanaf nu wissel je per speler`), 600);
+    else if (info && info.groups) {
+      const sh = M.ploegShort(match, team, null);
+      const miss = sh.reduce((a, x) => a + x.missing, 0);
+      if (miss >= 2) setTimeout(() => toast(`De ploegen missen nu ${miss} spelers`, { label: 'Opnieuw verdelen', run: () => setSheet({ type: 'ploegen', redo: true }) }), 600);
+      else if (miss === 1) setTimeout(() => toast(`${ploegName(sh[0].i)} speelt verder met iemand die bijspringt`, { label: 'Ploegen', run: () => setSheet({ type: 'ploegen' }) }), 600);
+    }
+    prevOut.current = outN;
+  }, [outN]);
   const next = group[0] || null;
   // game plan: een moment met alleen plekwissels (of een andere opstelling) dat vóór de volgende wissel komt
   const mo = M.nextMovesOnly(match, team);
@@ -1137,6 +1157,7 @@ function LiveView({ match, team }) {
     ${sheet && sheet.type === 'keeper' && html`<${KeeperSheet} match=${match} team=${team} d=${d} onClose=${() => setSheet(null)} />`}
     ${sheet && sheet.type === 'opp' && html`<${OpponentSheet} match=${match} onClose=${() => setSheet(null)} />`}
     ${sheet && sheet.type === 'score' && html`<${ScoreSheet} match=${match} team=${team} onClose=${() => setSheet(null)} />`}
+    ${sheet && sheet.type === 'ploegen' && html`<${PloegenLiveSheet} match=${match} team=${team} redo=${!!sheet.redo} onClose=${() => setSheet(null)} onSave=${savePloegen} />`}
     ${sheet && sheet.type === 'menu' && html`<${GameMenu} match=${match} team=${team} live onClose=${() => setSheet(null)} onSheet=${(t) => setSheet({ type: t })} />`}
     ${sheet && sheet.type === 'end' && html`<${Confirm} title=${'Einde ' + M.periodLabel(team, match.clock.period) + '?'}
       text=${match.clock.period + 1 >= team.periods ? 'Daarna zie je het overzicht van de wedstrijd.' : 'De klok stopt. Daarna zet je de opstelling voor de volgende ' + M.periodWord(team) + ' klaar.'}
@@ -1194,6 +1215,7 @@ function GameMenu({ match, team, live, onClose, onSheet, onTour = null }) {
     ${item(M.isOwn(match, team) ? 'Game plan' : 'Wisselschema bekijken', M.isOwn(match, team) ? 'Je liniebord: wie speelt waar, per blok' : 'Alle wissels en het rooster per speler', () => go('/plan'))}
     ${live && item('Einde ' + M.periodLabel(team, match.clock.period), null, () => onSheet('end'))}
     ${live && item('Stand aanpassen', 'Doelpunten per speler en tegengoals', () => onSheet('score'))}
+    ${live && M.ploegenOf(match, team) && item('Ploegen', 'Ruilen of opnieuw verdelen, bijvoorbeeld na een blessure', () => onSheet('ploegen'))}
     ${live && item('Wedstrijdgegevens', 'Tegenstander, tijd, veld', () => onSheet('opp'))}
     ${!live && !M.isOwn(match, team) && item('Basisopstelling', (team.bases || []).length ? 'Begin met een bewaarde opstelling, of bewaar deze' : 'Bewaar deze opstelling om later met één tik te kiezen', () => onSheet('base'))}
     ${live && item('Wedstrijd nu afsluiten', 'Bewaren en naar het overzicht', () => onSheet('finish'))}
