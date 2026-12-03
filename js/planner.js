@@ -241,7 +241,7 @@ export function chooseSwap(state, ctx, t, interval, inMode = 'played', outMode =
   const bySince = (a, b) => (state.since[a] - state.since[b]) || (adj(a) - adj(b));
   // edge 'first': eerste wissel na de rust/aftrap: de sterkste bankspeler komt er meteen weer in (korte bankbeurt)
   const kin = eligible.slice().sort((a, b) =>
-    (edge === 'first' && (players[b].kracht - players[a].kracht)) || (inMode === 'since' ? bySince(a, b) : byPlayed(a, b)) || (players[b].kracht - players[a].kracht))[0];
+    (edge === 'first' && (players[b].kracht - players[a].kracht)) || (inMode === 'since' ? bySince(a, b) : byPlayed(a, b)) || (players[b].kracht - players[a].kracht) || lotCmp(ctx, a, b))[0];
 
   const minStint = Math.max(60, interval * 0.8);
   let cands = fieldIds.filter((id) => t - state.since[id] >= minStint);
@@ -263,7 +263,8 @@ export function chooseSwap(state, ctx, t, interval, inMode = 'played', outMode =
     if (edge === 'last' && players[a].kracht !== players[b].kracht) return players[b].kracht - players[a].kracht;
     const pd = outMode === 'since' ? state.since[a] - state.since[b] : adj(b) - adj(a);
     if (Math.abs(pd) > 30) return pd;
-    return (lineOk(a) - lineOk(b)) || (kDiff(a) - kDiff(b));
+    // bij gelijke stand gaat de zwakkere eruit (wie meer speelt, is liever een betere speler), dan het lot
+    return (lineOk(a) - lineOk(b)) || (kDiff(a) - kDiff(b)) || (players[a].kracht - players[b].kracht) || lotCmp(ctx, a, b);
   });
   const kout = cands[0];
   const placed = placeIn(state.pos, kout, kin, players, stand);
@@ -361,6 +362,8 @@ function fixedBreak(state, ctx, t, period) {
 // erin. Wie er dan speelt kiest de app op speeltijd: de ploeg, aangevuld of afgewisseld met jokers; is de ploeg te
 // klein (9 spelers) dan springt iemand van een andere ploeg bij. Iedereen neemt een vrije plek op het veld in, dus
 // niemand schuift door.
+// het lot bij gelijke stand (zie lotOf in match.js); zonder lot (oude aanroep) blijft de volgorde staan
+const lotCmp = (ctx, a, b) => (ctx && ctx.lot ? ctx.lot(a) - ctx.lot(b) : 0);
 const slotKeys = (lines) => LINES.flatMap((l) => Array.from({ length: lines[l] || 0 }, (_, i) => l + i));
 function ploegOf(P, id) { for (let i = 0; i < P.length; i++) if (P[i].ids.indexOf(id) !== -1) return i; return -1; }
 // welke ploeg staat er nu (de meeste spelers op het veld)?
@@ -412,8 +415,10 @@ function ploegPick(state, ctx, t, i, unit) {
   };
   // een joker die nu staat, staat op de plek van iemand: die rust dan liefst
   const held = new Set(Object.keys(state.pos).filter((id) => kind(id) !== 1).map((id) => state.pslot[id]));
+  const kr = (id) => (ctx.players[id] && ctx.players[id].kracht != null ? ctx.players[id].kracht : 50);
+  // bij gelijke stand: wie op de plek van een blijvende joker staat rust liever, dan de betere speler voor, dan het lot
   const sorted = all.slice().sort((a, b) => (cost(a) - cost(b)) || (kind(b) - kind(a)) ||
-    ((held.has(ctx.ploegSlot[a]) ? 1 : 0) - (held.has(ctx.ploegSlot[b]) ? 1 : 0)) || (a < b ? -1 : 1));
+    (kr(b) - kr(a)) || ((held.has(ctx.ploegSlot[a]) ? 1 : 0) - (held.has(ctx.ploegSlot[b]) ? 1 : 0)) || lotCmp(ctx, a, b));
   // niet te veel jokers tegelijk: zo blijft het de ploeg die speelt (gemiddeld zijn er jokers × F / n plekken voor jokers)
   const nAll = P.reduce((a, g) => a + g.ids.length, 0) + all.filter((id) => kind(id) === 0).length;
   const cap = Math.max(1, Math.round((all.filter((id) => kind(id) === 0).length * F) / Math.max(1, nAll) + 0.5));
@@ -426,7 +431,28 @@ function ploegPick(state, ctx, t, i, unit) {
     sel.push(id);
   }
   for (const id of skipped) if (sel.length < F) sel.push(id);
-  return sel.length === F ? sel : null;
+  if (sel.length !== F) return null;
+  // joker op een passende plek: past hij nergens waar iemand rust, dan rust liever een even goede ploegspeler met
+  // dezelfde speeltijd op wiens plek hij wel past (een betere speler blijft gewoon staan)
+  const lineOf = (id) => (ctx.ploegSlot[id] || '')[0];
+  const likes = (j, L) => { const p = ctx.players[j] || {}; return !!L && (p.main && p.main !== 'K' ? [p.main] : []).concat(fieldPrefs(p)).indexOf(L) !== -1; };
+  const rested = P[i].ids.filter((id) => sel.indexOf(id) === -1 && all.indexOf(id) !== -1);
+  for (const j of sel.filter((id) => kind(id) === 0 && !(id in state.pos))) {
+    if (rested.some((r) => likes(j, lineOf(r)))) continue;
+    let done = false;
+    for (const x of sel) {
+      if (done) break;
+      if (kind(x) !== 1 || x in state.pos || !likes(j, lineOf(x))) continue;
+      for (const r of rested) {
+        if (Math.abs(cost(x) - cost(r)) > 1 || kr(x) > kr(r)) continue;
+        sel[sel.indexOf(x)] = r;
+        rested[rested.indexOf(r)] = x;
+        done = true;
+        break;
+      }
+    }
+  }
+  return sel;
 }
 // Plekken voor wie erin komt: wie blijft staan houdt zijn plek; ploegspelers op hun eigen plek als die vrij is;
 // jokers en bijspringers op een vrije plek, liefst in hun linie.
@@ -990,7 +1016,7 @@ export function advise(state, ctx, t, out = null, inn = null, exclude = []) {
 // Startsituatie voor een nieuwe wedstrijd: de sterkste spelers beginnen (de bank komt er snel in).
 export function initialState(fieldIds, ctx) {
   const F = Object.values(ctx.lines).reduce((a, b) => a + b, 0);
-  const sorted = fieldIds.slice().sort((a, b) => ctx.players[b].kracht - ctx.players[a].kracht);
+  const sorted = fieldIds.slice().sort((a, b) => (ctx.players[b].kracht - ctx.players[a].kracht) || lotCmp(ctx, a, b));
   const starters = sorted.slice(0, F);
   const startPos = assignLines(starters, ctx.lines, ctx.players, ctx.stand);
   const bench = sorted.filter((id) => !(id in startPos));

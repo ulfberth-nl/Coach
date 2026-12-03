@@ -233,6 +233,21 @@ export const halfAt = (team) => Math.max(1, Math.floor(team.periods / 2)) * peri
 const reservesOf = (match) => Object.keys(match.guests || {}).filter((id) => match.guests[id] === 'reserve' && match.present.indexOf(id) !== -1 && id !== match.keeperId);
 
 // ---------- afgeleide stand uit de gebeurtenissen ----------
+// ---------- loting per wedstrijd (v0.43.5) ----------
+// Staan spelers gelijk (speeltijd én kracht), dan beslist het lot: elke wedstrijd anders, maar binnen een wedstrijd
+// steeds hetzelfde (zodat het plan op het homescherm en de wedstrijd gelijk lopen). Zo is het niet elke week
+// hetzelfde kind dat door zijn naam of plek in de lijst aan het kortste eind trekt.
+function hash01(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 1000003) / 1000003;
+}
+export function lotOf(match) {
+  const key = (match.teamId || '') + '|' + (match.date || '') + '|' + (match.opponent || '');
+  const memo = {};
+  return (id) => { if (!(id in memo)) memo[id] = hash01(key + '|' + id); return memo[id]; };
+}
+
 // ---------- vaste ploegen (zaal, v0.43) ----------
 // Aan bij het team (Team → Wisselen, alleen zaal), per wedstrijd een indeling in match.ploegen (lijst van lijsten).
 export const ploegenOn = (team) => !!(team && team.type === 'zaal' && team.rules && team.rules.ploegen);
@@ -289,6 +304,14 @@ export function ploegOfMoment(match, team, steps) {
   let best = -1, bn = 0;
   pg.forEach((g, i) => { const n = ins.filter((id) => g.indexOf(id) !== -1).length; if (n > bn) { bn = n; best = i; } });
   return bn >= Math.ceil(ins.length / 2) ? best : -1;
+}
+// Welke ploeg begint? Het lot, per wedstrijd (alleen een volle ploeg). Anders begint steeds dezelfde ploeg, en
+// die speelt daardoor net iets meer.
+export function ploegStartOf(match, groups, F) {
+  if (!groups || !groups.length) return 0;
+  const full = groups.map((g, i) => i).filter((i) => groups[i].length === F);
+  if (!full.length) return 0;
+  return full[Math.min(full.length - 1, Math.floor(lotOf(match)('#begint') * full.length))];
 }
 // Welke ploeg is dit (alle spelers in één ploeg)? Anders -1.
 export function ploegIndex(groups, ids) {
@@ -442,6 +465,7 @@ export function makeCtx(match, team, stand) {
     rules: { ...r, priority: match.priority || r.priority, turnsTarget: turnsTarget(team, match), turnsSlack: r.turnsSlack || 0, ...(pc.ploegen ? { evenOften: false } : {}) },
     breakLineups: isOwn(match, team) ? null : match.breakLineups || null,
     stand,
+    lot: lotOf(match),
     ...pc
   };
 }
@@ -811,9 +835,9 @@ export function createMatch(team, opts) {
   const own0 = isOwn(match, team) && match.periodLineups && match.periodLineups[0];
   const fits = own0 && Object.keys(own0.pos).length === F && Object.keys(own0.pos).every((id) => fieldIds.indexOf(id) !== -1) &&
     Object.keys(own0.slots || {}).every((k) => +k.slice(1) < (lines[k[0]] || 0)) && LINES.every((l) => Object.keys(own0.pos).filter((id) => own0.pos[id] === l).length === (lines[l] || 0));
-  const pl0 = !fits && ctx.ploegen ? ctx.ploegen[0] : null;
+  const pl0 = !fits && ctx.ploegen ? ctx.ploegen[ploegStartOf(match, match.ploegen, F)] : null;
   if (fits) match.events.push({ id: uid(), type: 'lineup', t: 0, period: 0, pos: { ...own0.pos }, bench: fieldIds.filter((id) => !(id in own0.pos)), slots: { ...own0.slots } });
-  // ploeg A begint, ieder op zijn eigen plek
+  // de ploeg die het lot aanwijst begint, ieder op zijn eigen plek
   else if (pl0) match.events.push({ id: uid(), type: 'lineup', t: 0, period: 0, pos: { ...pl0.pos }, bench: fieldIds.filter((id) => !(id in pl0.pos)), slots: { ...pl0.slots } });
   else match.events.push({ id: uid(), type: 'lineup', t: 0, period: 0, pos: st.pos, bench: st.bench, slots: makeSlots(st.pos, lines, players) });
   if (match.gameplan) gpClean(match);

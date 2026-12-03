@@ -33,7 +33,8 @@ const groupsOf = (m) => { const out = []; let cur = null; for (const s of m.plan
   const bal = P.ploegBalance(m.ploegen, M.playersMap(t), t.lines);
   assert.equal(bal.state, 'ok', 'in balans (' + bal.spread + ')');
   const start = m.events[0];
-  assert.deepEqual(Object.keys(start.pos).sort(), m.ploegen[0].slice().sort(), 'ploeg A begint');
+  const s0 = M.ploegStartOf(m, m.ploegen, 5);
+  assert.deepEqual(Object.keys(start.pos).sort(), m.ploegen[s0].slice().sort(), 'de ploeg die het lot aanwijst begint');
   // elk wisselmoment: de hele ploeg, niemand schuift door, en om en om
   const gs = groupsOf(m);
   assert.ok(gs.length >= 2, 'er wordt gewisseld');
@@ -69,7 +70,7 @@ const groupsOf = (m) => { const out = []; let cur = null; for (const s of m.plan
   M.doSwapGroup(m, t, first.map((s) => ({ out: s.out, in: s.in, shift: s.shift })));
   const next = M.nextGroup(m, t);
   assert.equal(next.length, 5, 'volgende wissel weer de hele ploeg');
-  assert.equal(M.ploegIndex(m.ploegen, next.map((s) => s.in)), 0, 'daarna komt ploeg A weer');
+  assert.equal(M.ploegIndex(m.ploegen, next.map((s) => s.in)), s0, 'daarna komt de beginploeg weer');
 }
 
 // seed: de vorige indeling blijft zoveel mogelijk staan, ook als er iemand anders bij is

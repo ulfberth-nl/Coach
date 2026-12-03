@@ -77,6 +77,8 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
     onChange({ groups: next.slice(0, groups.length), jokers: next[groups.length] });
   };
   const short = groups.findIndex((g) => g.length < info.F);
+  // wie begint, wijst het lot per wedstrijd aan
+  const start = M.ploegStartOf(pm, groups, info.F);
   const balTxt = !bal ? '' : bal.state === 'ok' ? 'In balans' : bal.state === 'bijna' ? 'Bijna in balans' : 'Niet in balans';
   const stronger = pin && bal && bal.stronger != null && bal.state !== 'ok' ? ` · ${ploegName(bal.stronger)} is sterker` : '';
   const hint = sel ? `Tik iemand in een andere ploeg${jokers.length ? ' of bij de jokers' : ''} om met ${nick(sel)} te ruilen.` : `Tik een speler en dan een speler in een andere ploeg${jokers.length ? ' of bij de jokers' : ''} om ze te ruilen.`;
@@ -89,7 +91,7 @@ export function PloegenPart({ team, pm, ploeg, onChange, onRedo, canUndo, onUndo
         <button type="button" class="link pg-redo" onClick=${() => { haptic('select'); setSel(null); onRedo(); }}><span class="ai-grad">✦</span> Opnieuw verdelen</button></span>
     </div>
     <div class="pg-cols" style=${'--k:' + groups.length}>${lus.map((g, i) => html`<div key=${i} class=${'pg-col p' + i}>
-      <span class="pg-h"><b>${ploegName(i)}</b>${i === 0 ? html`<small>begint</small>` : ''}</span>
+      <span class="pg-h"><b>${ploegName(i)}</b>${i === start ? html`<small>begint</small>` : ''}</span>
       ${g.ids.slice().sort((x, y) => (LORDER[g.pos[x]] - LORDER[g.pos[y]]) || nick(x).localeCompare(nick(y))).map((id) => chip(id, i, g.pos[id]))}
       ${i === short && html`<span class="pg-p pg-help" aria-hidden="true">springt bij</span>`}
     </div>`)}</div>
