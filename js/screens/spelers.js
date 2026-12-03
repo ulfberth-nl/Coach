@@ -82,12 +82,24 @@ function PinPad({ title, sub, onComplete, onDone, footer }) {
   </div>`;
 }
 
-function PinScreen({ children, back = '#/team' }) {
+function PinScreen({ children, back = '#/team', onBack }) {
   return html`<main class="pinscreen">
     <div class="pin-bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
-    <div class="pin-top"><a class="pin-back" href=${back} aria-label="Terug"><${Icon} name="back" /></a></div>
+    <div class="pin-top">${onBack
+      ? html`<button type="button" class="pin-back" aria-label="Terug" onClick=${onBack}><${Icon} name="back" /></button>`
+      : html`<a class="pin-back" href=${back} aria-label="Terug"><${Icon} name="back" /></a>`}</div>
     ${children}
   </main>`;
+}
+
+// Pincode vragen voor iets anders dan het spelersdeel (bijv. de back-up, waar ook de beoordelingen in staan).
+// Goed = het slot staat 15 minuten open, net als bij Spelers.
+export function PinGate({ state, title, sub, onDone, onCancel }) {
+  return html`<${PinScreen} onBack=${onCancel}>
+    <${PinPad} title=${title} sub=${sub}
+      onComplete=${async (pin) => ((await hashPin(pin)) === state.pinHash ? 'ok' : { error: 'Onjuiste pincode' })}
+      onDone=${() => { unlockedUntil = Date.now() + 15 * 60 * 1000; if (onDone) onDone(); }} />
+  </${PinScreen}>`;
 }
 
 export function Spelers({ state, sub = null }) {

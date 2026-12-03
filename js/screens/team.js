@@ -7,12 +7,12 @@ import { devicePrefs, setDevicePref, onDevicePrefs, osReduced, haptic } from '..
 import { PROFILES, PROFILE_ORDER, profileOf, cachedTune, rememberTune, consequences, setProfile } from '../profiles.js';
 import { compute } from '../compute.js';
 import { scheduleRefresh } from '../refresh.js';
-import { pinOpenUntil } from './spelers.js';
+import { pinOpenUntil, PinGate } from './spelers.js';
 import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.43.9';
+export const APP_VERSION = '0.43.10';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -476,8 +476,12 @@ export function Team({ state, sub = null }) {
 export function Instellingen({ state }) {
   const [confirm, setConfirm] = useState(null);
   const [dev, setDev] = useState(devicePrefs());
+  const [gate, setGate] = useState(false);
   useEffect(() => onDevicePrefs((p) => setDev({ ...p })), []);
+  // In een back-up staan ook de beoordelingen: met een pincode eerst ontgrendelen (15 min, gedeeld met Spelers).
+  const bkLocked = !!state.pinHash && Date.now() >= pinOpenUntil();
   const download = () => {
+    if (!!state.pinHash && Date.now() >= pinOpenUntil()) { setGate(true); return; }
     const blob = new Blob([exportData()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -509,6 +513,16 @@ export function Instellingen({ state }) {
     try { await navigator.clipboard.writeText(text + ' ' + url); toast('Link gekopieerd · plak hem in een bericht'); } catch (e) { toast(url); }
   };
   const showDemo = () => { haptic('select'); update((d) => addDemo(d)); location.hash = '#/team'; };
+  if (gate) {
+    return html`<${PinGate} state=${state} title="Back-up" sub="Voer je pincode in. In een back-up staan ook de beoordelingen."
+      onCancel=${() => setGate(false)}
+      onDone=${() => {
+        setGate(false);
+        // terug bij Gegevens, niet bovenaan de pagina
+        requestAnimationFrame(() => { const el = document.getElementById('gegevens'); if (el) el.scrollIntoView({ block: 'center' }); });
+        toast('Ontgrendeld · maak of zet je back-up terug');
+      }} />`;
+  }
   return html`<main class="screen tsub">
     <div class="topbar"><a class="backlink" href="#/team"><${Icon} name="back" size=${20} /> Team</a></div>
     <h1 class="h1">Instellingen</h1>
@@ -528,12 +542,16 @@ export function Instellingen({ state }) {
       </${Setting}>
     </section>
 
-    <section class="card">
+    <section class="card" id="gegevens">
       <span class="h2">Gegevens</span>
       <span class="small">Alles staat alleen op deze telefoon. Maak af en toe een back-up, bijvoorbeeld naar je bestanden of mail.</span>
       <span class=${'bk-when' + (bkWarn ? ' warn' : '')}>${bkText}</span>
-      <button type="button" class="btn plain block" onClick=${download}>Back-up maken</button>
-      <label class="btn plain block" style="cursor:pointer">Back-up terugzetten<input type="file" accept="application/json,.json" class="sr" onChange=${upload} /></label>
+      ${bkLocked
+        ? html`<button type="button" class="btn plain block" onClick=${() => setGate(true)}><${Icon} name="lock" size=${18} /> Back-up maken</button>
+          <button type="button" class="btn plain block" onClick=${() => setGate(true)}><${Icon} name="lock" size=${18} /> Back-up terugzetten</button>
+          <span class="small">Achter je pincode, want in een back-up staan ook de beoordelingen.</span>`
+        : html`<button type="button" class="btn plain block" onClick=${download}>Back-up maken</button>
+          <label class="btn plain block" style="cursor:pointer">Back-up terugzetten<input type="file" accept="application/json,.json" class="sr" onChange=${upload} /></label>`}
     </section>
 
     <section class="card">

@@ -254,9 +254,36 @@ export function exportData() {
   return JSON.stringify(state, null, 2);
 }
 
+// Een back-up kan van iemand anders komen: alleen wat de app zelf maakt blijft staan.
+// Een logo is een eigen plaatje (geen adres op internet), schildkleuren zijn kleurcodes, namen zijn tekst.
+const SAFE_IMG = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const SAFE_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+export function cleanImport(s) {
+  if (!isObj(s) || s.version !== 1 || !Array.isArray(s.teams)) throw new Error('Dit bestand herken ik niet.');
+  s.teams = s.teams.filter(isObj);
+  if (!s.teams.length) throw new Error('Dit bestand herken ik niet.');
+  for (const t of s.teams) {
+    if (t.logo != null && !(typeof t.logo === 'string' && SAFE_IMG.test(t.logo))) delete t.logo;
+    if (typeof t.name !== 'string') t.name = t.name == null ? 'Mijn team' : String(t.name);
+    t.players = Array.isArray(t.players) ? t.players.filter(isObj) : [];
+    for (const p of t.players) for (const k of ['name', 'nick']) if (p[k] != null && typeof p[k] !== 'string') p[k] = String(p[k]);
+  }
+  if (isObj(s.clubColors)) {
+    for (const k of Object.keys(s.clubColors)) {
+      const v = s.clubColors[k];
+      if (!Array.isArray(v) || !v.length || !v.every((c) => typeof c === 'string' && SAFE_COLOR.test(c))) delete s.clubColors[k];
+    }
+  } else delete s.clubColors;
+  s.matches = Array.isArray(s.matches) ? s.matches.filter(isObj) : [];
+  if (s.pinHash != null && !(typeof s.pinHash === 'string' && /^[0-9a-f]{64}$/.test(s.pinHash))) s.pinHash = null;
+  return s;
+}
+
 export function importData(json) {
-  const s = JSON.parse(json);
-  if (!s || s.version !== 1 || !Array.isArray(s.teams)) throw new Error('Dit bestand herken ik niet.');
+  let raw;
+  try { raw = JSON.parse(json); } catch (e) { throw new Error('Dit bestand herken ik niet.'); }
+  const s = cleanImport(raw);
   state = s;
   writeNow();
   listeners.forEach((l) => l(state));
