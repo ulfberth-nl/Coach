@@ -5,6 +5,9 @@ import { devicePrefs, setDevicePref } from './motion.js';
 // Wat is er nieuw: na een update één keer een venster met de nieuwe dingen sinds de vorige versie op deze telefoon.
 // Alleen versies met iets om te vertellen staan hier; kleine reparaties niet. Nieuwste bovenaan.
 export const NEWS = [
+  { v: '0.44.1', items: [
+    { icon: 'moon', title: 'Donkere weergave', text: html`De app kan nu ook donker. Standaard volgt hij je telefoon: staat die donker, bijvoorbeeld 's avonds, dan is de app dat ook. Zelf kiezen kan bij Instellingen → Deze telefoon → <b>Weergave</b>: Automatisch, Licht of Donker. Het veld blijft blauw.` }
+  ] },
   { v: '0.43.4', items: [
     { icon: 'team', title: 'Ploegen ook bij 9 tot 13 spelers', text: html`Vaste ploegen werken nu ook met <b>9 spelers</b>: bij de kleinste ploeg springt telkens iemand bij, steeds een ander. Met <b>11 tot 13 spelers</b> zijn de extra spelers jokers die om de beurt in elke ploeg meespelen. Vanaf 14 spelers zijn er drie ploegen.` }
   ] },
