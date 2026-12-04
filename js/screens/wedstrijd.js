@@ -1197,7 +1197,7 @@ function GameMenu({ match, team, live, onClose, onSheet, onTour = null }) {
   const now = useNow(500);
   const el = M.elapsedInPeriod(match, now);
   const adj = (delta) => mutate((m, t) => M.adjustClock(m, t, delta));
-  const item = (title, sub, onClick, danger) => html`<button type="button" class="choice" style=${danger ? 'border-color:#F0C2B4' : ''} onClick=${onClick}>
+  const item = (title, sub, onClick, danger) => html`<button type="button" class="choice" style=${danger ? 'border-color:var(--ln-orange-1)' : ''} onClick=${onClick}>
     <span class="col" style="gap:1px"><span style=${'font-weight:800;font-size:16px' + (danger ? ';color:var(--danger)' : '')}>${title}</span>${sub && html`<span class="sub">${sub}</span>`}</span></button>`;
   return html`<${Sheet} onClose=${onClose} label="Menu">
     <span class="h2" style="font-size:22px">${live ? 'Wedstrijd' : 'Voorbereiden'}</span>

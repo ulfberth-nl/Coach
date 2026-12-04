@@ -150,7 +150,7 @@ export function Spelers({ state, sub = null }) {
   const active = team.players.filter((p) => p.active !== false);
   const archived = team.players.filter((p) => p.active === false && !p.guest);
   const guests = team.players.filter((p) => p.guest && p.saved);
-  const posBadges = (p) => (p.prefs || []).map((k, i) => html`<span class="badge" key=${k} style=${`background:${POS_COLORS[k]};color:#fff;padding:2px 8px;${i ? 'opacity:.75' : `box-shadow:0 0 0 2px #fff,0 0 0 3px ${POS_COLORS[k]}`}`}>${POS_NAMES[k]}</span>`);
+  const posBadges = (p) => (p.prefs || []).map((k, i) => html`<span class="badge" key=${k} style=${`background:${POS_COLORS[k]};color:#fff;padding:2px 8px;${i ? 'opacity:.75' : `box-shadow:0 0 0 2px var(--card),0 0 0 3px ${POS_COLORS[k]}`}`}>${POS_NAMES[k]}</span>`);
   const grow = (p) => html`<button type="button" class="choice" key=${p.id} onClick=${() => setGEdit(p)}>
     <span class="col grow" style="gap:4px;min-width:0"><span style="font-weight:800">${p.nick || p.name} <span class="ginv">invaller</span></span>
       <span class="row" style="gap:4px;flex-wrap:wrap">${(p.prefs || []).length ? posBadges(p) : html`<span class="small">Kan overal staan</span>`}</span></span>
@@ -168,7 +168,7 @@ export function Spelers({ state, sub = null }) {
         <span class="minibar" style=${`background:linear-gradient(90deg, transparent ${p.kracht}%, var(--line) ${p.kracht}%), ${KRACHT_BG}`}></span>
         <span class="row" style="gap:4px;flex-wrap:wrap">
           <span class=${'badge lvbadge' + (p.kracht >= KEY_KRACHT ? ' keybadge' : '')}>${KR_LEVELS[levelOf(p.kracht)][0]}</span>
-          ${p.main && html`<span class="badge" style=${`background:${POS_COLORS[p.main]};color:#fff;padding:2px 8px;box-shadow:0 0 0 2px #fff,0 0 0 3px ${POS_COLORS[p.main]}`}>${POS_NAMES[p.main]}${p.flex === false ? ' · vast' : ''}</span>`}
+          ${p.main && html`<span class="badge" style=${`background:${POS_COLORS[p.main]};color:#fff;padding:2px 8px;box-shadow:0 0 0 2px var(--card),0 0 0 3px ${POS_COLORS[p.main]}`}>${POS_NAMES[p.main]}${p.flex === false ? ' · vast' : ''}</span>`}
           ${(p.prefs || []).filter((k) => k !== p.main).map((k) => html`<span class="badge" style=${`background:${POS_COLORS[k]};color:#fff;padding:2px 8px;opacity:.75`}>${POS_NAMES[k]}</span>`)}
         </span>
       </span>

@@ -255,7 +255,7 @@ export function Seizoen({ state }) {
 
     <section class="kpis">
       <div><b class="num">${finished.length}</b><span>gespeeld</span></div>
-      <div><b class="num"><span style="color:#1f8a3a !important">${data.w}</span>-${data.g}-<span style="color:#E08A00 !important">${data.l}</span></b><span>w-g-v</span></div>
+      <div><b class="num"><span style="color:var(--tx-green-7) !important">${data.w}</span>-${data.g}-<span style="color:#E08A00 !important">${data.l}</span></b><span>w-g-v</span></div>
       <div><b class="num">${data.gf}–${data.ga}</b><span>doelpunten</span></div>
     </section>
 

@@ -7,7 +7,7 @@ import { ploegName } from './ploegen.js';
 import { Field, Icon, Neon, POS_COLORS, useDragSwap, BenchScroll, accentFor, CallStory } from './ui.js';
 import { haptic, reduced } from './motion.js';
 
-const BENCH = '#DCE2EE';
+const BENCH = 'var(--rooster-bank)'; // bank in het rooster (licht #DCE2EE, eigen waarde in dark mode)
 
 export function changes(cards, i) {
   if (i === 0) return { in: [], out: [], shift: null };

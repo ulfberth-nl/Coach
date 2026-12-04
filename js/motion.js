@@ -29,6 +29,7 @@ export function setDevicePref(key, value) {
   try { localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch (e) { /* opslag geblokkeerd */ }
   applyCalm();
   applyHx();
+  if (key === 'theme' && typeof window !== 'undefined' && window.spaboTheme) window.spaboTheme(value || 'auto');
   prefSubs.forEach((f) => f(prefs));
 }
 export function onDevicePrefs(fn) { prefSubs.add(fn); return () => prefSubs.delete(fn); }
@@ -195,7 +196,7 @@ export function viewTransition(kind, fn, after) {
 // app, daarna verschijnt de inhoud. Zo blijft zichtbaar waar je vandaan komt. Minder beweging: meteen het scherm.
 let skipVT = false;
 export const takeSkipVT = () => { const s = skipVT; skipVT = false; return s; };
-export function zoomTo(el, path, { from = '#13265E', to = '#F5F7FC' } = {}) {
+export function zoomTo(el, path, { from = '#13265E', to = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#F5F7FC' } = {}) {
   const nav = () => { location.hash = path; };
   if (!el || reduced() || typeof el.animate !== 'function') { nav(); return; }
   const r = el.getBoundingClientRect();

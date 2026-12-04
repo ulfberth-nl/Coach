@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.43.10';
+export const APP_VERSION = '0.44.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -529,6 +529,10 @@ export function Instellingen({ state }) {
 
     <section class="card">
       <span class="h2">Deze telefoon</span>
+      <div class="col" style="gap:8px">
+        <div class="col" style="gap:1px"><span class="t" style="font-weight:800">Weergave</span><span class="small">Automatisch volgt je telefoon (licht overdag, donker als je telefoon donker staat). Het veld blijft blauw.</span></div>
+        <${Seg} label="Weergave" value=${dev.theme || 'auto'} onChange=${(v) => setDevicePref('theme', v)} options=${[['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']]} />
+      </div>
       <${Setting} title="Tikje bij tikken" sub="Voel een tikje bij knoppen en keuzes. iPhone vanaf iOS 18 en Android."><${Switch} label="Tikje bij tikken" on=${!!dev.haptics} onChange=${(v) => setDevicePref('haptics', v)} /></${Setting}>
       <${Setting} title="Klikgeluid bij schuiven" sub="Zacht klikje als je door de wissels scrolt of een schuif versleept. De iPhone geeft daar geen tikje; Android trilt."><${Switch} label="Klikgeluid bij schuiven" on=${dev.clicks !== false} onChange=${(v) => setDevicePref('clicks', v)} /></${Setting}>
       <${Setting} title="Minder beweging" sub=${osReduced() ? 'Staat aan via Beperk beweging op je telefoon.' : 'Rustiger beeld: geen veren, wiebels en zwevers.'}><${Switch} label="Minder beweging" on=${!!dev.calm || osReduced()} disabled=${osReduced()} onChange=${(v) => setDevicePref('calm', v)} /></${Setting}>
