@@ -3482,10 +3482,10 @@ html.reduce .nw-item { animation: none; }
    Basiskleuren met de hand gekozen; tinten, randen en tekst uitgerekend (tools: OKLCH, zelfde ordening als licht). */
 html[data-theme=dark] {
   color-scheme: dark;
-  --bg: #0D1322; --card: #182136; --ink: #E9EDF6; --muted: #A6B0C5; --line: #2B3653; --line-2: #3D4A6B; --line-3: #222C45; --blue-ink: #BCCBFA; --blue-tint: #1D2B52; --orange-tint: #3A2C12; --orange-soft: #30260F; --danger: #FF8F87; --ai-ink: #C9BBFF; --ai-tint: #261F4A; --shadow: 0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.30); --rooster-bank: #2B3653; --ink-bg: #2E3A5A; --blue-text: #93B0FF; --blue-line: #6E8FEA; --blue-2-text: #8FB1FF; --blue-2-line: #5E86F0; --navy-text: #C9D4F5;
+  --bg: #0D1322; --card: #182136; --ink: #E9EDF6; --muted: #A6B0C5; --line: #2B3653; --line-2: #3D4A6B; --line-3: #222C45; --blue-ink: #BCCBFA; --blue-tint: #1D2B52; --orange-tint: #3A2C12; --orange-soft: #30260F; --danger: #FF8F87; --ai-ink: #C9BBFF; --ai-tint: #261F4A; --shadow: 0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.30); --rooster-bank: #2F3A57; --ink-bg: #2E3A5A; --blue-text: #93B0FF; --blue-line: #6E8FEA; --blue-2-text: #8FB1FF; --blue-2-line: #5E86F0; --navy-text: #C9D4F5;
   --bg-amber-1: #2D1D06; --bg-amber-2: #2E1C08; --bg-amber-3: #2D1C00; --bg-amber-4: #2C1B00; --bg-amber-5: #2D1A00; --bg-amber-6: #2F1906; --bg-amber-7: #2B1A00; --bg-amber-8: #251600;
-  --bg-blue-1: #181F2F; --bg-blue-2: #151F32; --bg-blue-3: #161E30; --bg-blue-4: #181D33; --bg-blue-5: #121A36; --bg-blue-6: #141C2B; --bg-blue-7: #141B2B; --bg-blue-8: #131A2B; --bg-blue-9: #101639; --bg-blue-10: rgba(12,22,58,0.95); --bg-blue-11: #070E34; --bg-blue-12: #060B31; --bg-blue-13: #000E2C; --bg-blue-14: #010A2F; --bg-blue-15: #040D24; --bg-blue-16: #02082D;
-  --bg-gray-1: #131C30; --bg-gray-2: #131C30; --bg-gray-3: rgba(19,27,48,0.92); --bg-gray-4: rgba(18,27,47,0.97); --bg-gray-5: rgba(18,27,47,0.88); --bg-gray-6: #121B2F; --bg-gray-7: #111A2E; --bg-gray-8: #11192E; --bg-gray-9: #10182D; --bg-gray-10: #10182C; --bg-gray-11: #0F182C;
+  --bg-blue-1: #212B41; --bg-blue-2: #212C41; --bg-blue-3: #222C42; --bg-blue-4: #262C42; --bg-blue-5: #283046; --bg-blue-6: #273147; --bg-blue-7: #293249; --bg-blue-8: #2A3349; --bg-blue-9: #101639; --bg-blue-10: rgba(12,22,58,0.95); --bg-blue-11: #070E34; --bg-blue-12: #060B31; --bg-blue-13: #000E2C; --bg-blue-14: #010A2F; --bg-blue-15: #3D4961; --bg-blue-16: #02082D;
+  --bg-gray-1: #131C30; --bg-gray-2: #131C30; --bg-gray-3: rgba(19,27,48,0.92); --bg-gray-4: rgba(18,27,47,0.97); --bg-gray-5: rgba(18,27,47,0.88); --bg-gray-6: #121B2F; --bg-gray-7: #212A40; --bg-gray-8: #212B40; --bg-gray-9: #222B41; --bg-gray-10: #222C41; --bg-gray-11: #232C42;
   --bg-green-1: #052819; --bg-green-2: rgba(5,40,25,0.96); --bg-green-3: #10261A; --bg-green-4: #112517; --bg-green-5: #082518; --bg-green-6: #072517; --bg-green-7: #002713; --bg-green-8: #072515; --bg-green-9: #092414; --bg-green-10: #002513; --bg-green-11: #052411; --bg-green-12: #002412; --bg-green-13: #00200E; --bg-green-14: #001B0B; --bg-green-15: #86EFAC; --bg-green-16: #5BE38C; --bg-green-17: #4ADE80;
   --bg-indigo-1: #221D2F; --bg-indigo-2: #201A32; --bg-indigo-3: #201834; --bg-indigo-4: #201734; --bg-indigo-5: #201733; --bg-indigo-6: #1F1436; --bg-indigo-7: #1E1535; --bg-indigo-8: #1D1334;
   --bg-orange-1: #2E1C14; --bg-orange-2: #2E1B16;
@@ -3517,3 +3517,7 @@ html[data-theme=light] { color-scheme: light; }
 /* ================= dark mode: per onderdeel =================
    Alleen waar een kleurnaam in dark mode niet past. */
 html[data-theme=dark] .mscore.draw { background: #56627D; }
+/* lege stukken (aan de kant) in het rooster: duidelijk een blokje, niet weg tegen de kaart (v0.44.2) */
+html[data-theme=dark] :is(.ro-s.off, .pt-legend i.off, .rr-bar .off, .rt-legend2 .off) { background: #2F3A57; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
+/* blokken per helft (game plan): ook het lichte blok zichtbaar */
+html[data-theme=dark] .oz-bar span:nth-child(even) i { background: linear-gradient(90deg, #3C5596, #4A63A6); }
