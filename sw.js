@@ -1,6 +1,6 @@
 // Service worker: de app werkt ook zonder bereik langs het veld.
 // Verhoog VERSION bij elke nieuwe versie, dan halen telefoons de nieuwe bestanden op.
-const VERSION = 'coach-v0.44.8';
+const VERSION = 'coach-v0.44.9';
 const FILES = [
   './',
   'index.html',
@@ -42,6 +42,8 @@ const FILES = [
   'js/screens/seizoen.js',
   'js/screens/takenplanner.js',
   'js/taken.js',
+  'js/speeldag.js',
+  'js/screens/dagcheck.js',
   'js/screens/team.js',
   'js/screens/spelers.js',
   'fonts/nunito-latin-500-normal.woff2',

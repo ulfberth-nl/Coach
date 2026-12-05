@@ -1,5 +1,7 @@
 import { html, useEffect, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
-import { update, activeTeam, uid } from '../store.js';
+import { update, activeTeam, uid, getState } from '../store.js';
+import { dayCandidates } from '../speeldag.js';
+import { DayCheckSheet } from './dagcheck.js';
 import * as M from '../match.js';
 import { Icon, Sheet, Seg, Switch, Confirm, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
 import { TeamChip } from '../teamswitch.js';
@@ -41,7 +43,9 @@ export function gamesOf(team, e) {
   return groupOf(team.schedule, e).map((g) => ({ id: g.id, opponent: g.opponent, time: g.time, home: g.home !== false }));
 }
 const vsLine = (team, g) => (g.home === false ? `${g.opponent || 'Tegenstander'} – ${team.name}` : `${team.name} – ${g.opponent || 'Tegenstander'}`);
-const luikName = (games) => LUIK[games.length + 1] || 'speeldag';
+// naam van de speeldag: het gekozen luik, anders volgens het aantal wedstrijden
+const luikName = (e, games) => LUIK[e.luik] || LUIK[games.length + 1] || 'speeldag';
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const longDate = (iso) => { const s = new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 // Eerstvolgende wedstrijd uit het programma (vandaag of later, nog niet gespeeld)
@@ -57,7 +61,7 @@ export function buildMessage(team, raw) {
   const games = gamesOf(team, raw);
   const names = (ids) => { const n = (ids || []).filter(Boolean).map((id) => firstName(team, id)); return n.length > 1 ? n.slice(0, -1).join(', ') + ' en ' + n[n.length - 1] : n[0] || ''; };
   // *tekst* is vet in WhatsApp
-  const lines = [games ? `*${team.name} · ${luikName(games)}*` : `*${vsLine(team, e)}*`, longDate(e.date)];
+  const lines = [games ? `*${team.name} · ${luikName(e, games)}*` : `*${vsLine(team, e)}*`, longDate(e.date)];
   if (games) { if (e.meet) lines.push('Verzamelen ' + e.meet); }
   else if (e.time || e.meet) lines.push(`${e.time ? 'Aanvang ' + e.time : ''}${e.time && e.meet ? ' · ' : ''}${e.meet ? (e.time ? 'verzamelen ' : 'Verzamelen ') + e.meet : ''}`);
   lines.push(`📍 ${whereOf(e)}${e.field ? ' · ' + e.field : ''}`);
@@ -88,7 +92,7 @@ export function buildTaskOverview(team, entries, season) {
     const e = viewEntry(team, raw);
     const games = gamesOf(team, raw);
     out.push('', games
-      ? `*${short(e.date)} · ${luikName(games)} (${whereOf(e).toLowerCase()})*`
+      ? `*${short(e.date)} · ${luikName(e, games)} (${whereOf(e).toLowerCase()})*`
       : `*${short(e.date)}${e.time ? ' · ' + e.time : ''} · ${e.opponent || 'Tegenstander'} (${whereOf(e).toLowerCase()})*`);
     if (games) out.push(games.map((g) => `${g.time ? g.time + ' ' : ''}${g.opponent || 'Tegenstander'}`).join(' · '));
     if (e.zaalwacht) out.push('🏟️ Zaalwacht');
@@ -126,7 +130,7 @@ export function buildICS(team, entries) {
     const e = viewEntry(team, raw);
     // speeldag: één afspraak voor de hele dag, met de wedstrijden in de omschrijving
     const games = gamesOf(team, raw);
-    const title = games ? `${team.name} ${luikName(games)}: ${games.map((g) => g.opponent || 'Tegenstander').join(', ')}` : vsLine(team, e);
+    const title = games ? `${team.name} ${luikName(e, games)}: ${games.map((g) => g.opponent || 'Tegenstander').join(', ')}` : vsLine(team, e);
     const times = games ? games.map((g) => g.time).filter(Boolean).sort() : [];
     const first = games ? times[0] : e.time, last = games ? times[times.length - 1] : e.time;
     const desc = (games ? games.map((g) => `${g.time ? g.time + ' ' : ''}${vsLine(team, g)}`) : [e.time ? 'Aanvang ' + e.time : '']).concat([e.meet ? 'Verzamelen ' + e.meet : '', e.zaalwacht ? 'Zaalwacht' : '', e.keeperId ? 'Keeper: ' + firstName(team, e.keeperId) : '', coachLine(team, e)])
@@ -223,6 +227,14 @@ export function Seizoen({ state }) {
   // ander seizoen gekozen: begin bij de start van dat seizoen in plaats van vandaag
   const newEntry = () => setEdit(viewEntry(team, { id: null, opponent: '', home: true, date: season === current ? todayISO() : seasonStartDate(season), time: '', meet: '', field: '', season, keeperId: '', absent: [], tasks: {}, custom: false }));
   const [plan, setPlan] = useState(false);
+  // na het opslaan van een wedstrijd: staan er die dag meer wedstrijden? Dan vragen of het een speeldag is
+  const [check, setCheck] = useState(null);
+  const afterSave = (it) => {
+    if (!it || it.group) return;
+    const st = getState();
+    const t = st.teams.find((x) => x.id === team.id);
+    if (t && dayCandidates(t, st.matches, it.date).some((c) => c.date === it.date)) setTimeout(() => setCheck([{ teamId: team.id, date: it.date }]), 450);
+  };
   const openTasks = openCount(team, upcomingOf(team, season, playedIds));
 
   const players = team.players.filter((p) => !p.guest && (data.per[p.id] || p.active !== false));
@@ -233,7 +245,7 @@ export function Seizoen({ state }) {
   const planRow = (e) => {
     const v = viewEntry(team, e);
     const games = gamesOf(team, e);
-    const name = games ? `${luikName(games).charAt(0).toUpperCase() + luikName(games).slice(1)}: ${games.map((g) => g.opponent || 'Tegenstander').join(', ')}` : e.opponent || 'Tegenstander';
+    const name = games ? `${cap(luikName(e, games))}: ${games.map((g) => g.opponent || 'Tegenstander').join(', ')}` : e.opponent || 'Tegenstander';
     const time = games ? games.map((g) => g.time).filter(Boolean).sort()[0] : e.time;
     const slots = tasksOf(v).reduce((a, t) => a + (v.tasks[t.key] || []).length, 0);
     const taskCount = tasksOf(v).reduce((a, t) => a + (v.tasks[t.key] || []).filter(Boolean).length, 0);
@@ -360,7 +372,8 @@ export function Seizoen({ state }) {
 
     ${!team.demo && !team.archived && html`<button type="button" class="link" style="align-self:center" onClick=${() => setPrep(true)}>${seasonTarget(team) === current ? 'Nieuw seizoen instellen' : 'Volgend seizoen voorbereiden'}</button>`}
 
-    ${edit && html`<${ScheduleSheet} team=${team} matches=${state.matches} entry=${edit} onClose=${() => setEdit(null)} />`}
+    ${edit && html`<${ScheduleSheet} team=${team} matches=${state.matches} entry=${edit} onClose=${() => setEdit(null)} onSaved=${afterSave} />`}
+    ${check && !edit && html`<${DayCheckSheet} state=${state} items=${check} onClose=${() => setCheck(null)} />`}
     ${plan && html`<${TakenPlanner} team=${team} matches=${state.matches} season=${season} onClose=${() => setPlan(false)} />`}
     ${prep && html`<${NewSeasonSheet} team=${team} state=${state} onClose=${() => setPrep(false)} />`}
   </main>`;
@@ -394,7 +407,7 @@ export function fairTasks(team, matches, e) {
   return { ...e, tasks: filled.tasks, keeperId };
 }
 
-function ScheduleSheet({ team, matches, entry, onClose }) {
+function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
   const [e, setE] = useState(entry);
   const [confirm, setConfirm] = useState(false);
   const [showText, setShowText] = useState(!!entry.showText);
@@ -428,11 +441,14 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
       delete y.games; delete y.luik;
       return y;
     }
-    const cur = x.games || [{ id: x.id || null, opponent: x.opponent || '', time: x.time || '', home: x.home !== false }];
-    const g = cur.slice(0, n - 1);
+    // het aantal wedstrijden volgt het luik (2, 3 of 4), maar ingevulde wedstrijden blijven staan; zelf aanpassen kan
+    const g = (x.games || [{ id: x.id || null, opponent: x.opponent || '', time: x.time || '', home: x.home !== false }]).slice();
     while (g.length < n - 1) g.push({ id: null, opponent: '', time: '', home: true });
+    while (g.length > n - 1 && !(g[g.length - 1].opponent || '').trim() && !g[g.length - 1].time) g.pop();
     return { ...x, games: g, luik: n, elders: travelOf(x) };
   });
+  const addGame = () => setE((x) => ({ ...x, games: x.games.concat([{ id: null, opponent: '', time: '', home: true }]) }));
+  const dropGame = (i) => setE((x) => ({ ...x, games: x.games.filter((_, j) => j !== i) }));
   const setGame = (i, k, v) => setE((x) => {
     const g = x.games.map((y, j) => (j === i ? { ...y, [k]: v } : y));
     let meet = x.meet;
@@ -463,6 +479,8 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
   const save = (close = true) => {
     const base = { ...e, field: (e.field || '').trim(), season: e.season || seasonOf(e.date) };
     delete base.showText;
+    // andere dag: opnieuw vragen of het een speeldag is
+    if (entry.date !== base.date) delete base.solo;
     let items = [];
     update((d) => {
       const t = activeTeam(d);
@@ -492,6 +510,7 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
       if (it) Object.assign(m, { opponent: it.opponent, date: it.date, time: it.time, field: it.field, meet: it.meet, home: it.home });
     });
     if (close) { toast('Opgeslagen'); onClose(); }
+    if (onSaved) onSaved(items[0]);
     const lead = { ...base, ...items[0] };
     return base.games ? { ...lead, games: items.map((g) => ({ id: g.id, opponent: g.opponent, time: g.time, home: g.home })) } : lead;
   };
@@ -540,8 +559,8 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
     return true;
   };
   return html`<${Sheet} onClose=${() => (keep.current ? save(true) : onClose())} onDismiss=${dismiss} label="Wedstrijd">
-    <span class="h2" style="font-size:22px">${games ? luikName(games).charAt(0).toUpperCase() + luikName(games).slice(1) : e.id ? 'Wedstrijd' : 'Nieuwe wedstrijd'}</span>
-    <${Seg} label="Wedstrijd of speeldag" value=${games ? games.length + 1 : 2} onChange=${setLuik} options=${[[2, 'Wedstrijd'], [3, 'Drieluik'], [4, 'Vierluik'], [5, 'Vijfluik']]} />
+    <span class="h2" style="font-size:22px">${games ? cap(luikName(e, games)) : e.id ? 'Wedstrijd' : 'Nieuwe wedstrijd'}</span>
+    <${Seg} label="Wedstrijd of speeldag" value=${games ? e.luik || games.length + 1 : 2} onChange=${setLuik} options=${[[2, 'Wedstrijd'], [3, 'Drieluik'], [4, 'Vierluik'], [5, 'Vijfluik']]} />
     ${!games && html`<div class="col"><label class="label" for="s-opp">Tegenstander</label><${OpponentInput} id="s-opp" value=${e.opponent || ''} onChange=${(v) => set('opponent', v)} /></div>
       ${(e.opponent || '').trim() && html`<${ShieldColors} name=${e.opponent} />`}`}
     ${!games && !e.zaal && html`<${Seg} label="Thuis of uit" value=${e.home === false ? 'uit' : 'thuis'} onChange=${setHome} options=${[['thuis', 'Thuis'], ['uit', 'Uit']]} />`}
@@ -550,13 +569,15 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
     ${(games || e.zaal) && html`<div class="col"><span class="label">Waar spelen jullie?</span>
       <${Seg} label="Waar" value=${travelOf(e) ? 'elders' : 'eigen'} onChange=${setWhere} options=${e.zaal ? [['eigen', 'Eigen zaal'], ['elders', 'Andere zaal']] : [['eigen', 'Eigen club'], ['elders', 'Andere club']]} /></div>`}
     ${games && games.map((g, i) => html`<div class="taskblock" key=${'g' + i}>
-      <span class="t" style="font-weight:800">Wedstrijd ${i + 1}</span>
+      <div class="between"><span class="t" style="font-weight:800">Wedstrijd ${i + 1}</span>
+        ${games.length > 2 && html`<button type="button" class="link" style="min-height:32px" onClick=${() => dropGame(i)}>Weghalen</button>`}</div>
       <div class="row">
         <div class="col" style="width:118px"><label class="label" for=${'g-time' + i}>Aanvang</label><input id=${'g-time' + i} type="time" class="input" value=${g.time || ''} onInput=${(ev) => setGame(i, 'time', ev.target.value)} onChange=${(ev) => setGame(i, 'time', ev.target.value)} /></div>
         <div class="col grow" style="min-width:0"><label class="label" for=${'g-opp' + i}>Tegenstander</label><${OpponentInput} id=${'g-opp' + i} value=${g.opponent || ''} onChange=${(v) => setGame(i, 'opponent', v)} /></div>
       </div>
       <${Seg} small label=${'Wedstrijd ' + (i + 1) + ': thuisteam of uitteam'} value=${g.home === false ? 'uit' : 'thuis'} onChange=${(v) => setGame(i, 'home', v === 'thuis')} options=${[['thuis', 'Thuisteam'], ['uit', 'Uitteam']]} />
     </div>`)}
+    ${games && games.length < 4 && html`<button type="button" class="addtile" style="min-height:44px;margin-top:0" onClick=${addGame}><${Icon} name="plus" size=${18} /> Wedstrijd toevoegen aan deze dag</button>`}
     <div class="col"><label class="label" for="s-season">Seizoen</label>
       <select id="s-season" class="input" value=${e.season || seasonOf(e.date)} onChange=${(ev) => set('season', ev.target.value)}>
         ${[-1, 0, 1].map((n) => shiftSeason(seasonOf(todayISO()), n)).concat(e.season ? [e.season] : []).filter((v, i, a) => a.indexOf(v) === i).sort().map((s) => html`<option value=${s}>${seasonLabel(s)}</option>`)}

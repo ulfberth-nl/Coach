@@ -10,6 +10,9 @@ import { Team, Instellingen, APP_VERSION } from './screens/team.js';
 import { Spelers } from './screens/spelers.js';
 import { Splash, splashDue, markSplashSeen } from './splash.js';
 import { NewsSheet, NEWS, newsDue, markNewsSeen, cmpV } from './news.js';
+import { dayCandidates } from './speeldag.js';
+import { DayCheckSheet } from './screens/dagcheck.js';
+import { todayISO } from './season.js';
 import { getState } from './store.js';
 
 // Soort overgang: tussen tabbladen schuift het scherm in de richting van het tabblad;
@@ -92,6 +95,25 @@ function App() {
     const t = setTimeout(() => setNews(due), 700);
     return () => clearTimeout(t);
   }, [terms, splash, liveNow]);
+  // één keer per dag: staan er dagen met meer losse wedstrijden in het programma? Vraag of het een speeldag is
+  // (handig na een update: wedstrijden die al waren ingevoerd). Niet over Goed om te weten, de quote, nieuws of een lopende wedstrijd heen.
+  const [dayCheck, setDayCheck] = useState(null);
+  const [wake, setWake] = useState(0);
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === 'visible') setWake((w) => w + 1); };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+  useEffect(() => {
+    if (terms || splash || liveNow || news || dayCheck) return undefined;
+    if (devicePrefs().dayCheck === todayISO()) return undefined;
+    const st = getState();
+    const items = [];
+    for (const t of st.teams || []) if (!t.archived) for (const c of dayCandidates(t, st.matches)) items.push({ teamId: t.id, date: c.date });
+    if (!items.length) return undefined;
+    const tm = setTimeout(() => { setDevicePref('dayCheck', todayISO()); setDayCheck(items); }, 900);
+    return () => clearTimeout(tm);
+  }, [terms, splash, liveNow, news, wake]);
   useEffect(() => {
     const open = () => setNews(NEWS.filter((n) => cmpV(n.v, APP_VERSION) <= 0).slice(0, 3)); // Instellingen → Wat is er nieuw
     window.addEventListener('spabo-news', open);
@@ -117,6 +139,7 @@ function App() {
     ${terms && html`<${TermsSheet} onDone=${() => { setDevicePref('seenTerms', true); markNewsSeen(APP_VERSION); markSplashSeen(); setTerms(false); }} />`}
     ${news && !terms && !splash && html`<${NewsSheet} list=${news} version=${APP_VERSION} onClose=${() => { markNewsSeen(APP_VERSION); setNews(null); }} />`}
     ${splash && !terms && html`<${Splash} onDone=${() => setSplash(false)} />`}
+    ${dayCheck && !terms && !splash && !news && html`<${DayCheckSheet} state=${state} items=${dayCheck} onClose=${() => setDayCheck(null)} />`}
   `;
 }
 

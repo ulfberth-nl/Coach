@@ -180,7 +180,7 @@ export function TakenPlanner({ team, matches, season, onClose }) {
       const info = [games ? games.map((g) => `${g.time ? g.time + ' ' : ''}${g.opponent || 'Tegenstander'}`).join(' · ') : '', e.zaalwacht ? '🏟️ zaalwacht' : '', e.clubtaken ? '☕ bardienst' : '', e.backupCoach ? '📋 backup coach: ' + (co.length ? co.map(nameOf).join(', ') : 'gezocht') : '',
         absent.length ? 'afgemeld: ' + absent.map(nameOf).join(', ') : '', (e.noDrive || []).length && tasksOf(e).some((t) => t.key === 'rijden') ? 'rijdt niet: ' + e.noDrive.map(nameOf).join(', ') : ''].filter(Boolean);
       return html`<div class="tp-match" key=${e.id}>
-        <div class="tp-head"><b>${short(e.date)}${!games && e.time ? ' · ' + e.time : ''}</b><span class="tp-opp">${games ? cap(LUIK[games.length + 1] || 'speeldag') : e.opponent || 'Tegenstander'}</span><span class="small">${whereOf(e).toLowerCase()}</span></div>
+        <div class="tp-head"><b>${short(e.date)}${!games && e.time ? ' · ' + e.time : ''}</b><span class="tp-opp">${games ? cap(LUIK[e.luik] || LUIK[games.length + 1] || 'speeldag') : e.opponent || 'Tegenstander'}</span><span class="small">${whereOf(e).toLowerCase()}</span></div>
         ${info.length > 0 && html`<span class="small">${info.join(' · ')}</span>`}
         ${slots.map(({ t, i, id }) => {
           const on = sel && sel.id === e.id && sel.key === t.key && sel.i === i;
