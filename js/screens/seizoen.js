@@ -34,6 +34,19 @@ export function setZaalwacht(e, on) {
   if (on) for (const t of ZAAL_TASKS) if (!(tasks[t.key] || []).length) tasks[t.key] = [''];
   return { ...e, zaalwacht: !!on, tasks };
 }
+// Backup coach (wens Raymond, v0.44.5): per wedstrijd aan te zetten als de vaste coaches er niet zijn; 1 of 2 ouders.
+// Uitzetten bewaart de keuze (weer aan = terug), maar dan staat hij nergens en telt hij niet mee.
+export const coachesOf = (e) => (e && e.backupCoach ? (e.coaches || []).filter(Boolean) : []);
+export function setBackupCoach(e, on) {
+  const coaches = (e.coaches || []).slice(0, 2);
+  return { ...e, backupCoach: !!on, coaches: on && !coaches.length ? [''] : coaches };
+}
+// regel voor bericht, overzicht en agenda; aan maar nog niemand gekozen = gezocht
+const coachLine = (team, e, sep = ', ') => {
+  if (!e.backupCoach) return '';
+  const n = coachesOf(e).map((id) => firstName(team, id));
+  return n.length ? 'Backup coach: ' + (n.length > 1 ? n.join(sep) : n[0]) : 'Backup coach gezocht';
+};
 // voornaam, of de volledige naam als een andere speler dezelfde voornaam heeft
 const firstName = (team, id) => {
   const p = team.players.find((x) => x.id === id);
@@ -61,6 +74,7 @@ export function buildMessage(team, e) {
   lines.push(`📍 ${e.home === false ? 'Uit' : 'Thuis'}${e.field ? ' · ' + e.field : ''}`);
   if (e.zaalwacht) lines.push('🏟️ Wij hebben zaalwacht');
   if (e.keeperId) lines.push(`🧤 Keeper: ${firstName(team, e.keeperId)}`);
+  if (e.backupCoach) lines.push('📋 ' + coachLine(team, e, ' en '));
   if ((e.absent || []).length) lines.push(`🙋 Afgemeld: ${names(e.absent)}`);
   const tasks = tasksOf(e).filter((t) => (e.tasks && e.tasks[t.key] || []).filter(Boolean).length);
   if (tasks.length) {
@@ -80,6 +94,7 @@ export function buildTaskOverview(team, entries, season) {
     out.push('', `*${short(e.date)}${e.time ? ' · ' + e.time : ''} · ${e.opponent || 'Tegenstander'} (${e.home === false ? 'uit' : 'thuis'})*`);
     if (e.zaalwacht) out.push('🏟️ Zaalwacht');
     if (e.keeperId) out.push(`🧤 Keeper: ${firstName(team, e.keeperId)}`);
+    if (e.backupCoach) out.push('📋 ' + coachLine(team, e));
     for (const t of tasksOf(e)) { const l = list(e.tasks && e.tasks[t.key]); if (l) out.push(`${t.emoji} ${t.label}: ${l}`); }
   }
   out.push('', 'Kun je niet? Ruil zelf en laat het even weten 🙏');
@@ -97,7 +112,7 @@ export function buildICS(team, entries) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SpaBo Coach//NL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + esc('Hockey ' + team.name)];
   for (const e of entries) {
     const title = e.home === false ? `${e.opponent || 'Tegenstander'} – ${team.name}` : `${team.name} – ${e.opponent || 'Tegenstander'}`;
-    const desc = [e.time ? 'Aanvang ' + e.time : '', e.meet ? 'Verzamelen ' + e.meet : '', e.zaalwacht ? 'Zaalwacht' : '', e.keeperId ? 'Keeper: ' + firstName(team, e.keeperId) : '']
+    const desc = [e.time ? 'Aanvang ' + e.time : '', e.meet ? 'Verzamelen ' + e.meet : '', e.zaalwacht ? 'Zaalwacht' : '', e.keeperId ? 'Keeper: ' + firstName(team, e.keeperId) : '', coachLine(team, e)]
       .concat(tasksOf(e).map((t) => { const l = ((e.tasks && e.tasks[t.key]) || []).filter(Boolean).map((id) => firstName(team, id)).join(', '); return l ? `${t.label}: ${l}` : ''; })).filter(Boolean).join('\n');
     lines.push('BEGIN:VEVENT', 'UID:' + e.id + '@spabo-coach', 'DTSTAMP:' + stamp);
     const start = e.meet || e.time;
@@ -199,7 +214,7 @@ export function Seizoen({ state }) {
       ${dateBadge(e.date)}
       <button type="button" class="mmain" onClick=${() => setEdit({ ...e, tasks: { ...(e.tasks || {}) } })}>
         <span class="mname"><${OppBadge} name=${e.opponent} size=${22} /> ${e.opponent || 'Tegenstander'}</span>
-        <span class="msub">${e.home === false ? 'Uit' : 'Thuis'}${e.time ? ' · ' + e.time : ''}${e.field ? ' · ' + e.field : ''}${e.zaalwacht ? ' · zaalwacht' : ''}${e.date < today ? ' · niet gespeeld' : taskCount ? ` · ${taskCount} taken` : ' · taken nog open'}</span>
+        <span class="msub">${e.home === false ? 'Uit' : 'Thuis'}${e.time ? ' · ' + e.time : ''}${e.field ? ' · ' + e.field : ''}${e.zaalwacht ? ' · zaalwacht' : ''}${e.backupCoach ? ' · backup coach' : ''}${e.date < today ? ' · niet gespeeld' : taskCount ? ` · ${taskCount} taken` : ' · taken nog open'}</span>
       </button>
       <button type="button" class="iconbtn" aria-label="Bericht kopiëren" onClick=${() => copyText(buildMessage(team, e)).then((ok) => { if (!ok) setEdit({ ...e, tasks: { ...(e.tasks || {}) }, showText: true }); })}><${Icon} name="copy" size=${20} /></button>
     </div>`;
@@ -340,13 +355,13 @@ export function taskCounts(team, e, key) {
   return c;
 }
 // lege plekken eerlijk vullen: keeper (als die nog niet gekozen is), dan elke taak; één taak per ouder per wedstrijd,
-// ouders van afgemelde spelers krijgen geen taak
+// ouders van afgemelde spelers krijgen geen taak; een backup coach kies je zelf en krijgt er geen taak bij
 export function fairTasks(team, matches, e) {
   const active = team.players.filter((p) => p.active !== false);
   const absent = e.absent || [];
   const tasks = { ...(e.tasks || {}) };
   const own = tasksOf(e);
-  const used = new Set(own.flatMap((t) => tasks[t.key] || []).filter(Boolean).concat(absent));
+  const used = new Set(own.flatMap((t) => tasks[t.key] || []).filter(Boolean).concat(absent, coachesOf(e)));
   let keeperId = e.keeperId;
   if (team.keeper && !keeperId) {
     const kc = keeperCounts(team, matches, e);
@@ -384,6 +399,8 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
     return { ...x, tasks: { ...(x.tasks || {}), [key]: cur } };
   });
   const absent = e.absent || [];
+  const coaches = e.coaches || [];
+  const setCoaches = (fn) => setE((x) => ({ ...x, coaches: fn((x.coaches || []).slice()) }));
   const toggleAbsent = (id) => setE((x) => { const a = x.absent || []; return { ...x, absent: a.indexOf(id) !== -1 ? a.filter((y) => y !== id) : a.concat([id]), keeperId: x.keeperId === id ? '' : x.keeperId }; });
   const keeperCount = keeperCounts(team, matches, e);
   const onDate = (ev) => { const v = ev.target.value; setE((x) => (x.date === v ? x : { ...x, date: v, season: !x.season || x.season === seasonOf(x.date) ? seasonOf(v) : x.season })); };
@@ -463,6 +480,18 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
         ${active.filter((p) => absent.indexOf(p.id) === -1).map((p) => html`<option value=${p.id}>${p.nick || p.name} · ${keeperCount[p.id] || 0}× dit seizoen</option>`)}
       </select>
     </div>`}
+    <div class="taskblock">
+      <div class="between" style="gap:12px">
+        <span class="col" style="gap:1px"><span class="t" style="font-weight:800">📋 Backup coach</span><span class="small">${e.backupCoach ? 'Een of twee ouders vallen in als coach.' : 'Zijn de coaches er niet? Zet een of twee ouders in die invallen.'}</span></span>
+        <${Switch} label="Backup coach" on=${!!e.backupCoach} onChange=${(v) => setE((x) => setBackupCoach(x, v))} />
+      </div>
+      ${e.backupCoach && html`<div class="between"><span class="small">Aantal</span>
+        <div style="width:120px"><${Seg} small label="Aantal backup coaches" value=${coaches.length} onChange=${(n) => setCoaches((c) => { c = c.slice(0, n); while (c.length < n) c.push(''); return c; })} options=${[[1, '1'], [2, '2']]} /></div></div>
+        ${coaches.map((id, i) => html`<select class="input" style="height:44px" aria-label=${'Backup coach ' + (i + 1)} value=${id || ''} onChange=${(ev) => setCoaches((c) => { c[i] = ev.target.value; return c; })}>
+          <option value="">Ouder van…</option>
+          ${active.map((p) => html`<option value=${p.id}>${p.name || p.nick}</option>`)}
+        </select>`)}`}
+    </div>
     <div class="between"><span class="h2">Taken voor ouders</span><button type="button" class="link" onClick=${fairFill}>Eerlijk verdelen</button></div>
     ${TASKS.map((t) => taskBlock(t))}
     ${(team.type === 'zaal' || e.zaalwacht) && html`<div class="taskblock">

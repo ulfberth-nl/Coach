@@ -1,7 +1,7 @@
-// Run: node tests/taken.test.mjs  (taken voor ouders, met zaalwacht: scorebord en gastheer/-vrouw)
+// Run: node tests/taken.test.mjs  (taken voor ouders, met zaalwacht: scorebord en gastheer/-vrouw; backup coach)
 import assert from 'node:assert/strict';
 import { demoTeam } from '../js/store.js';
-import { tasksOf, setZaalwacht, fairTasks, taskCounts, buildMessage, buildTaskOverview, buildICS, ZAAL_TASKS } from '../js/screens/seizoen.js';
+import { tasksOf, setZaalwacht, fairTasks, taskCounts, buildMessage, buildTaskOverview, buildICS, ZAAL_TASKS, coachesOf, setBackupCoach } from '../js/screens/seizoen.js';
 
 const team = demoTeam('demo');
 team.type = 'zaal';
@@ -61,5 +61,33 @@ assert.ok(!/Scorebord/.test(buildTaskOverview(team, [off], '2026')));
 assert.ok(!/Scorebord/.test(buildICS(team, [off])));
 assert.equal(setZaalwacht(off, true).tasks.scorebord[0], f.tasks.scorebord[0], 'weer aan: de naam is terug');
 assert.equal(ZAAL_TASKS.length, 2);
+
+// backup coach: aan = één leeg veld; nog niemand gekozen = 'gezocht' in bericht, overzicht en agenda
+let c = setBackupCoach(entry('c'), true);
+assert.equal(c.backupCoach, true);
+assert.deepEqual(c.coaches, ['']);
+assert.deepEqual(coachesOf(c), []);
+assert.match(buildMessage(team, c), /📋 Backup coach gezocht/);
+assert.match(buildTaskOverview(team, [c], '2026'), /📋 Backup coach gezocht/);
+assert.match(buildICS(team, [c]).replace(/\r\n /g, ''), /Backup coach gezocht/);
+// twee coaches gekozen: allebei in het bericht, en eerlijk verdelen geeft ze geen taak erbij
+c = { ...c, coaches: [ids[4], ids[5]], tasks: { fluiten: ['', ''], fruit: [''], bar: ['', ''] } };
+const cm = buildMessage(team, c);
+assert.ok(cm.includes(`📋 Backup coach: ${name(ids[4])} en ${name(ids[5])}`), cm);
+assert.ok(buildTaskOverview(team, [c], '2026').includes(`📋 Backup coach: ${name(ids[4])}, ${name(ids[5])}`));
+const cf = fairTasks(team, [], c);
+const cfilled = tasksOf(cf).flatMap((t) => cf.tasks[t.key]);
+assert.ok(cfilled.every(Boolean), 'taken gevuld');
+assert.ok(!cfilled.includes(ids[4]) && !cfilled.includes(ids[5]), 'backup coach krijgt geen taak erbij');
+assert.deepEqual(cf.coaches, [ids[4], ids[5]], 'eerlijk verdelen laat de coaches staan');
+// geen schakelaar aan: niets in het bericht
+assert.ok(!/Backup coach/.test(buildMessage(team, entry('d'))));
+// uit: weg uit bericht en agenda, keuze bewaard, telt niet mee bij eerlijk verdelen; weer aan = terug
+const coff = setBackupCoach(c, false);
+assert.deepEqual(coff.coaches, [ids[4], ids[5]]);
+assert.ok(!/Backup coach/.test(buildMessage(team, coff)));
+assert.ok(!/Backup coach/.test(buildICS(team, [coff])));
+assert.deepEqual(coachesOf(coff), []);
+assert.deepEqual(setBackupCoach(coff, true).coaches, [ids[4], ids[5]]);
 
 console.log('Takentest geslaagd');
