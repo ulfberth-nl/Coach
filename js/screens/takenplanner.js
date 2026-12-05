@@ -1,30 +1,32 @@
 import { html, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam } from '../store.js';
 import { Icon, Sheet, Seg, Confirm, toast } from '../ui.js';
-import { TASKS, ZAAL_TASKS, tasksOf, coachesOf, needsOf, viewEntry, upcomingOf, planSeason, taskTally, openCount, swapOptions, swapSlots, assignSlot, skipOf } from '../taken.js';
+import { ALL_TASKS, COACH_OK, taskByKey, tasksOf, coachesOf, needsOf, viewEntry, upcomingOf, planSeason, taskTally, openCount, swapOptions, swapSlots, assignSlot, skipOf, coachKidsOf } from '../taken.js';
 import { buildTaskOverview, copyText } from './seizoen.js';
 
-// Takenplanner (wens Raymond, v0.44.6): alle taken voor ouders van de komende wedstrijden in één overzicht,
-// in één keer eerlijk verdelen, ruilen in twee tikken en het overzicht voor de groepsapp kopiëren.
+// Takenplanner (wens Raymond, v0.44.6, indeling per soort wedstrijd v0.44.7): alle taken voor ouders van de komende
+// wedstrijden in één overzicht, in één keer eerlijk verdelen, ruilen in twee tikken en het overzicht voor de groepsapp.
 // Taken voor ouders is een vervelend stuk van het coachen: dit moet het makkelijk maken.
 export function TakenPlanner({ team, matches, season, onClose }) {
   const played = new Set(matches.filter((m) => m.teamId === team.id && m.finished && m.scheduleId).map((m) => m.scheduleId));
   const entries = upcomingOf(team, season, played).map((e) => viewEntry(team, e));
   const players = team.players.filter((p) => !p.guest && p.active !== false);
   const nameOf = (id) => { const p = team.players.find((x) => x.id === id); return p ? p.nick || p.name : '?'; };
-  const zaal = team.type === 'zaal' || entries.some((e) => e.zaalwacht);
-  const tasks = zaal ? TASKS.concat(ZAAL_TASKS) : TASKS;
+  const coachKids = coachKidsOf(team);
   const needs = needsOf(team);
   const open = openCount(team, entries);
   const tally = taskTally(team, season);
   const [needsOpen, setNeedsOpen] = useState(false);
-  const [side, setSide] = useState('thuis');
+  const [kind, setKind] = useState(team.type === 'zaal' ? 'zaal' : 'veld');
   const [whoOpen, setWhoOpen] = useState(false);
   const [sel, setSel] = useState(null);
   const [fresh, setFresh] = useState(false);
   const [text, setText] = useState(null);
+  // welke taken spelen bij dit team (voor Wie doet wat): zaaltaken alleen als er zaal is
+  const zaalToo = team.type === 'zaal' || entries.some((e) => e.zaal);
+  const known = ALL_TASKS.filter((t) => zaalToo || (t.key !== 'scorebord' && t.key !== 'gastheer'));
 
-  const setNeed = (key, n) => update((d) => { const t = activeTeam(d); const cur = needsOf(t); cur[side][key] = n; t.taskNeeds = cur; });
+  const setNeed = (group, key, n) => update((d) => { const t = activeTeam(d); const cur = needsOf(t); cur[group][key] = n; t.taskNeeds = { veld: cur.veld, zaal: cur.zaal, club: cur.club }; });
   const toggleSkip = (key, id) => update((d) => {
     const t = activeTeam(d);
     const sk = { ...(t.taskSkip || {}) };
@@ -32,6 +34,7 @@ export function TakenPlanner({ team, matches, season, onClose }) {
     sk[key] = a.indexOf(id) !== -1 ? a.filter((x) => x !== id) : a.concat([id]);
     t.taskSkip = sk;
   });
+  const toggleCoach = (id) => update((d) => { const t = activeTeam(d); const a = t.taskCoaches || []; t.taskCoaches = a.indexOf(id) !== -1 ? a.filter((x) => x !== id) : a.concat([id]); });
   const distribute = (again = false) => {
     let after = 0;
     update((d) => {
@@ -60,11 +63,24 @@ export function TakenPlanner({ team, matches, season, onClose }) {
 
   const short = (iso) => { const s = new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', ''); return s.charAt(0).toUpperCase() + s.slice(1); };
   const day = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }).replace('.', '');
-  const taskOf = (key) => tasks.concat(TASKS).find((t) => t.key === key) || { emoji: '', short: key };
-  const needSummary = (s) => TASKS.filter((t) => needs[s][t.key]).map((t) => (needs[s][t.key] > 1 ? needs[s][t.key] + '× ' : '') + t.short).join(', ') || 'geen taken';
-  const skipSummary = tasks.filter((t) => skipOf(team, t.key).length).map((t) => `${t.label}: ${players.filter((p) => skipOf(team, t.key).indexOf(p.id) === -1).length} van ${players.length}`).join(' · ');
-  const counts = players.map((p) => tally[p.id] || 0);
-  const lo = Math.min(...counts), hi = Math.max(...counts);
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const counts = players.filter((p) => coachKids.indexOf(p.id) === -1).map((p) => tally[p.id] || 0);
+  const lo = counts.length ? Math.min(...counts) : 0, hi = counts.length ? Math.max(...counts) : 0;
+  const anyTally = players.some((p) => tally[p.id]);
+
+  // samenvatting en instellingen van Taken dit seizoen
+  const nf = (n) => (n > 1 ? n + ' fluiters' : '1 fluiter');
+  const summary = (team.type === 'zaal'
+    ? `Zaal: fruit · zaalwacht ${nf(needs.zaal.fluiten)}, scorebord, gastheer/-vrouw${needs.zaal.rijden ? ' · uit ' + needs.zaal.rijden + ' rijders' : ''}`
+    : `Veld: fruit · thuis ${nf(needs.veld.fluitenThuis)} · uit ${nf(needs.veld.fluitenUit)}${needs.veld.rijden ? ', ' + needs.veld.rijden + ' rijders' : ''}`)
+    + ` · club: wedstrijdtafel, bardienst ${needs.club.bar}`;
+  const opts = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, from + i === 0 ? 'Geen' : String(from + i)]);
+  const row = (t, group, key, from, to) => html`<div class="between" key=${group + key}><span class="t" style="font-weight:700">${t.emoji} ${t.label}</span>
+    <div style="width:${(to - from + 1) * 52 + 12}px"><${Seg} small label=${t.label + ' ' + group + ' ' + key} value=${needs[group][key] || 0} onChange=${(v) => setNeed(group, key, v)} options=${opts(from, to)} /></div></div>`;
+  const rideRow = (group) => html`<div class="col" style="gap:6px"><span class="t" style="font-weight:700">🚗 Rijden</span>
+    <${Seg} small label=${'Rijden bij uit ' + group} value=${needs[group].rijden || 0} onChange=${(v) => setNeed(group, 'rijden', v)} options=${opts(0, 4)} /></div>`;
+  const sec = (title, note) => html`<div class="col" style="gap:1px;margin-top:4px"><span class="label">${title}</span>${note && html`<span class="small">${note}</span>`}</div>`;
+  const fixed = (keys) => html`<span class="small">${keys.map((k) => taskByKey(k).emoji + ' ' + taskByKey(k).short).join(' · ')}: 1</span>`;
 
   // keuzepaneel onder een plek: wie neemt het over, of met wie is er geruild
   const panel = (e, t, i, from) => {
@@ -79,7 +95,7 @@ export function TakenPlanner({ team, matches, season, onClose }) {
         <span class="tp-cname">${p.nick || p.name}<span class="small">${tally[p.id] || 0}×</span></span>
         <span class="wrap">
           ${o.take && html`<button type="button" class="chip tp-chip" onClick=${() => change((sch) => assignSlot(sch, s, p.id), from ? `${p.nick || p.name} neemt het over` : `${p.nick || p.name} ingedeeld`)}>${from ? 'Neemt over' : 'Kies'}</button>`}
-          ${o.swaps.map((b) => { const x = entries.find((y) => y.id === b.id); const tb = taskOf(b.key); return html`<button type="button" class="chip tp-chip" aria-label=${'Ruilen met ' + tb.short + ' ' + day(x.date)} onClick=${() => change((sch) => swapSlots(sch, s, b), `Geruild: ${nameOf(from)} ↔ ${p.nick || p.name}`)}>↔ ${tb.emoji} ${b.id === e.id ? tb.short : day(x.date)}</button>`; })}
+          ${o.swaps.map((b) => { const x = entries.find((y) => y.id === b.id); const tb = taskByKey(b.key); return html`<button type="button" class="chip tp-chip" aria-label=${'Ruilen met ' + tb.short + ' ' + day(x.date)} onClick=${() => change((sch) => swapSlots(sch, s, b), `Geruild: ${nameOf(from)} ↔ ${p.nick || p.name}`)}>↔ ${tb.emoji} ${b.id === e.id ? tb.short : day(x.date)}</button>`; })}
         </span>
       </div>`)}
       ${!rows.length && html`<span class="small">Niemand is vrij voor deze taak.</span>`}
@@ -98,26 +114,46 @@ export function TakenPlanner({ team, matches, season, onClose }) {
 
     <div class="taskblock">
       <button type="button" class="tp-fold" aria-expanded=${needsOpen ? 'true' : 'false'} onClick=${() => setNeedsOpen(!needsOpen)}>
-        <span class="col" style="gap:1px;text-align:left"><span class="t" style="font-weight:800">Nodig per wedstrijd</span>
-          <span class="small">Thuis: ${needSummary('thuis')} · uit: ${needSummary('uit')}</span></span>
+        <span class="col" style="gap:1px;text-align:left"><span class="t" style="font-weight:800">Taken dit seizoen</span>
+          <span class="small">${summary}</span></span>
         <span class=${'tp-chev' + (needsOpen ? ' open' : '')}><${Icon} name="chev" size=${16} /></span>
       </button>
-      ${needsOpen && html`<${Seg} label="Thuis of uit" value=${side} onChange=${setSide} options=${[['thuis', 'Thuis'], ['uit', 'Uit']]} />
-        ${TASKS.map((t) => html`<div class="between" key=${t.key}><span class="t" style="font-weight:700">${t.emoji} ${t.label}</span>
-          <div style="width:${t.max > 1 ? 170 : 120}px"><${Seg} small label=${t.label + ' ' + side} value=${needs[side][t.key] || 0} onChange=${(v) => setNeed(t.key, v)} options=${[[0, 'Geen'], [1, '1']].concat(t.max > 1 ? [[2, '2']] : [])} /></div></div>`)}
-        <span class="small">Geldt voor wedstrijden waar nog niemand is ingevuld. Afwijken kan per wedstrijd.${zaal ? ' Zaalwacht zet je per wedstrijd aan; dan komen scorebord en gastheer/-vrouw erbij.' : ''}</span>`}
+      ${needsOpen && html`<${Seg} label="Veld of zaal" value=${kind} onChange=${setKind} options=${[['veld', 'Veld'], ['zaal', 'Zaal']]} />
+        ${sec('Teamtaken · elke wedstrijd', 'Invalcoach zet je per wedstrijd aan met Backup coach.')}
+        ${fixed(['fruit'])}
+        ${kind === 'veld' && html`
+          ${sec('Thuis')}
+          ${row(taskByKey('fluiten'), 'veld', 'fluitenThuis', 1, 2)}
+          ${sec('Uit')}
+          ${row(taskByKey('fluiten'), 'veld', 'fluitenUit', 1, 2)}
+          ${rideRow('veld')}`}
+        ${kind === 'zaal' && html`
+          ${sec('Zaalwacht · als die aan staat', 'Thuis of uit maakt niet uit.')}
+          ${row(taskByKey('fluiten'), 'zaal', 'fluiten', 1, 2)}
+          ${fixed(['scorebord', 'gastheer'])}
+          ${sec('Uit')}
+          ${rideRow('zaal')}`}
+        ${sec('Clubtaken · als je ze bij de wedstrijd aanzet')}
+        ${fixed(['tafel'])}
+        ${row(taskByKey('bar'), 'club', 'bar', 1, 2)}
+        <span class="small">Rijden: eerst de vaste coaches, de invalcoaches en de fluiters van die wedstrijd, dan andere ouders. Geldt voor wedstrijden waar nog niemand is ingevuld; afwijken kan per wedstrijd.</span>`}
     </div>
 
     <div class="taskblock">
       <button type="button" class="tp-fold" aria-expanded=${whoOpen ? 'true' : 'false'} onClick=${() => setWhoOpen(!whoOpen)}>
         <span class="col" style="gap:1px;text-align:left"><span class="t" style="font-weight:800">Wie doet wat</span>
-          <span class="small">${skipSummary || 'Iedereen doet alles'}</span></span>
+          <span class="small">${[coachKids.length ? `Vaste coaches: ${coachKids.map(nameOf).join(', ')}` : '', ...known.filter((t) => ((team.taskSkip || {})[t.key] || []).length).map((t) => `${t.label}: ${players.filter((p) => skipOf(team, t.key).indexOf(p.id) === -1).length} van ${players.length}`)].filter(Boolean).join(' · ') || 'Iedereen doet alles'}</span></span>
         <span class=${'tp-chev' + (whoOpen ? ' open' : '')}><${Icon} name="chev" size=${16} /></span>
       </button>
-      ${whoOpen && html`<span class="small">Tik een naam uit als die ouder een taak niet doet, bijvoorbeeld niet fluiten. Verdelen houdt daar rekening mee.</span>
-        ${tasks.map((t) => html`<div class="col" style="gap:6px" key=${t.key}>
+      ${whoOpen && html`<div class="col" style="gap:6px">
+          <span class="label">📋 Vaste coaches</span>
+          <span class="small">Tik het kind van elke vaste coach. Coaches rijden als eerste en doen verder alleen fruit.</span>
+          <div class="wrap">${players.map((p) => html`<button type="button" class="chip" aria-pressed=${coachKids.indexOf(p.id) !== -1 ? 'true' : 'false'} onClick=${() => toggleCoach(p.id)}>${p.nick || p.name}</button>`)}</div>
+        </div>
+        <span class="small" style="margin-top:6px">Per taak: tik een naam uit als die ouder het niet doet, bijvoorbeeld niet fluiten of geen auto. Verdelen houdt daar rekening mee.</span>
+        ${known.map((t) => html`<div class="col" style="gap:6px" key=${t.key}>
           <span class="label">${t.emoji} ${t.label}</span>
-          <div class="wrap">${players.map((p) => html`<button type="button" class="chip" aria-pressed=${skipOf(team, t.key).indexOf(p.id) === -1 ? 'true' : 'false'} onClick=${() => toggleSkip(t.key, p.id)}>${p.nick || p.name}</button>`)}</div>
+          <div class="wrap">${players.map((p) => { const coach = coachKids.indexOf(p.id) !== -1 && COACH_OK.indexOf(t.key) === -1; return html`<button type="button" class="chip" disabled=${coach} aria-pressed=${skipOf(team, t.key).indexOf(p.id) === -1 ? 'true' : 'false'} onClick=${() => toggleSkip(t.key, p.id)}>${p.nick || p.name}${coach ? ' · coach' : ''}</button>`; })}</div>
         </div>`)}`}
     </div>
 
@@ -131,24 +167,26 @@ export function TakenPlanner({ team, matches, season, onClose }) {
     ${text && html`<textarea class="input" style="height:180px;padding:10px;font-size:14px;font-weight:600" readonly value=${text} onFocus=${(ev) => ev.target.select()}></textarea>
       <span class="small">Kopiëren lukte niet automatisch: houd de tekst vast en kies Kopieer.</span>`}
 
-    ${hi > 0 && html`<div class="col" style="gap:6px">
-      <span class="label">Dit seizoen: ${lo === hi ? `iedereen ${hi} ${hi === 1 ? 'taak' : 'taken'}` : `${lo} tot ${hi} taken per gezin`}</span>
-      <div class="wrap">${players.map((p) => html`<span class="tp-count">${p.nick || p.name} <b>${tally[p.id] || 0}</b></span>`)}</div>
+    ${anyTally && html`<div class="col" style="gap:6px">
+      <span class="label">Dit seizoen: ${lo === hi ? `iedereen ${hi} ${hi === 1 ? 'taak' : 'taken'}` : `${lo} tot ${hi} taken per gezin`}${coachKids.length ? ' (coaches niet meegeteld)' : ''}</span>
+      <div class="wrap">${players.map((p) => html`<span class="tp-count">${p.nick || p.name}${coachKids.indexOf(p.id) !== -1 ? ' · coach' : ''} <b>${tally[p.id] || 0}</b></span>`)}</div>
     </div>`}
 
     ${entries.map((e) => {
       const slots = tasksOf(e).flatMap((t) => (e.tasks[t.key] || []).map((id, i) => ({ t, i, id })));
       const absent = e.absent || [];
       const co = coachesOf(e);
+      const info = [e.zaalwacht ? '🏟️ zaalwacht' : '', e.clubtaken ? '🏠 clubtaken' : '', e.backupCoach ? '📋 backup coach: ' + (co.length ? co.map(nameOf).join(', ') : 'gezocht') : '',
+        absent.length ? 'afgemeld: ' + absent.map(nameOf).join(', ') : '', (e.noDrive || []).length && e.home === false ? 'rijdt niet: ' + e.noDrive.map(nameOf).join(', ') : ''].filter(Boolean);
       return html`<div class="tp-match" key=${e.id}>
-        <div class="tp-head"><b>${short(e.date)}${e.time ? ' · ' + e.time : ''}</b><span class="tp-opp">${e.opponent || 'Tegenstander'}</span><span class="small">${e.home === false ? 'uit' : 'thuis'}</span></div>
-        ${(e.zaalwacht || e.backupCoach || absent.length > 0) && html`<span class="small">${[e.zaalwacht ? '🏟️ zaalwacht' : '', e.backupCoach ? '📋 backup coach: ' + (co.length ? co.map(nameOf).join(', ') : 'gezocht') : '', absent.length ? 'afgemeld: ' + absent.map(nameOf).join(', ') : ''].filter(Boolean).join(' · ')}</span>`}
+        <div class="tp-head"><b>${short(e.date)}${e.time ? ' · ' + e.time : ''}</b><span class="tp-opp">${e.opponent || 'Tegenstander'}</span><span class="small">${e.zaal ? 'zaal · ' : ''}${e.home === false ? 'uit' : 'thuis'}</span></div>
+        ${info.length > 0 && html`<span class="small">${info.join(' · ')}</span>`}
         ${slots.map(({ t, i, id }) => {
           const on = sel && sel.id === e.id && sel.key === t.key && sel.i === i;
           const warn = id && absent.indexOf(id) !== -1;
           return html`<div class="col" style="gap:6px" key=${t.key + i}>
             <button type="button" class=${'tp-slot' + (on ? ' on' : '') + (id ? '' : ' open') + (warn ? ' warn' : '')} aria-expanded=${on ? 'true' : 'false'} onClick=${() => setSel(on ? null : { id: e.id, key: t.key, i })}>
-              <span class="tp-task">${t.emoji} ${t.short.charAt(0).toUpperCase() + t.short.slice(1)}</span>
+              <span class="tp-task">${t.emoji} ${cap(t.short)}</span>
               <span class="tp-name">${id ? nameOf(id) : 'open'}${warn ? html` <span class="tp-tag">afgemeld</span>` : ''}</span>
               <${Icon} name="swaparrows" size=${16} />
             </button>

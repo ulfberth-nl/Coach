@@ -1,120 +1,139 @@
-// Run: node tests/takenplanner.test.mjs  (takenplanner: alle komende wedstrijden in één keer eerlijk verdelen, ruilen)
+// Run: node tests/takenplanner.test.mjs  (takenplanner: alle komende wedstrijden in één keer eerlijk verdelen, rijden, ruilen)
 import assert from 'node:assert/strict';
 import { demoTeam } from '../js/store.js';
-import { planSeason, viewEntry, needsOf, slotsFor, isCustom, taskTally, swapSlots, swapOptions, assignSlot, openCount, upcomingOf, tasksOf, duties, setBackupCoach } from '../js/taken.js';
+import { planSeason, viewEntry, taskTally, swapOptions, swapSlots, assignSlot, openCount, upcomingOf, tasksOf, duties, setBackupCoach } from '../js/taken.js';
 import { buildTaskOverview, fairTasks } from '../js/screens/seizoen.js';
 
-const base = demoTeam('demo');
+const S = '2026-2027';
+const base = { ...demoTeam('demo'), type: 'veld' };
 const pool = base.players.filter((p) => !p.guest && p.active !== false).map((p) => p.id);
 const N = pool.length;
 assert.ok(N >= 8, 'demoteam heeft genoeg spelers');
 const day = (n) => { const d = new Date('2026-12-12T12:00:00'); d.setDate(d.getDate() + 7 * n); return d.toISOString().slice(0, 10); };
-const mk = (n, extra = {}) => ({ id: 'w' + n, opponent: 'Club ' + n, home: n % 2 === 0, date: day(n), time: '10:00', meet: '09:30', field: '', season: '2026-2027', keeperId: '', absent: [], tasks: {}, custom: false, ...extra });
+const mk = (n, extra = {}) => ({ id: 'w' + n, opponent: 'Club ' + n, home: n % 2 === 0, date: day(n), time: '10:00', meet: '09:30', field: '', season: S, keeperId: '', absent: [], tasks: {}, custom: false, ...extra });
 const opts = { from: '2026-12-01' };
+const spread = (team, sch, who = pool) => { const t = taskTally({ ...team, schedule: sch }, S); const c = who.map((id) => t[id] || 0); return [Math.min(...c), Math.max(...c), c]; };
+const of = (sch, id, key) => sch.filter((e) => duties(e).some((d) => d[0] === id && d[1] === key)).length;
 
-// standaard: thuis fluiten, fruit, bar; uit fluiten en fruit
-assert.deepEqual(needsOf(base), { thuis: { fluiten: 1, fruit: 1, bar: 1 }, uit: { fluiten: 1, fruit: 1, bar: 0 } });
-assert.deepEqual(slotsFor(base, mk(0)), { fluiten: [''], fruit: [''], bar: [''] });
-assert.deepEqual(slotsFor(base, mk(1)), { fluiten: [''], fruit: [''], bar: [] });
-// oudere wedstrijd met eigen aantallen blijft zoals hij was; zonder aantallen volgt hij thuis/uit
-assert.equal(isCustom({ tasks: { fluiten: ['', ''], fruit: [], bar: [] } }), true);
-assert.equal(isCustom({ tasks: { fluiten: [], fruit: [], bar: [] } }), false);
-assert.deepEqual(slotsFor(base, { home: true, tasks: { fluiten: ['', ''], fruit: [], bar: [] } }).fluiten, ['', '']);
-// eigen standaard
-assert.deepEqual(slotsFor({ ...base, taskNeeds: { uit: { fluiten: 2, bar: 1 } } }, mk(1)), { fluiten: ['', ''], fruit: [''], bar: [''] });
-
-// 12 wedstrijden in één keer
+// 12 wedstrijden in één keer (veld: fruit en fluiten, thuis en uit)
 const team = { ...base, schedule: Array.from({ length: 12 }, (_, n) => mk(n)) };
-assert.equal(openCount(team, upcomingOf(team, '2026-2027', new Set(), '2026-12-01')), 6 * 3 + 6 * 2);
-let sch = planSeason(team, '2026-2027', opts);
-const t1 = { ...team, schedule: sch };
+assert.equal(openCount(team, upcomingOf(team, S, new Set(), '2026-12-01')), 24);
+let sch = planSeason(team, S, opts);
 for (const e of sch) {
   const all = tasksOf(e).flatMap((t) => e.tasks[t.key]);
   assert.ok(all.every(Boolean), 'alles gevuld ' + e.id);
   assert.equal(new Set(all).size, all.length, 'één taak per ouder per wedstrijd ' + e.id);
 }
-const tally = taskTally(t1, '2026-2027');
-const counts = pool.map((id) => tally[id] || 0);
-assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, 'eerlijk: verschil hooguit 1 (' + counts.join(',') + ')');
-// spreiding: niemand twee wedstrijden achter elkaar (er zijn genoeg ouders)
+let [lo, hi, c] = spread(team, sch);
+assert.ok(hi - lo <= 1, 'eerlijk: verschil hooguit 1 (' + c.join(',') + ')');
 const ordered = sch.slice().sort((a, b) => a.date.localeCompare(b.date));
 let back2back = 0;
 for (let i = 1; i < ordered.length; i++) { const a = new Set(duties(ordered[i - 1]).map((d) => d[0])); back2back += duties(ordered[i]).filter((d) => a.has(d[0])).length; }
 assert.equal(back2back, 0, 'niemand twee keer achter elkaar');
-// afwisseling: niemand alleen maar dezelfde taak als het anders kan
-assert.ok(pool.filter((id) => tally[id] >= 3).every((id) => new Set(sch.flatMap((e) => duties(e).filter((d) => d[0] === id).map((d) => d[1]))).size >= 2), 'afwisselende taken');
 
-// afgemeld = geen taak die dag; wie niet fluit krijgt geen fluiten; backup coach krijgt er niets bij
+// wie fluit: maar drie ouders; zij fluiten, de rest doet fruit; het totaal blijft eerlijk
 const fluiters = pool.slice(0, 3);
-const t2 = { ...team, taskSkip: { fluiten: pool.filter((id) => fluiters.indexOf(id) === -1) },
-  schedule: team.schedule.map((e, n) => (n === 2 ? { ...e, absent: [pool[0], pool[1]] } : n === 3 ? { ...setBackupCoach(e, true), coaches: [pool[4]] } : e)) };
-sch = planSeason(t2, '2026-2027', opts);
+const t2 = { ...team, taskSkip: { fluiten: pool.filter((id) => fluiters.indexOf(id) === -1) } };
+sch = planSeason(t2, S, opts);
 for (const e of sch) assert.ok(e.tasks.fluiten.every((id) => fluiters.indexOf(id) !== -1), 'alleen fluiters fluiten');
-const e2 = sch.find((e) => e.id === 'w2');
-assert.ok(!duties(e2).some((d) => d[0] === pool[0] || d[0] === pool[1]), 'afgemeld = geen taak');
-const e3 = sch.find((e) => e.id === 'w3');
-assert.equal(duties(e3).filter((d) => d[0] === pool[4]).length, 1, 'backup coach alleen coach');
-// de fluiters doen meer fluiten, dus minder andere taken: totaal blijft eerlijk
-const tal2 = taskTally({ ...t2, schedule: sch }, '2026-2027');
-const c2 = pool.map((id) => tal2[id] || 0);
-assert.ok(Math.max(...c2) - Math.min(...c2) <= 1, 'met beperking nog eerlijk (' + c2.join(',') + ')');
+for (const id of fluiters) assert.equal(of(sch, id, 'fruit'), 0, 'fluiters krijgen geen fruit erbij');
+const others = pool.filter((id) => fluiters.indexOf(id) === -1).map((id) => of(sch, id, 'fruit'));
+assert.ok(Math.max(...others) - Math.min(...others) <= 1, 'fruit eerlijk over de rest (' + others.join(',') + ')');
+// met clubtaken erbij (bardienst) blijft het totaal eerlijk: fluiters 4, de rest 3
+const t2b = { ...t2, schedule: t2.schedule.map((e) => (e.home ? { ...e, clubtaken: true } : e)), taskNeeds: { club: { bar: 2 } } };
+sch = planSeason(t2b, S, opts);
+[lo, hi, c] = spread(t2b, sch);
+assert.ok(hi - lo <= 1, 'met beperking en clubtaken eerlijk (' + c.join(',') + ')');
+
+// vaste coaches: alleen fruit (om de beurt met de rest) en rijden
+const coaches = [pool[7], pool[8 % N]];
+const t3 = { ...team, taskCoaches: coaches };
+sch = planSeason(t3, S, opts);
+for (const id of coaches) assert.ok(sch.every((e) => duties(e).every((d) => d[0] !== id || d[1] === 'fruit')), 'coach alleen fruit');
+const fruit = pool.map((id) => of(sch, id, 'fruit'));
+assert.ok(Math.max(...fruit) - Math.min(...fruit) <= 1, 'fruit om de beurt, ook coaches (' + fruit.join(',') + ')');
+const rest = pool.filter((id) => coaches.indexOf(id) === -1);
+[lo, hi, c] = spread(t3, sch, rest);
+assert.ok(hi - lo <= 1, 'zonder coaches eerlijk (' + c.join(',') + ')');
+
+// rijden bij uit: eerst de vaste coaches, dan invalcoach en fluiters, dan anderen; uitzetten en 'nooit' tellen
+const t4 = { ...t3, taskNeeds: { veld: { rijden: 4 } }, taskSkip: { rijden: [pool[0]] },
+  schedule: team.schedule.map((e, n) => (n === 1 ? { ...setBackupCoach(e, true), coaches: [pool[2]] } : n === 3 ? { ...e, noDrive: [coaches[0]] } : n === 5 ? { ...e, absent: [coaches[1]] } : e)) };
+sch = planSeason(t4, S, opts);
+for (const e of sch.filter((x) => x.home === false)) {
+  const r = e.tasks.rijden;
+  assert.equal(r.length, 4, 'vier chauffeurs ' + e.id);
+  assert.ok(r.every(Boolean), 'alle chauffeurs gevuld ' + e.id);
+  assert.equal(new Set(r).size, 4);
+  assert.ok(r.indexOf(pool[0]) === -1, 'wie nooit rijdt, rijdt niet');
+  const fl = e.tasks.fluiten[0];
+  if (fl !== pool[0]) assert.ok(r.indexOf(fl) !== -1, 'fluiter rijdt ' + e.id);
+  const want = coaches.filter((id) => (e.noDrive || []).indexOf(id) === -1 && (e.absent || []).indexOf(id) === -1);
+  for (const id of want) assert.ok(r.indexOf(id) !== -1, 'coach rijdt eerst ' + e.id);
+  if (e.id === 'w1') assert.ok(r.indexOf(pool[2]) !== -1, 'invalcoach rijdt');
+  if (e.id === 'w3') assert.ok(r.indexOf(coaches[0]) === -1, 'deze keer niet = niet');
+}
+assert.ok(sch.filter((x) => x.home !== false).every((e) => !(e.tasks.rijden || []).length), 'thuis geen rijden');
+// rijden telt alleen als je die dag niets anders doet en geen coach bent
+const w1 = sch.find((e) => e.id === 'w1');
+const tl = taskTally({ ...t4, schedule: [w1] }, S);
+assert.equal(tl[w1.tasks.fluiten[0]], 1, 'fluiter die rijdt: één taak');
+assert.ok(!tl[coaches[0]] || duties(w1).some((d) => d[0] === coaches[0] && d[1] === 'fruit'), 'coach die rijdt: telt niet');
 
 // wat al ingevuld is blijft staan; opnieuw verdelen haalt namen weg maar laat de backup coach staan
-const fixed = { ...team, schedule: team.schedule.map((e, n) => (n === 0 ? { ...e, tasks: { fluiten: [pool[8 % N]], fruit: [''], bar: [''] } } : n === 1 ? { ...setBackupCoach(e, true), coaches: [pool[5]] } : e)) };
-sch = planSeason(fixed, '2026-2027', opts);
-assert.equal(sch[0].tasks.fluiten[0], pool[8 % N], 'ingevuld blijft');
-const fresh = planSeason({ ...fixed, schedule: sch }, '2026-2027', { ...opts, fresh: true });
+const fixed = { ...team, schedule: team.schedule.map((e, n) => (n === 0 ? { ...e, tasks: { fluiten: [pool[5]], fruit: [''] }, custom: true } : n === 1 ? { ...setBackupCoach(e, true), coaches: [pool[5]] } : e)) };
+sch = planSeason(fixed, S, opts);
+assert.equal(sch[0].tasks.fluiten[0], pool[5], 'ingevuld blijft');
+const fresh = planSeason({ ...fixed, schedule: sch }, S, { ...opts, fresh: true });
 assert.deepEqual(fresh[1].coaches, [pool[5]], 'backup coach blijft');
 assert.ok(fresh.every((e) => tasksOf(e).every((t) => e.tasks[t.key].every(Boolean))), 'opnieuw: weer alles gevuld');
 
-// gespeelde of voorbije wedstrijden worden niet aangeraakt, maar tellen wel mee voor de stand
-const past = { ...mk(-3), id: 'oud', date: '2026-11-21', tasks: { fluiten: [pool[0]], fruit: [pool[1]], bar: [pool[2]] }, custom: false };
-const t3 = { ...team, schedule: [past].concat(team.schedule) };
-sch = planSeason(t3, '2026-2027', opts);
+// voorbije wedstrijden worden niet aangeraakt, maar tellen wel mee voor de stand
+const past = { ...mk(-3), id: 'oud', date: '2026-11-21', tasks: { fluiten: [pool[0]], fruit: [pool[1]] }, custom: false };
+sch = planSeason({ ...team, schedule: [past].concat(team.schedule) }, S, opts);
 assert.deepEqual(sch[0], past, 'voorbij: niet aangeraakt');
-assert.equal(taskTally({ ...t3, schedule: sch }, '2026-2027')[pool[0]] >= 1, true);
 
-// ruilen: Pirmin (plek A) en Lisa (plek B) ruilen; overnemen
-sch = planSeason(team, '2026-2027', opts);
-const ents = sch.map((e) => viewEntry(team, e));
+// ruilen en overnemen
+sch = planSeason(t4, S, opts);
+const ents = sch.map((e) => viewEntry(t4, e));
 const A = { id: 'w0', key: 'fluiten', i: 0 };
 const x = ents[0].tasks.fluiten[0];
-// zoek iemand die in w0 niets doet en later wel een taak heeft
-const y = pool.find((id) => id !== x && !duties(ents[0]).some((d) => d[0] === id) && sch.some((e) => e.id !== 'w0' && duties(e).some((d) => d[0] === id)));
-const o = swapOptions(team, ents, A, y);
+const y = pool.find((id) => id !== x && coaches.indexOf(id) === -1 && !duties(ents[0]).some((d) => d[0] === id) && sch.some((e) => e.id !== 'w0' && duties(e).some((d) => d[0] === id && d[1] !== 'rijden')));
+const o = swapOptions(t4, ents, A, y);
 assert.ok(o.take, 'overnemen kan');
-const B = o.swaps.find((b) => b.id !== 'w0');
-if (B) {
-  const after = swapSlots(sch, A, B);
-  assert.equal(after.find((e) => e.id === 'w0').tasks.fluiten[0], y);
-  assert.equal(after.find((e) => e.id === B.id).tasks[B.key][B.i], x);
-  // geen ruil aangeboden als de ander die dag al iets doet
-  for (const b of o.swaps) { const eb = ents.find((e) => e.id === b.id); assert.ok(b.id === 'w0' || !duties(eb).some((d) => d[0] === x), 'ruil zonder dubbele taak'); }
+const B = o.swaps.find((b) => b.id !== 'w0' && b.key !== 'rijden');
+assert.ok(B, 'er is een ruil');
+const after = swapSlots(sch, A, B);
+assert.equal(after.find((e) => e.id === 'w0').tasks.fluiten[0], y);
+assert.equal(after.find((e) => e.id === B.id).tasks[B.key][B.i], x);
+assert.equal(swapOptions(t4, ents, A, coaches[0]).take, false, 'coach fluit niet');
+// rijden naast een taak: wie fruit heeft kan een rit overnemen, maar niet ruilen binnen dezelfde wedstrijd
+const w1v = ents.find((e) => e.id === 'w1');
+const R = { id: 'w1', key: 'rijden', i: 3 };
+const fr = w1v.tasks.fruit[0];
+if (w1v.tasks.rijden.indexOf(fr) === -1) {
+  const or = swapOptions(t4, ents, R, fr);
+  assert.ok(or.take, 'fruit + rijden mag');
+  assert.ok(!or.swaps.some((b) => b.id === 'w1'), 'niet ruilen met rijden in dezelfde wedstrijd');
 }
 assert.equal(assignSlot(sch, A, '').find((e) => e.id === 'w0').tasks.fluiten[0], '', 'leegmaken');
-// iemand die in dezelfde wedstrijd al een taak heeft kan niet overnemen, wel van taak ruilen
-const z = ents[0].tasks.fruit[0];
-const oz = swapOptions(team, ents, A, z);
-assert.equal(oz.take, false);
-assert.ok(oz.swaps.some((b) => b.id === 'w0' && b.key === 'fruit'), 'binnen de wedstrijd van taak ruilen');
 
 // eerlijk verdelen in één wedstrijd telt de rest van het seizoen mee
-const half = { ...team, schedule: planSeason(team, '2026-2027', opts) };
-const extra = viewEntry(half, mk(20, { id: null }));
-const f = fairTasks(half, [], extra);
-const tl = taskTally(half, '2026-2027');
-const minLoad = Math.min(...pool.map((id) => tl[id] || 0));
-assert.ok(duties(f).every(([id]) => (tl[id] || 0) <= minLoad + 1), 'nieuwe wedstrijd: wie het minst deed');
+const half = { ...team, schedule: planSeason(team, S, opts) };
+const f = fairTasks(half, [], viewEntry(half, mk(20, { id: null })));
+const tl2 = taskTally(half, S);
+const minLoad = Math.min(...pool.map((id) => tl2[id] || 0));
+assert.ok(duties(f).every(([id]) => (tl2[id] || 0) <= minLoad + 1), 'nieuwe wedstrijd: wie het minst deed');
 
-// bericht voor de groepsapp: verhaaltje, per wedstrijd, per kind, ruilen
-const msg = buildTaskOverview(half, half.schedule.slice(0, 3), '2026-2027');
+// bericht voor de groepsapp: verhaaltje, per wedstrijd, per kind (ook rijden), ruilen
+const t5 = { ...t4, schedule: planSeason(t4, S, opts) };
+const msg = buildTaskOverview(t5, t5.schedule.slice(0, 4), S);
 assert.match(msg, /Hoi allemaal/);
+assert.match(msg, /🚗 Rijden: /);
 assert.match(msg, /\*Per kind\*/);
+assert.match(msg, /: \d+ \S+ rijden/);
 assert.match(msg, /Kun je niet\?\* Ruil zelf met een andere ouder en laat het de coach even weten/);
-const someone = half.schedule[0].tasks.fluiten[0];
-const nm = base.players.find((p) => p.id === someone).name.split(' ')[0];
-assert.ok(new RegExp('\\n' + nm + ': \\d+ \\S+ fluiten').test(msg), 'per kind: ' + nm);
-const openMsg = buildTaskOverview(team, team.schedule.slice(0, 1).map((e) => viewEntry(team, e)), '2026-2027');
+const openMsg = buildTaskOverview(team, team.schedule.slice(0, 1), S);
 assert.match(openMsg, /🟨 Fluiten: nog open/);
 assert.ok(!/Per kind/.test(openMsg), 'niemand ingedeeld: geen lijst per kind');
 

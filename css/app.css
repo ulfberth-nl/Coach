@@ -542,6 +542,8 @@ body:has(.tabbar) .toast { bottom: calc(94px + var(--safe-b)); }
 .tlab { flex: none; width: 40%; font-size: 14px; font-weight: 800; }
 .tsel { flex: 1; min-width: 0; height: 44px; }
 .tsel.warn { border-color: var(--orange); }
+.tnodrive { flex: none; width: 36px; height: 36px; min-height: 36px; background: var(--card); }
+@media (max-width: 360px) { .tlab { width: 33%; } }
 .twarn { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: var(--tx-orange-6); }
 .kpis b span { font-size: inherit; font-weight: inherit; color: inherit; }
 

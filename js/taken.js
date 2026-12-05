@@ -1,26 +1,76 @@
 // Taken voor ouders: wat er per wedstrijd nodig is, wie wat doet, en eerlijk verdelen over het seizoen.
 // Alleen rekenwerk (geen scherm), zodat het te testen is. In de taken staan speler-ids: 'Pirmin' = een ouder van Pirmin.
+//
+// Indeling (wens Raymond, v0.44.7), per soort wedstrijd:
+// - veld: teamtaken (fruit; invalcoach via Backup coach), thuis fluiten 1–2, uit fluiten 1–2;
+// - zaal: teamtaken, en alleen bij zaalwacht (thuis of uit maakt niet uit) fluiten 1–2, scorebord, gastheer/-vrouw;
+// - clubtaken (beide, per wedstrijd aan te zetten): wedstrijdtafel, bardienst 1–2;
+// - rijden bij uitwedstrijden (0–4): eerst de vaste coaches, de invalcoaches en de fluiters, dan eerlijk aangevuld.
+// Vaste coaches (team.taskCoaches = speler-ids) doen verder alleen fruit en rijden.
 import { seasonOf, todayISO } from './season.js';
 
-export const TASKS = [
-  { key: 'fluiten', label: 'Fluiten', short: 'fluiten', emoji: '🟨', max: 2 },
+export const ALL_TASKS = [
   { key: 'fruit', label: 'Fruit', short: 'fruit', emoji: '🍎', max: 1 },
-  { key: 'bar', label: 'Bar / wedstrijdtafel', short: 'bar', emoji: '☕', max: 2 }
-];
-// Zaalwacht (wens Raymond, v0.44.4): per wedstrijd aan te zetten bij een zaalteam; dan komen er twee taken bij.
-// Uitzetten bewaart wat er al ingevuld was (weer aan = terug), maar telt dan nergens mee.
-export const ZAAL_TASKS = [
+  { key: 'fluiten', label: 'Fluiten', short: 'fluiten', emoji: '🟨', max: 2 },
   { key: 'scorebord', label: 'Scorebord', short: 'scorebord', emoji: '🔢', max: 1 },
-  { key: 'gastheer', label: 'Gastheer/-vrouw', short: 'gastheer/-vrouw', emoji: '🤝', max: 1 }
+  { key: 'gastheer', label: 'Gastheer/-vrouw', short: 'gastheer/-vrouw', emoji: '🤝', max: 1 },
+  { key: 'tafel', label: 'Wedstrijdtafel', short: 'wedstrijdtafel', emoji: '📝', max: 1 },
+  { key: 'bar', label: 'Bardienst', short: 'bardienst', emoji: '☕', max: 2 },
+  { key: 'rijden', label: 'Rijden', short: 'rijden', emoji: '🚗', max: 4 }
 ];
-export const ALL_TASKS = TASKS.concat(ZAAL_TASKS);
-// de taken van één wedstrijd
-export const tasksOf = (e) => (e && e.zaalwacht ? ALL_TASKS : TASKS);
-// zaalwacht aan of uit; aan = beide taken met één plek (leeg), tenzij er al iets stond
-export function setZaalwacht(e, on) {
+export const taskByKey = (k) => ALL_TASKS.find((t) => t.key === k);
+export const ZAAL_TASKS = [taskByKey('scorebord'), taskByKey('gastheer')];
+export const CLUB_TASKS = [taskByKey('tafel'), taskByKey('bar')];
+// wat een vaste coach mag doen
+export const COACH_OK = ['fruit', 'rijden'];
+
+// soort wedstrijd: vastgelegd bij het maken (e.zaal), anders volgens het team
+export const isZaal = (team, e) => (e.zaal != null ? !!e.zaal : team.type === 'zaal');
+const namesIn = (e, key) => ((e.tasks || {})[key] || []).filter(Boolean);
+// een wedstrijd met zijn soort en de clubtaken-vlag (oudere wedstrijden: bar met namen = clubtaken)
+export function norm(team, e) {
+  return { ...e, zaal: isZaal(team, e), clubtaken: e.clubtaken != null ? !!e.clubtaken : namesIn(e, 'bar').length > 0 };
+}
+// de taken van één wedstrijd (e zoals norm of viewEntry hem geeft)
+export function tasksOf(e) {
+  return ALL_TASKS.filter((t) => {
+    if (t.key === 'fruit') return true;
+    if (t.key === 'fluiten') return e.zaal ? !!e.zaalwacht : true;
+    if (t.key === 'scorebord' || t.key === 'gastheer') return !!e.zaalwacht;
+    if (t.key === 'tafel' || t.key === 'bar') return !!e.clubtaken;
+    return e.home === false; // rijden
+  });
+}
+
+// Wat er standaard nodig is: één keer instellen in de takenplanner. Vast op 1: fruit, scorebord, gastheer/-vrouw, wedstrijdtafel.
+export const DEFAULT_NEEDS = {
+  veld: { fruit: 1, fluitenThuis: 1, fluitenUit: 1, rijden: 0 },
+  zaal: { fruit: 1, fluiten: 1, scorebord: 1, gastheer: 1, rijden: 0 },
+  club: { tafel: 1, bar: 1 }
+};
+export function needsOf(team) {
+  const n = team.taskNeeds || {};
+  // instelling uit v0.44.6 (thuis/uit) overnemen
+  const old = {};
+  if (n.thuis && n.thuis.fluiten) old.fluitenThuis = n.thuis.fluiten;
+  if (n.uit && n.uit.fluiten) old.fluitenUit = n.uit.fluiten;
+  return { veld: { ...DEFAULT_NEEDS.veld, ...old, ...(n.veld || {}) }, zaal: { ...DEFAULT_NEEDS.zaal, ...(n.zaal || {}) }, club: { ...DEFAULT_NEEDS.club, ...(n.club || {}) } };
+}
+const blanks = (n, max) => Array.from({ length: Math.max(0, Math.min(max, n || 0)) }, () => '');
+// zaalwacht aan of uit; aan = fluiten, scorebord en gastheer/-vrouw krijgen plekken (als ze die nog niet hadden).
+// Uitzetten bewaart wat er al ingevuld was (weer aan = terug), maar telt dan nergens mee.
+export function setZaalwacht(e, on, team = null) {
+  const n = team ? needsOf(team).zaal : DEFAULT_NEEDS.zaal;
   const tasks = { ...(e.tasks || {}) };
-  if (on) for (const t of ZAAL_TASKS) if (!(tasks[t.key] || []).length) tasks[t.key] = [''];
+  if (on) for (const k of ['fluiten', 'scorebord', 'gastheer']) if (!(tasks[k] || []).length) tasks[k] = blanks(n[k], taskByKey(k).max);
   return { ...e, zaalwacht: !!on, tasks };
+}
+// clubtaken aan of uit (wedstrijdtafel en bardienst), net als zaalwacht
+export function setClubtaken(e, on, team = null) {
+  const n = team ? needsOf(team).club : DEFAULT_NEEDS.club;
+  const tasks = { ...(e.tasks || {}) };
+  if (on) for (const k of ['tafel', 'bar']) if (!(tasks[k] || []).length) tasks[k] = blanks(n[k], taskByKey(k).max);
+  return { ...e, clubtaken: !!on, tasks };
 }
 
 // Backup coach (wens Raymond, v0.44.5): per wedstrijd aan te zetten als de vaste coaches er niet zijn; 1 of 2 ouders.
@@ -31,49 +81,68 @@ export function setBackupCoach(e, on) {
   return { ...e, backupCoach: !!on, coaches: on && !coaches.length ? [''] : coaches };
 }
 
-// Wat er standaard nodig is (v0.44.6): één keer instellen voor thuis en uit. Geldt voor wedstrijden waar nog niemand
-// is ingevuld en waar de coach de aantallen niet zelf heeft aangepast (custom).
-export const DEFAULT_NEEDS = { thuis: { fluiten: 1, fruit: 1, bar: 1 }, uit: { fluiten: 1, fruit: 1, bar: 0 } };
-export function needsOf(team) {
-  const n = team.taskNeeds || {};
-  return { thuis: { ...DEFAULT_NEEDS.thuis, ...(n.thuis || {}) }, uit: { ...DEFAULT_NEEDS.uit, ...(n.uit || {}) } };
-}
-const namesIn = (e, key) => ((e.tasks || {})[key] || []).filter(Boolean);
 // staat er al iemand bij een taak?
 export const hasNames = (e) => ALL_TASKS.some((t) => namesIn(e, t.key).length > 0);
 // zelf aangepast? Oudere wedstrijden (van vóór v0.44.6) zonder vlag: alleen als er aantallen stonden
-export const isCustom = (e) => (e.custom != null ? !!e.custom : TASKS.some((t) => ((e.tasks || {})[t.key] || []).length > 0));
-// de plekken van een wedstrijd: nog niemand ingevuld en niet zelf aangepast = volgens thuis/uit
+export const isCustom = (e) => (e.custom != null ? !!e.custom : ['fluiten', 'fruit', 'bar'].some((k) => ((e.tasks || {})[k] || []).length > 0));
+// wat er volgens de standaard nodig is voor deze wedstrijd
+export function wantOf(team, e) {
+  const N = needsOf(team);
+  const zaal = isZaal(team, e);
+  const k = zaal ? N.zaal : N.veld;
+  const away = e.home === false;
+  return {
+    fruit: k.fruit,
+    fluiten: zaal ? k.fluiten : away ? k.fluitenUit : k.fluitenThuis,
+    scorebord: zaal ? k.scorebord : 0,
+    gastheer: zaal ? k.gastheer : 0,
+    tafel: N.club.tafel,
+    bar: N.club.bar,
+    rijden: away ? k.rijden : 0
+  };
+}
+// de plekken van een wedstrijd: nog niemand ingevuld en niet zelf aangepast = volgens de standaard
 export function slotsFor(team, e) {
   const tasks = { ...(e.tasks || {}) };
   if (!isCustom(e) && !hasNames(e)) {
-    const need = needsOf(team)[e.home === false ? 'uit' : 'thuis'];
-    for (const t of TASKS) tasks[t.key] = Array.from({ length: Math.max(0, Math.min(t.max, need[t.key] || 0)) }, () => '');
+    const want = wantOf(team, e);
+    for (const t of ALL_TASKS) tasks[t.key] = blanks(want[t.key], t.max);
   }
   return tasks;
 }
-// een wedstrijd zoals hij in het venster of de takenplanner staat (met custom-vlag en plekken)
-export const viewEntry = (team, e) => ({ ...e, custom: isCustom(e), tasks: slotsFor(team, e) });
+// een wedstrijd zoals hij in het venster of de takenplanner staat (soort, vlaggen, plekken)
+export const viewEntry = (team, e) => { const n = norm(team, e); return { ...n, custom: isCustom(e), tasks: slotsFor(team, n) }; };
 
-// wie doet mee aan een taak (wens Raymond: niet iedere ouder kan bijvoorbeeld fluiten). team.taskSkip[key] = ids die niet meedoen
+// wie doet mee: team.taskSkip[key] = ids die die taak niet doen; vaste coaches doen alleen fruit en rijden
 export const poolOf = (team) => team.players.filter((p) => !p.guest && p.active !== false).map((p) => p.id);
-export const skipOf = (team, key) => (team.taskSkip && team.taskSkip[key]) || [];
+export const coachKidsOf = (team) => (team.taskCoaches || []).filter((id) => team.players.some((p) => p.id === id));
+export function skipOf(team, key) {
+  const own = (team.taskSkip && team.taskSkip[key]) || [];
+  return COACH_OK.indexOf(key) !== -1 ? own : own.concat(coachKidsOf(team).filter((id) => own.indexOf(id) === -1));
+}
 
 const seasonOfEntry = (e) => e.season || seasonOf(e.date);
 const asc = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || '');
-// alle namen in een wedstrijd: [id, taak] (backup coach telt mee als taak)
+// alle namen in een wedstrijd: [id, taak] (backup coach = 'coach')
 export function duties(e) {
   const out = [];
   for (const t of tasksOf(e)) for (const id of namesIn(e, t.key)) out.push([id, t.key]);
   for (const id of coachesOf(e)) out.push([id, 'coach']);
   return out;
 }
+// wat meetelt voor de stand: rijden alleen als je die dag niets anders doet en geen vaste coach bent (je ging toch al)
+export function countedDuties(team, e) {
+  const all = duties(e);
+  const other = new Set(all.filter((d) => d[1] !== 'rijden').map((d) => d[0]));
+  const coach = new Set(coachKidsOf(team));
+  return all.filter((d) => d[1] !== 'rijden' || (!other.has(d[0]) && !coach.has(d[0])));
+}
 // hoeveel taken heeft ieder dit seizoen (programma, ook al gespeelde wedstrijden)
 export function taskTally(team, season, exceptId = null) {
   const c = {};
   for (const x of team.schedule || []) {
     if (x.id === exceptId || seasonOfEntry(x) !== season) continue;
-    for (const [id] of duties(x)) c[id] = (c[id] || 0) + 1;
+    for (const [id] of countedDuties(team, norm(team, x))) c[id] = (c[id] || 0) + 1;
   }
   return c;
 }
@@ -81,57 +150,92 @@ export function taskTally(team, season, exceptId = null) {
 const jitter = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return (h % 97) / 97; };
 
 // Lege plekken eerlijk vullen in de wedstrijden met een id uit targets (in volgorde van datum).
-// - wie dit seizoen de minste taken heeft is eerst aan de beurt (backup coach telt mee);
+// - vaste coaches krijgen fruit op hun beurt (ongeveer even vaak als ieder ander gezin);
+// - verder: wie dit seizoen de minste taken heeft eerst (backup coach telt mee);
 // - liever niet twee wedstrijden achter elkaar, en liever een taak die je nog niet vaak deed;
-// - per wedstrijd hooguit één taak per ouder; niet als je kind is afgemeld; niet als je die taak niet doet;
+// - per wedstrijd hooguit één taak per ouder (rijden mag erbij); niet als je kind is afgemeld; niet als je die taak niet doet;
 // - doen maar een paar ouders een taak (bijvoorbeeld fluiten), dan telt hun komende beurt daarvoor alvast mee,
 //   zodat zij nu geen fruit of bar krijgen en het totaal eerlijk blijft;
+// - rijden: eerst de vaste coaches, de invalcoaches en de fluiters van die wedstrijd (die gaan toch), behalve wie
+//   die dag niet rijdt (e.noDrive) of nooit rijdt; daarna wie die dag nog niets doet;
 // - wat al ingevuld is blijft staan.
 // Geeft het nieuwe programma terug.
 export function fillTasks(team, schedule, targets, season) {
   const pool = poolOf(team);
-  const inSeason = schedule.filter((x) => seasonOfEntry(x) === season).slice().sort(asc);
+  const coachKids = coachKidsOf(team);
+  const nonCoach = pool.filter((id) => coachKids.indexOf(id) === -1);
+  const inSeason = schedule.filter((x) => seasonOfEntry(x) === season).map((x) => norm(team, x)).sort(asc);
   const pos = new Map(inSeason.map((x, i) => [x.id, i]));
   const load = {}, type = {}, at = {};
-  for (const x of inSeason) for (const [id, key] of duties(x)) {
+  const count = (id, key, i) => {
     load[id] = (load[id] || 0) + 1;
     (type[id] = type[id] || {})[key] = (type[id][key] || 0) + 1;
-    (at[id] = at[id] || new Set()).add(pos.get(x.id));
-  }
+    (at[id] = at[id] || new Set()).add(i);
+  };
+  for (const x of inSeason) for (const [id, key] of countedDuties(team, x)) count(id, key, pos.get(x.id));
   const want = new Set(targets);
   const done = new Map();
-  // vooruitkijken bij taken die niet iedereen doet: open plekken nog te gaan, verdeeld over wie het doet
+  // vooruitkijken bij taken die maar een deel van de (niet-coach) ouders doet
   const rem = {}, allowed = {};
   for (const t of ALL_TASKS) {
-    const n = pool.filter((id) => skipOf(team, t.key).indexOf(id) === -1).length;
-    if (n < pool.length && n > 0) allowed[t.key] = n;
+    if (t.key === 'fruit' || t.key === 'rijden') continue;
+    const n = nonCoach.filter((id) => skipOf(team, t.key).indexOf(id) === -1).length;
+    if (n < nonCoach.length && n > 0) allowed[t.key] = n;
   }
   for (const x of inSeason) if (want.has(x.id)) for (const t of tasksOf(x)) if (allowed[t.key]) rem[t.key] = (rem[t.key] || 0) + ((x.tasks || {})[t.key] || []).filter((id) => !id).length;
   const reserve = (id) => Object.keys(allowed).reduce((a, k) => a + (skipOf(team, k).indexOf(id) === -1 ? (rem[k] || 0) / allowed[k] : 0), 0);
+  // fruit-beurt van de vaste coaches: bij de k-de fruitplek van het seizoen is een coach aan de beurt als hij minder dan k/N keer fruit had
+  let fruitSeen = 0;
   for (const x of inSeason) {
-    if (!want.has(x.id)) continue;
+    const fruitHere = tasksOf(x).some((t) => t.key === 'fruit') ? ((x.tasks || {}).fruit || []).length : 0;
+    if (!want.has(x.id)) { fruitSeen += fruitHere; continue; }
     const i = pos.get(x.id);
+    const near = (id) => { const s = at[id]; return s && (s.has(i - 1) || s.has(i + 1)) ? 60 : 0; };
     const tasks = { ...(x.tasks || {}) };
-    const used = new Set(duties(x).map((d) => d[0]).concat(x.absent || []));
+    const absent = x.absent || [];
+    const used = new Set(duties(x).filter((d) => d[1] !== 'rijden').map((d) => d[0]).concat(absent));
     const free = (key) => pool.filter((id) => !used.has(id) && skipOf(team, key).indexOf(id) === -1);
-    // taken met de minste kandidaten eerst (bijvoorbeeld fluiten als maar een paar ouders dat doen)
-    const order = tasksOf(x).slice().sort((a, b) => free(a.key).length - free(b.key).length);
+    // taken met de minste kandidaten eerst (bijvoorbeeld fluiten als maar een paar ouders dat doen); rijden als laatste
+    const order = tasksOf(x).filter((t) => t.key !== 'rijden').sort((a, b) => free(a.key).length - free(b.key).length);
     for (const t of order) {
-      tasks[t.key] = (tasks[t.key] || []).map((id) => {
+      tasks[t.key] = (tasks[t.key] || []).map((id, j) => {
         if (id) return id;
         if (allowed[t.key]) rem[t.key] -= 1;
         const cands = free(t.key);
         if (!cands.length) return '';
-        const score = (id) => {
-          const s = at[id];
-          const near = s && (s.has(i - 1) || s.has(i + 1)) ? 60 : 0;
-          return ((load[id] || 0) + reserve(id)) * 100 + near + ((type[id] || {})[t.key] || 0) * 10 + jitter(x.id + id) * 5;
-        };
-        const pick = cands.slice().sort((a, b) => score(a) - score(b))[0];
+        const score = (id) => ((load[id] || 0) + reserve(id)) * 100 + near(id) + ((type[id] || {})[t.key] || 0) * 10 + jitter(x.id + id) * 5;
+        let pool2 = cands.filter((id) => coachKids.indexOf(id) === -1);
+        if (t.key === 'fruit' && coachKids.length) {
+          const k = fruitSeen + j + 1;
+          const fr = (id) => (type[id] || {}).fruit || 0;
+          const due = cands.filter((id) => coachKids.indexOf(id) !== -1 && fr(id) + 1 <= k / pool.length + 0.5).sort((a, b) => fr(a) - fr(b) || near(a) - near(b));
+          if (due.length) pool2 = [due[0]];
+          else if (!pool2.length) pool2 = cands;
+        }
+        if (!pool2.length) pool2 = cands;
+        const pick = pool2.slice().sort((a, b) => score(a) - score(b))[0];
         used.add(pick);
-        load[pick] = (load[pick] || 0) + 1;
-        (type[pick] = type[pick] || {})[t.key] = (type[pick][t.key] || 0) + 1;
-        (at[pick] = at[pick] || new Set()).add(i);
+        count(pick, t.key, i);
+        return pick;
+      });
+    }
+    fruitSeen += fruitHere;
+    if (tasksOf(x).some((t) => t.key === 'rijden')) {
+      const no = (x.noDrive || []).concat(absent, skipOf(team, 'rijden'));
+      const drivers = new Set((tasks.rijden || []).filter(Boolean));
+      const ok = (id) => pool.indexOf(id) !== -1 && no.indexOf(id) === -1 && !drivers.has(id);
+      const first = coachKids.concat(coachesOf(x), (tasks.fluiten || []).filter(Boolean));
+      tasks.rijden = (tasks.rijden || []).map((id) => {
+        if (id) return id;
+        let pick = first.find(ok);
+        if (!pick) {
+          const cands = pool.filter(ok);
+          if (!cands.length) return '';
+          const score = (id) => (used.has(id) ? 1000 : 0) + ((load[id] || 0) + reserve(id)) * 100 + near(id) + jitter(x.id + id + 'r') * 5;
+          pick = cands.sort((a, b) => score(a) - score(b))[0];
+        }
+        drivers.add(pick);
+        if (!used.has(pick) && coachKids.indexOf(pick) === -1) count(pick, 'rijden', i);
         return pick;
       });
     }
@@ -167,13 +271,11 @@ const setAt = (schedule, s, pid) => schedule.map((x) => {
   arr[s.i] = pid;
   return { ...x, tasks: { ...(x.tasks || {}), [s.key]: arr } };
 });
-// kan deze ouder in deze wedstrijd een (extra) taak doen? except = de plek die hij daarvoor opgeeft
-export function canTake(e, pid, except = null) {
+// kan deze ouder in deze wedstrijd deze taak (erbij) doen? Rijden mag naast een andere taak.
+export function canTake(e, pid, key = null) {
   if ((e.absent || []).indexOf(pid) !== -1) return false;
-  for (const t of tasksOf(e)) {
-    const arr = (e.tasks || {})[t.key] || [];
-    for (let i = 0; i < arr.length; i++) if (arr[i] === pid && !(except && except.key === t.key && except.i === i)) return false;
-  }
+  if (key === 'rijden') return namesIn(e, 'rijden').indexOf(pid) === -1 && (e.noDrive || []).indexOf(pid) === -1;
+  for (const t of tasksOf(e)) if (t.key !== 'rijden' && namesIn(e, t.key).indexOf(pid) !== -1) return false;
   return coachesOf(e).indexOf(pid) === -1;
 }
 export const assignSlot = (schedule, s, pid) => setAt(schedule, s, pid);
@@ -183,23 +285,25 @@ export function swapSlots(schedule, a, b) {
 }
 // Wat kan ouder pid doen met plek s (van een ander)? take = overnemen; swaps = zijn eigen komende plekken om mee te ruilen
 export function swapOptions(team, entries, s, pid) {
-  const byId = new Map(entries.map((x) => [x.id, x]));
-  const e = byId.get(s.id);
+  const e = entries.find((x) => x.id === s.id);
   const from = holder(entries, s);
   if (!e || pid === from) return { take: false, swaps: [] };
-  const take = canTake(e, pid, null);
+  const allowedFor = (id, key) => skipOf(team, key).indexOf(id) === -1;
+  const take = canTake(e, pid, s.key) && allowedFor(pid, s.key);
   const swaps = [];
   if (!from) return { take, swaps };
   for (const x of entries) for (const t of tasksOf(x)) {
-    const arr = (x.tasks || {})[t.key] || [];
-    arr.forEach((id, i) => {
+    ((x.tasks || {})[t.key] || []).forEach((id, i) => {
       if (id !== pid) return;
       const b = { id: x.id, key: t.key, i };
-      // pid neemt s, from neemt b; in dezelfde wedstrijd ruilen ze gewoon van taak
-      const okA = x.id === e.id ? true : canTake(e, pid, null);
-      const okB = x.id === e.id ? true : canTake(x, from, null);
-      if (okA && okB && skipOf(team, s.key).indexOf(pid) === -1 && skipOf(team, t.key).indexOf(from) === -1) swaps.push(b);
+      if (!allowedFor(pid, s.key) || !allowedFor(from, t.key)) return;
+      if (x.id === e.id) {
+        // in dezelfde wedstrijd van taak wisselen (niet met rijden: dat doe je naast je taak)
+        if (s.key !== 'rijden' && t.key !== 'rijden') swaps.push(b);
+        return;
+      }
+      if (canTake(e, pid, s.key) && canTake(x, from, t.key)) swaps.push(b);
     });
   }
-  return { take: take && skipOf(team, s.key).indexOf(pid) === -1, swaps };
+  return { take, swaps };
 }
