@@ -1136,7 +1136,7 @@ function LiveView({ match, team }) {
             // vaste ploegen: een naambordje voor elke ploeg op de bank (de volgende ploeg zit vooraan)
             const pi = pgOf(id);
             const tag = pi >= 0 && arr.slice(0, k).every((x) => pgOf(x) !== pi) ? html`<span class=${'benchtag p' + pi} key=${'tag' + pi} aria-hidden="true">${ploegName(pi)}</span>` : null;
-            if (!restLu && hold.held.indexOf(id) !== -1) return [tag, html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`];
+            if (!restLu && hold.held.indexOf(id) !== -1) { const hc = accent(id); return [tag, html`<span class=${'benchpill hold' + (hc ? ' acc' : '')} style=${hc ? '--acc:' + hc : ''} key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`]; }
             const dis = d.state.disabled[id];
             const isNext = floating && group.some((s) => s.in === id);
             const ac = accent(id);

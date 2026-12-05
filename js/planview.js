@@ -360,7 +360,7 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
     // naar een plek op de bank: die plek kan intussen zijn opgeschoven (een eerdere invaller vertrok), dus vlak voor
     // vertrek opnieuw gemeten
     const benchTo = (el) => { const o = offIn(el, sc); return { x: br.left + sc.clientLeft + o.x - sc.scrollLeft, y: br.top + sc.clientTop + o.y }; };
-    const flyOne = (id, from, fw, fh, delay, holdEl = null) => {
+    const flyOne = (id, from, fw, fh, delay) => {
       const a = before[id], b = after[id];
       const to = b.w === 'b' ? benchTo(b.el) : abs(b);
       const out = b.w === 'b' && a.w === 'f';
@@ -376,21 +376,6 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
       const own = face.style.boxShadow && face.style.boxShadow !== 'none' ? ', ' + face.style.boxShadow : '';
       face.style.boxShadow = ring + ', 0 12px 26px -10px rgba(17,24,39,.55)' + own;
       document.body.appendChild(fly);
-      // v0.44.2: een veldpil is wit, een bankpil in dark mode donker. Onderweg vloeit de ene in de andere over: wie
-      // naar de bank gaat wordt pas bij de bank een bankpil, een invaller pas boven het veld een veldpil. Zo wordt
-      // niemand al in het veld donker, ook niet als hij aan de rand van een volle bank vervaagt. In licht lijken
-      // beide op elkaar; daar is het een zachte overgang naar de echte bankpil.
-      const toB = !!own0, fromB = a.w === 'b' && b.w === 'f';
-      const skinSrc = toB ? b.el : fromB ? (holdEl || a.el) : null;
-      let skin = null;
-      if (skinSrc && skinSrc.isConnected) {
-        skin = snapshot(skinSrc);
-        skin.style.opacity = '1';
-        const sh = skin.style.boxShadow && skin.style.boxShadow !== 'none' ? ', ' + skin.style.boxShadow : '';
-        skin.style.boxShadow = ring + ', 0 12px 26px -10px rgba(17,24,39,.55)' + sh;
-        Object.assign(skin.style, { position: 'fixed', margin: '0', zIndex: '61', pointerEvents: 'none', translate: 'none', transform: 'none', willChange: 'transform, opacity' });
-        document.body.appendChild(skin);
-      }
       // in het veld de hele plek verbergen (ook de tijd eronder), op de bank de pil
       hide(id, b.w);
       // gelijk schalen (geen uitgerekte letters)
@@ -424,56 +409,51 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
           { transform: 'translate(0, 0) scale(1, 1)', opacity: fade ? 0 : 1 }
         ];
       };
-      let anim = null, re = null;
-      const extra = [];
+      let anim = null, re = null, fadeAnim = null, landAnim = null;
       const done = () => {
         clearTimeout(re);
-        if (skin) skin.remove();
         if (!fly.isConnected) return;
-        try { if (anim) anim.cancel(); } catch (e) { /* al klaar */ }
-        for (const x of extra) { try { x.cancel(); } catch (e) { /* al klaar */ } }
+        for (const x of [anim, fadeAnim, landAnim]) { try { if (x) x.cancel(); } catch (e) { /* al klaar */ } }
         fly.remove();
         unhide(id);
       };
-      // met een tweede huid: de beweging los van het in- en uitvloeien
+      // v0.44.3: naar de bank blijft de pil zichzelf (wit) tot hij op de bank is. Daar gaat hij in ±0,15 s over in de
+      // echte bankpil (in dark mode donker), op dezelfde plek. Vervagen aan de rand van een volle bank pas helemaal op
+      // het eind, boven de bank: eerder vervagen leek op donker worden boven het veld.
+      const toBench = b.w === 'b';
       const moveOnly = (kf) => kf.map(({ opacity, ...k }) => k);
-      const placeSkin = () => {
-        // zelfde midden als de vlieger; de maat zo dat hij aan het eind (naar de bank) of aan het begin (van de
-        // bank) precies de bankpil is
-        const L = parseFloat(fly.style.left), T = parseFloat(fly.style.top), W = parseFloat(fly.style.width), H = parseFloat(fly.style.height);
-        const sw = toB ? b.wd * fh / b.ht : fw * b.ht / fh;
-        Object.assign(skin.style, { left: (L + (W - sw) / 2) + 'px', top: T + 'px', width: sw + 'px', height: H + 'px' });
+      const fadeFrames = (kf) => (kf[kf.length - 1].opacity === 0
+        ? [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.86 }, { opacity: 0, offset: 1 }]
+        : [{ opacity: 1 }, { opacity: 1 }]);
+      const settle = () => {
+        if (!fly.isConnected) return;
+        if (fadeAnim && fadeAnim.effect.getKeyframes().some((k) => k.opacity === 0)) { done(); return; }
+        clearTimeout(re);
+        unhide(id);
+        try {
+          landAnim = fly.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+          landAnim.onfinish = done;
+          landAnim.oncancel = done;
+        } catch (e) { done(); }
       };
-      const fades = (kf) => kf[kf.length - 1].opacity === 0;
-      // kort overvloeien (±0,15 s), anders staat de naam even dubbel; naar de bank pas vlak bij de bank
-      const skinOp = (fade) => (toB
-        ? [{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.52 }, { opacity: 1, offset: 0.74 }, { opacity: fade ? 0 : 1, offset: 1 }]
-        : [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0, offset: 0.32 }, { opacity: 0, offset: 1 }]);
-      const flyOp = toB
-        ? [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.74 }, { opacity: 0, offset: 0.82 }, { opacity: 0, offset: 1 }]
-        : [{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.05 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 1 }];
       try {
-        const timing = { duration: FLY_MS, delay, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'backwards' };
+        const timing = { duration: FLY_MS, delay, easing: 'cubic-bezier(.45,.05,.2,1)' };
         const kf0 = frames(to);
-        if (skin) {
-          placeSkin();
-          anim = fly.animate(moveOnly(kf0), timing);
-          extra.push(fly.animate(flyOp, { ...timing, easing: 'linear' }));
-          extra.push(skin.animate(moveOnly(kf0), timing));
-          extra.push(skin.animate(skinOp(fades(kf0)), { ...timing, easing: 'linear' }));
-        } else anim = fly.animate(kf0, timing);
+        if (toBench) {
+          // eindstand vasthouden tot de landing klaar is (anders springt hij terug naar zijn vertrekplek)
+          anim = fly.animate(moveOnly(kf0), { ...timing, fill: 'both' });
+          fadeAnim = fly.animate(fadeFrames(kf0), { ...timing, easing: 'linear', fill: 'both' });
+        } else anim = fly.animate(kf0, { ...timing, fill: 'backwards' });
         // de stip gaat niet mee de bank op: hij vervaagt zodra de pil opstijgt
         if (own0 && a.badge && fly.lastElementChild !== face) fly.lastElementChild.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], { duration: FLY_MS * 0.4, delay, easing: 'ease-in', fill: 'both' });
-        anim.onfinish = done;
+        anim.onfinish = toBench ? settle : done;
         anim.oncancel = done;
-        if (b.w === 'b' && delay > 0) re = setTimeout(() => {
+        if (toBench && delay > 0) re = setTimeout(() => {
           try {
             const el = sc.querySelector(`[data-pid="${id}"]`) || b.el;
             const kf = frames(benchTo(el));
-            if (!skin) { anim.effect.setKeyframes(kf); return; }
             anim.effect.setKeyframes(moveOnly(kf));
-            extra[1].effect.setKeyframes(moveOnly(kf));
-            extra[2].effect.setKeyframes(skinOp(fades(kf)));
+            fadeAnim.effect.setKeyframes(fadeFrames(kf));
           } catch (e) { /* oud toestel */ }
         }, Math.max(0, delay - 20));
       } catch (e) { done(); return; }
@@ -491,7 +471,7 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
           const fresh = measureSpots(zone)[id];
           if (fresh && fresh.w === b.w) after[id] = fresh;
           const ph = sc.querySelector(`[data-hold="${id}"]`);
-          if (ph) { const r = ph.getBoundingClientRect(); flyOne(id, { x: r.left, y: r.top }, r.width, r.height, 0, ph); hidden.current.ids.set(id + ':h', `.benchrow [data-hold="${id}"]`); paintHidden(); }
+          if (ph) { const r = ph.getBoundingClientRect(); flyOne(id, { x: r.left, y: r.top }, r.width, r.height, 0); hidden.current.ids.set(id + ':h', `.benchrow [data-hold="${id}"]`); paintHidden(); }
           else flyOne(id, abs(a), a.wd, a.ht, 0);
         }, delay);
         live.current.push({ done: () => { clearTimeout(t); unhide(id); }, fly: { get isConnected() { return false; } } });
@@ -934,7 +914,7 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
           ${hold.list.map((id, k, arr) => {
             const pi = pgOf(id);
             const tag = pi >= 0 && arr.slice(0, k).every((x) => pgOf(x) !== pi) ? html`<span class=${'benchtag p' + pi} key=${'tag' + pi} aria-hidden="true">${ploegName(pi)}</span>` : null;
-            if (hold.held.indexOf(id) !== -1) return [tag, html`<span class="benchpill hold" key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}</span>`];
+            if (hold.held.indexOf(id) !== -1) { const hc = accentFor(team)(id); return [tag, html`<span class=${'benchpill hold' + (hc ? ' acc' : '')} style=${hc ? '--acc:' + hc : ''} key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}</span>`]; }
             const ac = accentFor(team)(id); const wo = !planner && ch.out.indexOf(id) !== -1;
             const goesIn = planner && !peek && nxIns.indexOf(id) !== -1;
             const pill = html`<button type="button" class=${'benchpill' + (wo ? ' wasout' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} key=${id} data-pid=${id}>${nick(id)}${jks.indexOf(id) !== -1 ? html`<span class="jk" aria-label="joker">J</span>` : ''}${M.guestMode(match, id) ? html`<span class="ginv" aria-label="invaller">inv</span>` : ''}${wo ? html`<span class="t">eruit</span>` : goesIn ? html`<span class="t">erin</span>` : M.guestMode(match, id) === 'reserve' ? html`<span class="t">reserve</span>` : M.guestMode(match, id) === 'half' && c.t >= M.halfAt(team) ? html`<span class="t">rust</span>` : ''}</button>`;

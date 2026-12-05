@@ -3145,6 +3145,7 @@ html[data-zoomin] .gplan > *:nth-child(n+4) { animation-delay: .12s; }
 /* rolkleur links in de pil blijft zichtbaar naast de wisselrand */
 .field .spot.sw-out .pill.acc { box-shadow: inset 3px 0 0 var(--card), inset 8px 0 0 var(--acc), 0 0 0 2.5px #F59E0B, 0 6px 16px -8px rgba(232,89,12,.8); }
 .field .spot.sw-sh .pill.acc { box-shadow: inset 3px 0 0 var(--card), inset 8px 0 0 var(--acc), 0 0 0 2px #7FA6FF, 0 2px 6px rgba(0,0,0,.22); }
+.field .pill.acc.marked { box-shadow: inset 3px 0 0 var(--card), inset 8px 0 0 var(--acc), 0 0 0 2.5px var(--ln-green-2), 0 6px 16px -8px rgba(22,163,74,.75); } /* v0.44.3: ook wie net is ingevallen houdt zijn rolkleur */
 
 /* ===== v0.35: wissels van en naar de bank vliegen mee bij het bladeren ===== */
 .benchrow .scroll { position: relative; }
@@ -3355,6 +3356,7 @@ a.trow:active { background: var(--blue-tint); }
 
 /* v0.42.5/6: wie zo het veld in gaat blijft zichtbaar in de rij op de bank (groene rand) tot hij vertrekt */
 .benchpill.hold { pointer-events: none; flex: none; box-shadow: 0 0 0 2px #22C55E, 0 2px 8px rgba(17,24,39,.12); }
+.benchpill.hold.acc { box-shadow: inset 5px 0 0 var(--acc), 0 0 0 2px #22C55E, 0 2px 8px rgba(17,24,39,.12); }
 .benchrow .benchpill.hold { animation: none; }
 /* v0.42.8: de browser mag de bank niet zelf verschuiven als de vrijgehouden plekken weggaan (scroll anchoring) */
 .benchrow .scroll { overflow-anchor: none; }
