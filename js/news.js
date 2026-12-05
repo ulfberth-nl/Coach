@@ -5,6 +5,11 @@ import { devicePrefs, setDevicePref } from './motion.js';
 // Wat is er nieuw: na een update één keer een venster met de nieuwe dingen sinds de vorige versie op deze telefoon.
 // Alleen versies met iets om te vertellen staan hier; kleine reparaties niet. Nieuwste bovenaan.
 export const NEWS = [
+  { v: '0.44.6', items: [
+    { icon: 'team', title: 'Taken voor ouders in één keer', text: html`Bij Seizoen → Programma → <b>Taken verdelen</b> staan alle taken van de komende wedstrijden onder elkaar. Stel één keer in wat er thuis en uit nodig is en wie wat doet, bijvoorbeeld wie kan fluiten. <b>Verdeel onder teamleden</b> vult alles eerlijk in, en met <b>Kopieer voor WhatsApp</b> zet je het overzicht in de groepsapp. Ruilen ouders onderling? Tik op de naam en kies met wie.` },
+    { icon: 'swaparrows', title: 'Backup coach', text: html`Zijn de coaches er niet? Zet bij de wedstrijd <b>Backup coach</b> aan en kies een of twee ouders die invallen. Ze staan in het bericht aan de ouders; is er nog niemand, dan staat er <i>Backup coach gezocht</i>.` },
+    { icon: 'calendar', title: 'Zaalwacht', text: html`Heeft je zaalteam zaalwacht? Zet het aan bij de wedstrijd, dan komen <b>scorebord</b> en <b>gastheer/-vrouw</b> erbij als taken voor ouders.` }
+  ] },
   { v: '0.44.1', items: [
     { icon: 'moon', title: 'Donkere weergave', text: html`De app kan nu ook donker. Standaard volgt hij je telefoon: staat die donker, bijvoorbeeld 's avonds, dan is de app dat ook. Zelf kiezen kan bij Instellingen → Deze telefoon → <b>Weergave</b>: Automatisch, Licht of Donker. Het veld blijft blauw.` }
   ] },

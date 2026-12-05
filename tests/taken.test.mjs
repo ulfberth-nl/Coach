@@ -6,7 +6,7 @@ import { tasksOf, setZaalwacht, fairTasks, taskCounts, buildMessage, buildTaskOv
 const team = demoTeam('demo');
 team.type = 'zaal';
 const ids = team.players.filter((p) => p.active !== false).map((p) => p.id);
-const entry = (id, extra = {}) => ({ id, opponent: 'HC Voorbeeld', home: true, date: '2026-12-12', time: '10:00', meet: '09:30', field: 'Sporthal', season: '2026', keeperId: '', absent: [], tasks: { fluiten: [], fruit: [], bar: [] }, ...extra });
+const entry = (id, extra = {}) => ({ id, opponent: 'HC Voorbeeld', home: true, date: '2026-12-12', time: '10:00', meet: '09:30', field: 'Sporthal', season: '2026-2027', keeperId: '', absent: [], tasks: { fluiten: [], fruit: [], bar: [] }, ...extra });
 
 // zonder zaalwacht: de drie vaste taken
 assert.deepEqual(tasksOf(entry('a')).map((t) => t.key), ['fluiten', 'fruit', 'bar']);
@@ -45,7 +45,7 @@ const msg = buildMessage(team, f);
 assert.match(msg, /🏟️ Wij hebben zaalwacht/);
 assert.ok(msg.includes(`🔢 Scorebord: ${name(f.tasks.scorebord[0])}`));
 assert.ok(msg.includes(`🤝 Gastheer/-vrouw: ${name(f.tasks.gastheer[0])}`));
-const ov = buildTaskOverview(team, [f], '2026');
+const ov = buildTaskOverview(team, [f], '2026-2027');
 assert.match(ov, /🏟️ Zaalwacht/);
 assert.match(ov, /🔢 Scorebord: /);
 const ics = buildICS(team, [f]);
@@ -57,7 +57,7 @@ const off = setZaalwacht(f, false);
 assert.equal(off.tasks.scorebord[0], f.tasks.scorebord[0]);
 const msgOff = buildMessage(team, off);
 assert.ok(!/zaalwacht|Scorebord|Gastheer/i.test(msgOff), 'uit = niet in het bericht');
-assert.ok(!/Scorebord/.test(buildTaskOverview(team, [off], '2026')));
+assert.ok(!/Scorebord/.test(buildTaskOverview(team, [off], '2026-2027')));
 assert.ok(!/Scorebord/.test(buildICS(team, [off])));
 assert.equal(setZaalwacht(off, true).tasks.scorebord[0], f.tasks.scorebord[0], 'weer aan: de naam is terug');
 assert.equal(ZAAL_TASKS.length, 2);
@@ -68,13 +68,13 @@ assert.equal(c.backupCoach, true);
 assert.deepEqual(c.coaches, ['']);
 assert.deepEqual(coachesOf(c), []);
 assert.match(buildMessage(team, c), /📋 Backup coach gezocht/);
-assert.match(buildTaskOverview(team, [c], '2026'), /📋 Backup coach gezocht/);
+assert.match(buildTaskOverview(team, [c], '2026-2027'), /📋 Backup coach gezocht/);
 assert.match(buildICS(team, [c]).replace(/\r\n /g, ''), /Backup coach gezocht/);
 // twee coaches gekozen: allebei in het bericht, en eerlijk verdelen geeft ze geen taak erbij
 c = { ...c, coaches: [ids[4], ids[5]], tasks: { fluiten: ['', ''], fruit: [''], bar: ['', ''] } };
 const cm = buildMessage(team, c);
 assert.ok(cm.includes(`📋 Backup coach: ${name(ids[4])} en ${name(ids[5])}`), cm);
-assert.ok(buildTaskOverview(team, [c], '2026').includes(`📋 Backup coach: ${name(ids[4])}, ${name(ids[5])}`));
+assert.ok(buildTaskOverview(team, [c], '2026-2027').includes(`📋 Backup coach: ${name(ids[4])}, ${name(ids[5])}`));
 const cf = fairTasks(team, [], c);
 const cfilled = tasksOf(cf).flatMap((t) => cf.tasks[t.key]);
 assert.ok(cfilled.every(Boolean), 'taken gevuld');
