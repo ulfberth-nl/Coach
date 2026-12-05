@@ -5,7 +5,7 @@ import { Icon, Sheet, Seg, Switch, Confirm, toast, POS_COLORS, OpponentInput, Sh
 import { TeamChip } from '../teamswitch.js';
 import { todayISO, seasonOf, shiftSeason, seasonShort, seasonLabel, seasonStartDate } from '../season.js';
 import { SeasonCard, NewSeasonSheet, seasonTarget } from '../newseason.js';
-import { ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach, fillTasks, viewEntry, taskTally, duties, upcomingOf, openCount, hasNames, isCustom, slotsFor, wantOf, taskByKey } from '../taken.js';
+import { ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach, fillTasks, viewEntry, taskTally, duties, upcomingOf, openCount, hasNames, isCustom, slotsFor, wantOf, taskByKey, travelOf, isFollower, LUIK, groupOf } from '../taken.js';
 import { TakenPlanner } from './takenplanner.js';
 
 export { todayISO, seasonOf };
@@ -32,6 +32,16 @@ const firstName = (team, id) => {
   const first = full.split(' ')[0];
   return team.players.some((q) => q.id !== id && (q.name || q.nick).split(' ')[0] === first) ? full : first;
 };
+// waar: in de zaal eigen of andere zaal, op het veld thuis of uit (e zoals viewEntry hem geeft)
+export const whereOf = (e) => (e.zaal ? (travelOf(e) ? 'Andere zaal' : 'Eigen zaal') : travelOf(e) ? 'Uit' : 'Thuis');
+// de wedstrijden van een speeldag (in het venster: e.games, anders uit het programma); null = gewone wedstrijd
+export function gamesOf(team, e) {
+  if (e.games) return e.games;
+  if (!e.group) return null;
+  return groupOf(team.schedule, e).map((g) => ({ id: g.id, opponent: g.opponent, time: g.time, home: g.home !== false }));
+}
+const vsLine = (team, g) => (g.home === false ? `${g.opponent || 'Tegenstander'} – ${team.name}` : `${team.name} – ${g.opponent || 'Tegenstander'}`);
+const luikName = (games) => LUIK[games.length + 1] || 'speeldag';
 const longDate = (iso) => { const s = new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 // Eerstvolgende wedstrijd uit het programma (vandaag of later, nog niet gespeeld)
@@ -44,12 +54,14 @@ export function nextScheduled(team, matches) {
 
 export function buildMessage(team, raw) {
   const e = viewEntry(team, raw);
+  const games = gamesOf(team, raw);
   const names = (ids) => { const n = (ids || []).filter(Boolean).map((id) => firstName(team, id)); return n.length > 1 ? n.slice(0, -1).join(', ') + ' en ' + n[n.length - 1] : n[0] || ''; };
-  const title = e.home === false ? `${e.opponent || 'Tegenstander'} – ${team.name}` : `${team.name} – ${e.opponent || 'Tegenstander'}`;
   // *tekst* is vet in WhatsApp
-  const lines = [`*${title}*`, longDate(e.date)];
-  if (e.time || e.meet) lines.push(`${e.time ? 'Aanvang ' + e.time : ''}${e.time && e.meet ? ' · ' : ''}${e.meet ? (e.time ? 'verzamelen ' : 'Verzamelen ') + e.meet : ''}`);
-  lines.push(`📍 ${e.home === false ? 'Uit' : 'Thuis'}${e.field ? ' · ' + e.field : ''}`);
+  const lines = [games ? `*${team.name} · ${luikName(games)}*` : `*${vsLine(team, e)}*`, longDate(e.date)];
+  if (games) { if (e.meet) lines.push('Verzamelen ' + e.meet); }
+  else if (e.time || e.meet) lines.push(`${e.time ? 'Aanvang ' + e.time : ''}${e.time && e.meet ? ' · ' : ''}${e.meet ? (e.time ? 'verzamelen ' : 'Verzamelen ') + e.meet : ''}`);
+  lines.push(`📍 ${whereOf(e)}${e.field ? ' · ' + e.field : ''}`);
+  if (games) for (const g of games) lines.push(`🏑 ${g.time ? g.time + ' · ' : ''}${vsLine(team, g)}`);
   if (e.zaalwacht) lines.push('🏟️ Wij hebben zaalwacht');
   if (e.keeperId) lines.push(`🧤 Keeper: ${firstName(team, e.keeperId)}`);
   if (e.backupCoach) lines.push('📋 ' + coachLine(team, e, ' en '));
@@ -72,8 +84,13 @@ export function buildTaskOverview(team, entries, season) {
   const out = [`*${team.name} · taken ${seasonLabel(season).replace('Seizoen ', 'seizoen ')}*`,
     'Hoi allemaal! 👋 Hieronder de taken voor de komende wedstrijden. We hebben ze zo eerlijk mogelijk verdeeld.'];
   const per = {};
-  for (const e of entries.map((x) => viewEntry(team, x))) {
-    out.push('', `*${short(e.date)}${e.time ? ' · ' + e.time : ''} · ${e.opponent || 'Tegenstander'} (${e.home === false ? 'uit' : 'thuis'})*`);
+  for (const raw of entries.filter((x) => !isFollower(x))) {
+    const e = viewEntry(team, raw);
+    const games = gamesOf(team, raw);
+    out.push('', games
+      ? `*${short(e.date)} · ${luikName(games)} (${whereOf(e).toLowerCase()})*`
+      : `*${short(e.date)}${e.time ? ' · ' + e.time : ''} · ${e.opponent || 'Tegenstander'} (${whereOf(e).toLowerCase()})*`);
+    if (games) out.push(games.map((g) => `${g.time ? g.time + ' ' : ''}${g.opponent || 'Tegenstander'}`).join(' · '));
     if (e.zaalwacht) out.push('🏟️ Zaalwacht');
     if (e.keeperId) out.push(`🧤 Keeper: ${firstName(team, e.keeperId)}`);
     if (e.backupCoach) out.push('📋 ' + coachLine(team, e));
@@ -105,15 +122,20 @@ export function buildICS(team, entries) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const dur = team.periods * team.periodMin + 15;
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SpaBo Coach//NL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + esc('Hockey ' + team.name)];
-  for (const e of entries.map((x) => viewEntry(team, x))) {
-    const title = e.home === false ? `${e.opponent || 'Tegenstander'} – ${team.name}` : `${team.name} – ${e.opponent || 'Tegenstander'}`;
-    const desc = [e.time ? 'Aanvang ' + e.time : '', e.meet ? 'Verzamelen ' + e.meet : '', e.zaalwacht ? 'Zaalwacht' : '', e.keeperId ? 'Keeper: ' + firstName(team, e.keeperId) : '', coachLine(team, e)]
+  for (const raw of entries.filter((x) => !isFollower(x))) {
+    const e = viewEntry(team, raw);
+    // speeldag: één afspraak voor de hele dag, met de wedstrijden in de omschrijving
+    const games = gamesOf(team, raw);
+    const title = games ? `${team.name} ${luikName(games)}: ${games.map((g) => g.opponent || 'Tegenstander').join(', ')}` : vsLine(team, e);
+    const times = games ? games.map((g) => g.time).filter(Boolean).sort() : [];
+    const first = games ? times[0] : e.time, last = games ? times[times.length - 1] : e.time;
+    const desc = (games ? games.map((g) => `${g.time ? g.time + ' ' : ''}${vsLine(team, g)}`) : [e.time ? 'Aanvang ' + e.time : '']).concat([e.meet ? 'Verzamelen ' + e.meet : '', e.zaalwacht ? 'Zaalwacht' : '', e.keeperId ? 'Keeper: ' + firstName(team, e.keeperId) : '', coachLine(team, e)])
       .concat(tasksOf(e).map((t) => { const l = ((e.tasks && e.tasks[t.key]) || []).filter(Boolean).map((id) => firstName(team, id)).join(', '); return l ? `${t.label}: ${l}` : ''; })).filter(Boolean).join('\n');
     lines.push('BEGIN:VEVENT', 'UID:' + e.id + '@spabo-coach', 'DTSTAMP:' + stamp);
-    const start = e.meet || e.time;
-    if (start) { lines.push('DTSTART:' + dt(e.date, start), 'DTEND:' + dt(e.date, addMin(e.time || start, dur))); }
+    const start = e.meet || first;
+    if (start) { lines.push('DTSTART:' + dt(e.date, start), 'DTEND:' + dt(e.date, addMin(last || start, dur))); }
     else { const d = e.date.replace(/-/g, ''); lines.push('DTSTART;VALUE=DATE:' + d); }
-    lines.push(fold('SUMMARY:' + esc('🏑 ' + title)), fold('LOCATION:' + esc((e.home === false ? 'Uit' : 'Thuis') + (e.field ? ', ' + e.field : ''))), fold('DESCRIPTION:' + esc(desc)), 'END:VEVENT');
+    lines.push(fold('SUMMARY:' + esc('🏑 ' + title)), fold('LOCATION:' + esc(whereOf(e) + (e.field ? ', ' + e.field : ''))), fold('DESCRIPTION:' + esc(desc)), 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';
@@ -187,8 +209,11 @@ export function Seizoen({ state }) {
   const schedule = schedAll.filter((e) => seasonOfEntry(e) === season);
   const playedIds = new Set(allFinished.map((m) => m.scheduleId).filter(Boolean));
   const asc = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || '');
-  const open = schedule.filter((e) => !playedIds.has(e.id));
+  const groupOpen = new Set(schedule.filter((e) => e.group && !playedIds.has(e.id)).map((e) => e.group));
+  const open = schedule.filter((e) => !isFollower(e) && (e.group ? groupOpen.has(e.group) : !playedIds.has(e.id)));
   const upcoming = open.filter((e) => e.date >= today).sort(asc).concat(open.filter((e) => e.date < today).sort((a, b) => asc(b, a)));
+  // wedstrijd of speeldag openen in het venster (speeldag: de eerste wedstrijd met alle wedstrijden erbij)
+  const openEntry = (e) => { const lead = e.group ? groupOf(team.schedule, e)[0] : e; const v = viewEntry(team, lead); const games = gamesOf(team, lead); return games ? { ...v, games } : v; };
   // uitslagen: nieuwste eerst
   const results = finished.slice().sort((a, b) => asc(b, a));
   const [moreP, setMoreP] = useState(false);
@@ -207,15 +232,18 @@ export function Seizoen({ state }) {
   const dateBadge = (iso) => { const d = new Date(iso + 'T12:00:00'); return html`<span class="mdate"><b>${d.getDate()}</b><span>${d.toLocaleDateString('nl-NL', { month: 'short' }).replace('.', '')}</span></span>`; };
   const planRow = (e) => {
     const v = viewEntry(team, e);
+    const games = gamesOf(team, e);
+    const name = games ? `${luikName(games).charAt(0).toUpperCase() + luikName(games).slice(1)}: ${games.map((g) => g.opponent || 'Tegenstander').join(', ')}` : e.opponent || 'Tegenstander';
+    const time = games ? games.map((g) => g.time).filter(Boolean).sort()[0] : e.time;
     const slots = tasksOf(v).reduce((a, t) => a + (v.tasks[t.key] || []).length, 0);
     const taskCount = tasksOf(v).reduce((a, t) => a + (v.tasks[t.key] || []).filter(Boolean).length, 0);
     return html`<div class=${'mrow' + (e.date < today ? ' stale' : '')} key=${e.id}>
       ${dateBadge(e.date)}
-      <button type="button" class="mmain" onClick=${() => setEdit(viewEntry(team, e))}>
-        <span class="mname"><${OppBadge} name=${e.opponent} size=${22} /> ${e.opponent || 'Tegenstander'}</span>
-        <span class="msub">${e.home === false ? 'Uit' : 'Thuis'}${e.time ? ' · ' + e.time : ''}${e.field ? ' · ' + e.field : ''}${e.zaalwacht ? ' · zaalwacht' : ''}${e.clubtaken ? ' · clubtaken' : ''}${e.backupCoach ? ' · backup coach' : ''}${e.date < today ? ' · niet gespeeld' : !slots ? '' : taskCount === slots ? ` · ${taskCount} ${taskCount === 1 ? 'taak' : 'taken'}` : taskCount ? ` · ${taskCount} van ${slots} taken` : ' · taken nog open'}</span>
+      <button type="button" class="mmain" onClick=${() => setEdit(openEntry(e))}>
+        <span class="mname"><${OppBadge} name=${games ? games[0].opponent : e.opponent} size=${22} /> ${name}</span>
+        <span class="msub">${whereOf(v)}${time ? ' · ' + time : ''}${e.field ? ' · ' + e.field : ''}${e.zaalwacht ? ' · zaalwacht' : ''}${e.clubtaken ? ' · bardienst' : ''}${e.backupCoach ? ' · backup coach' : ''}${e.date < today ? ' · niet gespeeld' : !slots ? '' : taskCount === slots ? ` · ${taskCount} ${taskCount === 1 ? 'taak' : 'taken'}` : taskCount ? ` · ${taskCount} van ${slots} taken` : ' · taken nog open'}</span>
       </button>
-      <button type="button" class="iconbtn" aria-label="Bericht kopiëren" onClick=${() => copyText(buildMessage(team, e)).then((ok) => { if (!ok) setEdit({ ...viewEntry(team, e), showText: true }); })}><${Icon} name="copy" size=${20} /></button>
+      <button type="button" class="iconbtn" aria-label="Bericht kopiëren" onClick=${() => copyText(buildMessage(team, e)).then((ok) => { if (!ok) setEdit({ ...openEntry(e), showText: true }); })}><${Icon} name="copy" size=${20} /></button>
     </div>`;
   };
   // uitslag met uitklapbare details: wie scoorde, wie speelde hoe lang en waar
@@ -378,13 +406,41 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
     while (cur.length < n) cur.push('');
     return { ...x, custom: true, tasks: { ...(x.tasks || {}), [key]: cur } };
   });
-  // thuis/uit wisselen: nog niemand ingevuld en niet zelf aangepast = plekken volgens de standaard
-  const setHome = (v) => setE((x) => {
-    const y = { ...x, home: v === 'thuis' };
+  // na een wijziging in waar je speelt: plekken volgens de standaard (zolang niemand is ingevuld), rijden erbij als dat nodig is
+  const relayout = (y) => {
     if (!isCustom(y) && !hasNames(y)) return { ...y, tasks: slotsFor(team, y) };
     const n = wantOf(team, y).rijden;
-    if (y.home === false && n && !((y.tasks || {}).rijden || []).length) return { ...y, tasks: { ...(y.tasks || {}), rijden: Array.from({ length: n }, () => '') } };
+    if (travelOf(y) && n && !((y.tasks || {}).rijden || []).length) return { ...y, tasks: { ...(y.tasks || {}), rijden: Array.from({ length: n }, () => '') } };
     return y;
+  };
+  const games = e.games || null;
+  // veld, één wedstrijd: thuis/uit is ook waar je speelt
+  const setHome = (v) => setE((x) => relayout({ ...x, home: v === 'thuis' }));
+  // zaal: thuisteam of uitteam in het schema staat los van de zaal (waar blijft staan)
+  const setTeamSide = (v) => setE((x) => ({ ...x, elders: travelOf(x), home: v === 'thuis' }));
+  const setWhere = (v) => setE((x) => relayout({ ...x, elders: v === 'elders' }));
+  // speeldag: drie-, vier- of vijfluik = 2, 3 of 4 wedstrijden op één dag, taken één keer
+  const setLuik = (n) => setE((x) => {
+    if (n === 2) {
+      if (!x.games) return x;
+      const g = x.games[0] || {};
+      const y = { ...x, opponent: g.opponent || '', time: g.time || '', home: g.home !== false };
+      delete y.games; delete y.luik;
+      return y;
+    }
+    const cur = x.games || [{ id: x.id || null, opponent: x.opponent || '', time: x.time || '', home: x.home !== false }];
+    const g = cur.slice(0, n - 1);
+    while (g.length < n - 1) g.push({ id: null, opponent: '', time: '', home: true });
+    return { ...x, games: g, luik: n, elders: travelOf(x) };
+  });
+  const setGame = (i, k, v) => setE((x) => {
+    const g = x.games.map((y, j) => (j === i ? { ...y, [k]: v } : y));
+    let meet = x.meet;
+    if (k === 'time') {
+      const first = (list) => list.map((y) => y.time).filter(Boolean).sort()[0] || '';
+      if (first(g) && (!x.meet || x.meet === minus30(first(x.games)))) meet = minus30(first(g));
+    }
+    return { ...x, games: g, meet };
   });
   // rijden: iemand rijdt deze keer niet (geen auto, alleen heen…); Eerlijk verdelen slaat hem dan over
   const noDrive = e.noDrive || [];
@@ -403,20 +459,41 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
   const onDate = (ev) => { const v = ev.target.value; setE((x) => (x.date === v ? x : { ...x, date: v, season: !x.season || x.season === seasonOf(x.date) ? seasonOf(v) : x.season })); };
   const onTime = (ev) => { const v = ev.target.value; setE((x) => (x.time === v ? x : { ...x, time: v, meet: v && (!x.meet || x.meet === minus30(x.time)) ? minus30(v) : x.meet })); };
   const fairFill = () => setE(fairTasks(team, matches, e));
+  // opslaan; een speeldag wordt één programma-item per wedstrijd (op tijd), met de taken bij de eerste
   const save = (close = true) => {
-    const clean = { ...e, opponent: (e.opponent || '').trim(), field: (e.field || '').trim(), season: e.season || seasonOf(e.date) };
-    delete clean.showText;
+    const base = { ...e, field: (e.field || '').trim(), season: e.season || seasonOf(e.date) };
+    delete base.showText;
+    let items = [];
     update((d) => {
       const t = activeTeam(d);
       t.schedule = t.schedule || [];
-      if (clean.id) { const i = t.schedule.findIndex((x) => x.id === clean.id); if (i !== -1) t.schedule[i] = clean; else t.schedule.push(clean); }
-      else { clean.id = uid(); t.schedule.push(clean); }
+      const old = e.group ? t.schedule.filter((x) => x.group === e.group).map((x) => x.id) : [];
+      if (base.games) {
+        const gid = base.group || uid();
+        const n = base.games.length + 1;
+        const order = base.games.map((g, i) => ({ g, i })).sort((a, b) => (a.g.time || '99:99').localeCompare(b.g.time || '99:99') || a.i - b.i).map((x) => x.g);
+        const shared = { ...base };
+        const own = ['tasks', 'custom', 'zaalwacht', 'clubtaken', 'backupCoach', 'coaches', 'noDrive'];
+        for (const k of ['games', 'opponent', 'time', 'home', 'id', 'gi'].concat(own)) delete shared[k];
+        const lead = {};
+        for (const k of own) if (base[k] !== undefined) lead[k] = base[k];
+        items = order.map((g, k) => ({ ...shared, group: gid, luik: n, gi: k, id: g.id || (k === 0 && base.id) || uid(), opponent: (g.opponent || '').trim(), time: g.time || '', home: g.home !== false,
+          ...(k === 0 ? lead : { tasks: {}, custom: true }) }));
+      } else {
+        const one = { ...base, opponent: (base.opponent || '').trim(), id: base.id || uid() };
+        delete one.group; delete one.gi; delete one.luik;
+        items = [one];
+      }
+      const gone = new Set(items.map((x) => x.id).concat(old));
+      t.schedule = t.schedule.filter((x) => !gone.has(x.id)).concat(items);
       // een klaargezette (nog niet begonnen) wedstrijd voor dit programma-item meenemen
       const m = d.matches.find((x) => x.id === d.currentMatchId);
-      if (m && !m.started && m.scheduleId === clean.id) Object.assign(m, { opponent: clean.opponent, date: clean.date, time: clean.time, field: clean.field, meet: clean.meet });
+      const it = m && !m.started && items.find((x) => x.id === m.scheduleId);
+      if (it) Object.assign(m, { opponent: it.opponent, date: it.date, time: it.time, field: it.field, meet: it.meet, home: it.home });
     });
     if (close) { toast('Opgeslagen'); onClose(); }
-    return clean;
+    const lead = { ...base, ...items[0] };
+    return base.games ? { ...lead, games: items.map((g) => ({ id: g.id, opponent: g.opponent, time: g.time, home: g.home })) } : lead;
   };
   const copy = async () => {
     const saved = save(false);
@@ -458,22 +535,35 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
     const a = { ...e }, b = { ...entry };
     delete a.showText; delete b.showText;
     if (JSON.stringify(a) === JSON.stringify(b)) return true;
-    if (!e.id && !(e.opponent || '').trim()) return true;
+    if (!e.id && !(games ? games.some((g) => (g.opponent || '').trim()) : (e.opponent || '').trim())) return true;
     keep.current = true;
     return true;
   };
   return html`<${Sheet} onClose=${() => (keep.current ? save(true) : onClose())} onDismiss=${dismiss} label="Wedstrijd">
-    <span class="h2" style="font-size:22px">${e.id ? 'Wedstrijd' : 'Nieuwe wedstrijd'}</span>
-    <div class="col"><label class="label" for="s-opp">Tegenstander</label><${OpponentInput} id="s-opp" value=${e.opponent || ''} onChange=${(v) => set('opponent', v)} /></div>
-    ${(e.opponent || '').trim() && html`<${ShieldColors} name=${e.opponent} />`}
-    <${Seg} label="Thuis of uit" value=${e.home === false ? 'uit' : 'thuis'} onChange=${setHome} options=${[['thuis', 'Thuis'], ['uit', 'Uit']]} />
+    <span class="h2" style="font-size:22px">${games ? luikName(games).charAt(0).toUpperCase() + luikName(games).slice(1) : e.id ? 'Wedstrijd' : 'Nieuwe wedstrijd'}</span>
+    <${Seg} label="Wedstrijd of speeldag" value=${games ? games.length + 1 : 2} onChange=${setLuik} options=${[[2, 'Wedstrijd'], [3, 'Drieluik'], [4, 'Vierluik'], [5, 'Vijfluik']]} />
+    ${!games && html`<div class="col"><label class="label" for="s-opp">Tegenstander</label><${OpponentInput} id="s-opp" value=${e.opponent || ''} onChange=${(v) => set('opponent', v)} /></div>
+      ${(e.opponent || '').trim() && html`<${ShieldColors} name=${e.opponent} />`}`}
+    ${!games && !e.zaal && html`<${Seg} label="Thuis of uit" value=${e.home === false ? 'uit' : 'thuis'} onChange=${setHome} options=${[['thuis', 'Thuis'], ['uit', 'Uit']]} />`}
+    ${!games && e.zaal && html`<div class="col"><span class="label">In het schema</span>
+      <${Seg} label="Thuisteam of uitteam" value=${e.home === false ? 'uit' : 'thuis'} onChange=${setTeamSide} options=${[['thuis', 'Thuisteam'], ['uit', 'Uitteam']]} /></div>`}
+    ${(games || e.zaal) && html`<div class="col"><span class="label">Waar spelen jullie?</span>
+      <${Seg} label="Waar" value=${travelOf(e) ? 'elders' : 'eigen'} onChange=${setWhere} options=${e.zaal ? [['eigen', 'Eigen zaal'], ['elders', 'Andere zaal']] : [['eigen', 'Eigen club'], ['elders', 'Andere club']]} /></div>`}
+    ${games && games.map((g, i) => html`<div class="taskblock" key=${'g' + i}>
+      <span class="t" style="font-weight:800">Wedstrijd ${i + 1}</span>
+      <div class="row">
+        <div class="col" style="width:118px"><label class="label" for=${'g-time' + i}>Aanvang</label><input id=${'g-time' + i} type="time" class="input" value=${g.time || ''} onInput=${(ev) => setGame(i, 'time', ev.target.value)} onChange=${(ev) => setGame(i, 'time', ev.target.value)} /></div>
+        <div class="col grow" style="min-width:0"><label class="label" for=${'g-opp' + i}>Tegenstander</label><${OpponentInput} id=${'g-opp' + i} value=${g.opponent || ''} onChange=${(v) => setGame(i, 'opponent', v)} /></div>
+      </div>
+      <${Seg} small label=${'Wedstrijd ' + (i + 1) + ': thuisteam of uitteam'} value=${g.home === false ? 'uit' : 'thuis'} onChange=${(v) => setGame(i, 'home', v === 'thuis')} options=${[['thuis', 'Thuisteam'], ['uit', 'Uitteam']]} />
+    </div>`)}
     <div class="col"><label class="label" for="s-season">Seizoen</label>
       <select id="s-season" class="input" value=${e.season || seasonOf(e.date)} onChange=${(ev) => set('season', ev.target.value)}>
         ${[-1, 0, 1].map((n) => shiftSeason(seasonOf(todayISO()), n)).concat(e.season ? [e.season] : []).filter((v, i, a) => a.indexOf(v) === i).sort().map((s) => html`<option value=${s}>${seasonLabel(s)}</option>`)}
       </select></div>
     <div class="row">
       <div class="col grow"><label class="label" for="s-date">Datum</label><input id="s-date" type="date" class="input" value=${e.date} onInput=${onDate} onChange=${onDate} /></div>
-      <div class="col" style="width:118px"><label class="label" for="s-time">Aanvang</label><input id="s-time" type="time" class="input" value=${e.time} onInput=${onTime} onChange=${onTime} /></div>
+      ${!games && html`<div class="col" style="width:118px"><label class="label" for="s-time">Aanvang</label><input id="s-time" type="time" class="input" value=${e.time} onInput=${onTime} onChange=${onTime} /></div>`}
     </div>
     <div class="row">
       <div class="col" style="width:118px"><label class="label" for="s-meet">Verzamelen</label><input id="s-meet" type="time" class="input" value=${e.meet} onInput=${(ev) => set('meet', ev.target.value)} onChange=${(ev) => set('meet', ev.target.value)} /></div>
@@ -514,8 +604,8 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
     </div>`}
     <div class="taskblock">
       <div class="between" style="gap:12px">
-        <span class="col" style="gap:1px"><span class="t" style="font-weight:800">🏠 Clubtaken</span><span class="small">${e.clubtaken ? 'Wedstrijdtafel en bardienst komen erbij.' : 'Heeft de club jullie deze dag ingedeeld? Dan komen wedstrijdtafel en bardienst erbij.'}</span></span>
-        <${Switch} label="Clubtaken" on=${!!e.clubtaken} onChange=${(v) => setE((x) => setClubtaken(x, v, team))} />
+        <span class="col" style="gap:1px"><span class="t" style="font-weight:800">☕ Bardienst</span><span class="small">${e.clubtaken ? 'Bar en wedstrijdtafel komen erbij.' : 'Heeft de club jullie ingedeeld voor de bardienst? Dan komen bar en wedstrijdtafel erbij.'}</span></span>
+        <${Switch} label="Bardienst" on=${!!e.clubtaken} onChange=${(v) => setE((x) => setClubtaken(x, v, team))} />
       </div>
     </div>
     <div class="taskblock">
@@ -525,7 +615,7 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
               ? html`<div class="col" style="gap:6px" key=${t.key}><span class="t" style="font-weight:800">${t.emoji} ${t.label}</span>${seg}</div>`
               : html`<div class="between" key=${t.key}><span class="t" style="font-weight:800">${t.emoji} ${t.label}</span><div style="width:${t.max > 1 ? 170 : 120}px">${seg}</div></div>`; })
         : rows.map((t) => (tasks[t.key] || []).map((id, i) => slotRow(t, i, id)))}
-      ${!counts && e.home === false && noDrive.length > 0 && html`<div class="twarn" style="color:var(--muted)"><span>Rijdt deze keer niet:</span>
+      ${!counts && travelOf(e) && noDrive.length > 0 && html`<div class="twarn" style="color:var(--muted)"><span>Rijdt deze keer niet:</span>
         <span class="wrap">${noDrive.map((id) => html`<button type="button" class="chip tp-chip" aria-label=${nameOf(id) + ' kan toch rijden'} onClick=${() => undoDrive(id)}>${nameOf(id)} ↺</button>`)}</span></div>`}
       ${!counts && !rows.length && html`<span class="small">Geen taken bij deze wedstrijd.</span>`}
       <div class="between">
@@ -545,7 +635,7 @@ function ScheduleSheet({ team, matches, entry, onClose }) {
       ${e.id && html`<button type="button" class="btn danger grow" onClick=${() => setConfirm(true)}>Verwijderen</button>`}
       <button type="button" class="btn plain grow" onClick=${onClose}>Annuleren</button>
     </div>
-    ${confirm && html`<${Confirm} title="Wedstrijd uit het programma halen?" yes="Verwijderen" danger
-      onYes=${() => { update((d) => { const t = activeTeam(d); t.schedule = (t.schedule || []).filter((x) => x.id !== e.id); }); toast('Verwijderd'); onClose(); }} onClose=${() => setConfirm(false)} />`}
+    ${confirm && html`<${Confirm} title=${games ? 'Speeldag uit het programma halen?' : 'Wedstrijd uit het programma halen?'} text=${games ? 'Alle wedstrijden van deze dag gaan eruit.' : ''} yes="Verwijderen" danger
+      onYes=${() => { update((d) => { const t = activeTeam(d); t.schedule = (t.schedule || []).filter((x) => x.id !== e.id && !(e.group && x.group === e.group)); }); toast('Verwijderd'); onClose(); }} onClose=${() => setConfirm(false)} />`}
   </${Sheet}>`;
 }

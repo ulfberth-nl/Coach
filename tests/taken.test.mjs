@@ -17,7 +17,7 @@ assert.deepEqual(viewEntry(veld, entry('a')).tasks.fluiten, ['']);
 assert.deepEqual(keys(viewEntry(veld, entry('a', { home: false }))), ['fruit', 'fluiten', 'rijden']);
 assert.deepEqual(viewEntry(veld, entry('a', { home: false })).tasks.rijden, [], 'rijden staat standaard uit');
 const veld3 = { ...veld, taskNeeds: { veld: { fluitenUit: 2, rijden: 3 } } };
-assert.deepEqual(viewEntry(veld3, entry('a', { home: false })).tasks, { fruit: [''], fluiten: ['', ''], scorebord: [], gastheer: [], tafel: [''], bar: [''], rijden: ['', '', ''] });
+assert.deepEqual(viewEntry(veld3, entry('a', { home: false })).tasks, { fruit: [''], fluiten: ['', ''], scorebord: [], gastheer: [], bar: [''], tafel: [''], rijden: ['', '', ''] });
 // zaal zonder zaalwacht: alleen fruit; met zaalwacht fluiten, scorebord, gastheer/-vrouw (thuis of uit maakt niet uit)
 assert.deepEqual(keys(viewEntry(zaal, entry('a'))), ['fruit']);
 let e = setZaalwacht(viewEntry(zaal, entry('a')), true, zaal);
@@ -25,8 +25,8 @@ assert.deepEqual(keys(e), ['fruit', 'fluiten', 'scorebord', 'gastheer']);
 assert.deepEqual([e.tasks.fluiten, e.tasks.scorebord, e.tasks.gastheer], [[''], [''], ['']]);
 assert.deepEqual(keys(setZaalwacht(viewEntry(zaal, entry('b', { home: false })), true, zaal)), ['fruit', 'fluiten', 'scorebord', 'gastheer', 'rijden']);
 // clubtaken: wedstrijdtafel en bardienst, bij veld en zaal
-assert.deepEqual(keys(setClubtaken(viewEntry(veld, entry('c')), true, veld)), ['fruit', 'fluiten', 'tafel', 'bar']);
-assert.deepEqual(keys(setClubtaken(e, true, zaal)), ['fruit', 'fluiten', 'scorebord', 'gastheer', 'tafel', 'bar']);
+assert.deepEqual(keys(setClubtaken(viewEntry(veld, entry('c')), true, veld)), ['fruit', 'fluiten', 'bar', 'tafel']);
+assert.deepEqual(keys(setClubtaken(e, true, zaal)), ['fruit', 'fluiten', 'scorebord', 'gastheer', 'bar', 'tafel']);
 // oudere wedstrijd (vóór v0.44.7): bar met een naam = clubtaken (bardienst)
 assert.equal(norm(veld, { ...entry('o'), custom: undefined, tasks: { fluiten: ['x'], fruit: [], bar: [ids[0]] } }).clubtaken, true);
 // instelling uit v0.44.6 wordt overgenomen
@@ -48,13 +48,13 @@ const msg = buildMessage(zaal, f);
 assert.match(msg, /🏟️ Wij hebben zaalwacht/);
 assert.ok(msg.includes(`🔢 Scorebord: ${name(f.tasks.scorebord[0])}`));
 assert.ok(msg.includes(`📝 Wedstrijdtafel: ${name(f.tasks.tafel[0])}`));
-assert.ok(msg.includes('☕ Bardienst: '));
+assert.ok(msg.includes('☕ Bar: '));
 assert.match(buildTaskOverview(zaal, [f], '2026-2027'), /🏟️ Zaalwacht/);
 assert.match(unfold(buildICS(zaal, [f])), /Gastheer\/-vrouw: /);
 // uit: niets meer in bericht of overzicht, maar de namen blijven bewaard (weer aan = terug)
 const off = setClubtaken(setZaalwacht(f, false, zaal), false, zaal);
 assert.equal(off.tasks.scorebord[0], f.tasks.scorebord[0]);
-assert.ok(!/zaalwacht|Scorebord|Gastheer|Fluiten|Bardienst/i.test(buildMessage(zaal, off)), 'uit = niet in het bericht');
+assert.ok(!/zaalwacht|Scorebord|Gastheer|Fluiten|Bar:|Wedstrijdtafel/i.test(buildMessage(zaal, off)), 'uit = niet in het bericht');
 assert.equal(setZaalwacht(off, true, zaal).tasks.scorebord[0], f.tasks.scorebord[0], 'weer aan: de naam is terug');
 assert.equal(ZAAL_TASKS.length, 2);
 
@@ -72,5 +72,27 @@ assert.ok(!tasksOf(cf).flatMap((t) => cf.tasks[t.key]).some((id) => id === ids[4
 const coff = setBackupCoach(cf, false);
 assert.ok(!/Backup coach/.test(buildMessage(veld, coff)));
 assert.deepEqual(setBackupCoach(coff, true).coaches, [ids[4], ids[5]]);
+
+// geen scheidsrechter nodig (bijv. uit fluit de tegenstander), wedstrijdtafel op geen (de bar doet hem)
+const geen = { ...veld, taskNeeds: { veld: { fluitenThuis: 1, fluitenUit: 0 }, club: { tafel: 0, bar: 2 } } };
+assert.deepEqual(viewEntry(geen, entry('g', { home: false })).tasks.fluiten, [], 'uit: geen fluiter');
+assert.deepEqual(viewEntry(geen, entry('g')).tasks.fluiten, [''], 'thuis: wel');
+const bd = setClubtaken(viewEntry(geen, entry('g')), true, geen);
+assert.deepEqual([bd.tasks.bar, bd.tasks.tafel], [['', ''], []], 'bar 2, geen tafel');
+const bdt = setClubtaken({ ...viewEntry(veld, entry('h')), tasks: {} , custom: true }, true, { ...veld, taskNeeds: { club: { tafel: 1, bar: 2 } } });
+const fb = fairTasks(veld, [], { ...bdt, tasks: { ...bdt.tasks, fruit: [''], fluiten: [''] } });
+assert.equal(new Set(fb.tasks.bar.concat(fb.tasks.tafel)).size, 3, 'bar en tafel: andere ouders');
+
+// zaal: thuisteam in een andere zaal = rijden; uitteam in de eigen zaal = niet rijden
+const ride = { ...zaal, taskNeeds: { zaal: { rijden: 2 } } };
+const a1 = viewEntry(ride, entry('z1', { home: true, elders: true }));
+assert.deepEqual(a1.tasks.rijden, ['', ''], 'thuisteam elders: rijden');
+assert.ok(tasksOf(a1).some((t) => t.key === 'rijden'));
+const a2 = viewEntry(ride, entry('z2', { home: false, elders: false }));
+assert.ok(!tasksOf(a2).some((t) => t.key === 'rijden'), 'uitteam in eigen zaal: niet rijden');
+assert.match(buildMessage(ride, a1), /📍 Andere zaal/);
+assert.match(buildMessage(ride, a1), /^\*Demoteam Oranje – HC Voorbeeld\*/, 'titel volgt thuisteam');
+assert.match(buildMessage(ride, a2), /📍 Eigen zaal/);
+assert.match(buildMessage(ride, a2), /^\*HC Voorbeeld – Demoteam Oranje\*/);
 
 console.log('Takentest geslaagd');

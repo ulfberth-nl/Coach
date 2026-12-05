@@ -1,8 +1,8 @@
 import { html, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam } from '../store.js';
 import { Icon, Sheet, Seg, Confirm, toast } from '../ui.js';
-import { ALL_TASKS, COACH_OK, taskByKey, tasksOf, coachesOf, needsOf, viewEntry, upcomingOf, planSeason, taskTally, openCount, swapOptions, swapSlots, assignSlot, skipOf, coachKidsOf } from '../taken.js';
-import { buildTaskOverview, copyText } from './seizoen.js';
+import { ALL_TASKS, COACH_OK, LUIK, taskByKey, tasksOf, coachesOf, needsOf, viewEntry, upcomingOf, planSeason, taskTally, openCount, swapOptions, swapSlots, assignSlot, skipOf, coachKidsOf } from '../taken.js';
+import { buildTaskOverview, copyText, gamesOf, whereOf } from './seizoen.js';
 
 // Takenplanner (wens Raymond, v0.44.6, indeling per soort wedstrijd v0.44.7): alle taken voor ouders van de komende
 // wedstrijden in één overzicht, in één keer eerlijk verdelen, ruilen in twee tikken en het overzicht voor de groepsapp.
@@ -69,11 +69,11 @@ export function TakenPlanner({ team, matches, season, onClose }) {
   const anyTally = players.some((p) => tally[p.id]);
 
   // samenvatting en instellingen van Taken dit seizoen
-  const nf = (n) => (n > 1 ? n + ' fluiters' : '1 fluiter');
+  const nf = (n) => (n > 1 ? n + ' fluiters' : n ? '1 fluiter' : 'geen fluiter');
   const summary = (team.type === 'zaal'
     ? `Zaal: fruit · zaalwacht ${nf(needs.zaal.fluiten)}, scorebord, gastheer/-vrouw${needs.zaal.rijden ? ' · uit ' + needs.zaal.rijden + ' rijders' : ''}`
     : `Veld: fruit · thuis ${nf(needs.veld.fluitenThuis)} · uit ${nf(needs.veld.fluitenUit)}${needs.veld.rijden ? ', ' + needs.veld.rijden + ' rijders' : ''}`)
-    + ` · club: wedstrijdtafel, bardienst ${needs.club.bar}`;
+    + ` · bardienst: bar ${needs.club.bar}${needs.club.tafel ? ', wedstrijdtafel 1' : ' (doet de tafel)'}`;
   const opts = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, from + i === 0 ? 'Geen' : String(from + i)]);
   const row = (t, group, key, from, to) => html`<div class="between" key=${group + key}><span class="t" style="font-weight:700">${t.emoji} ${t.label}</span>
     <div style="width:${(to - from + 1) * 52 + 12}px"><${Seg} small label=${t.label + ' ' + group + ' ' + key} value=${needs[group][key] || 0} onChange=${(v) => setNeed(group, key, v)} options=${opts(from, to)} /></div></div>`;
@@ -123,20 +123,20 @@ export function TakenPlanner({ team, matches, season, onClose }) {
         ${fixed(['fruit'])}
         ${kind === 'veld' && html`
           ${sec('Thuis')}
-          ${row(taskByKey('fluiten'), 'veld', 'fluitenThuis', 1, 2)}
+          ${row(taskByKey('fluiten'), 'veld', 'fluitenThuis', 0, 2)}
           ${sec('Uit')}
-          ${row(taskByKey('fluiten'), 'veld', 'fluitenUit', 1, 2)}
+          ${row(taskByKey('fluiten'), 'veld', 'fluitenUit', 0, 2)}
           ${rideRow('veld')}`}
         ${kind === 'zaal' && html`
           ${sec('Zaalwacht · als die aan staat', 'Thuis of uit maakt niet uit.')}
-          ${row(taskByKey('fluiten'), 'zaal', 'fluiten', 1, 2)}
+          ${row(taskByKey('fluiten'), 'zaal', 'fluiten', 0, 2)}
           ${fixed(['scorebord', 'gastheer'])}
-          ${sec('Uit')}
+          ${sec('Andere zaal')}
           ${rideRow('zaal')}`}
-        ${sec('Clubtaken · als je ze bij de wedstrijd aanzet')}
-        ${fixed(['tafel'])}
+        ${sec('Bardienst · als je die bij de wedstrijd aanzet', 'Wedstrijdtafel op Geen: de bar doet de tafel erbij.')}
         ${row(taskByKey('bar'), 'club', 'bar', 1, 2)}
-        <span class="small">Rijden: eerst de vaste coaches, de invalcoaches en de fluiters van die wedstrijd, dan andere ouders. Geldt voor wedstrijden waar nog niemand is ingevuld; afwijken kan per wedstrijd.</span>`}
+        ${row(taskByKey('tafel'), 'club', 'tafel', 0, 1)}
+        <span class="small">Fluiten op Geen: geen scheidsrechter nodig. Rijden: eerst de vaste coaches, de invalcoaches en de fluiters van die wedstrijd, dan andere ouders. Een drie-, vier- of vijfluik telt als één dag. Geldt voor wedstrijden waar nog niemand is ingevuld; afwijken kan per wedstrijd.</span>`}
     </div>
 
     <div class="taskblock">
@@ -176,10 +176,11 @@ export function TakenPlanner({ team, matches, season, onClose }) {
       const slots = tasksOf(e).flatMap((t) => (e.tasks[t.key] || []).map((id, i) => ({ t, i, id })));
       const absent = e.absent || [];
       const co = coachesOf(e);
-      const info = [e.zaalwacht ? '🏟️ zaalwacht' : '', e.clubtaken ? '🏠 clubtaken' : '', e.backupCoach ? '📋 backup coach: ' + (co.length ? co.map(nameOf).join(', ') : 'gezocht') : '',
-        absent.length ? 'afgemeld: ' + absent.map(nameOf).join(', ') : '', (e.noDrive || []).length && e.home === false ? 'rijdt niet: ' + e.noDrive.map(nameOf).join(', ') : ''].filter(Boolean);
+      const games = gamesOf(team, e);
+      const info = [games ? games.map((g) => `${g.time ? g.time + ' ' : ''}${g.opponent || 'Tegenstander'}`).join(' · ') : '', e.zaalwacht ? '🏟️ zaalwacht' : '', e.clubtaken ? '☕ bardienst' : '', e.backupCoach ? '📋 backup coach: ' + (co.length ? co.map(nameOf).join(', ') : 'gezocht') : '',
+        absent.length ? 'afgemeld: ' + absent.map(nameOf).join(', ') : '', (e.noDrive || []).length && tasksOf(e).some((t) => t.key === 'rijden') ? 'rijdt niet: ' + e.noDrive.map(nameOf).join(', ') : ''].filter(Boolean);
       return html`<div class="tp-match" key=${e.id}>
-        <div class="tp-head"><b>${short(e.date)}${e.time ? ' · ' + e.time : ''}</b><span class="tp-opp">${e.opponent || 'Tegenstander'}</span><span class="small">${e.zaal ? 'zaal · ' : ''}${e.home === false ? 'uit' : 'thuis'}</span></div>
+        <div class="tp-head"><b>${short(e.date)}${!games && e.time ? ' · ' + e.time : ''}</b><span class="tp-opp">${games ? cap(LUIK[games.length + 1] || 'speeldag') : e.opponent || 'Tegenstander'}</span><span class="small">${whereOf(e).toLowerCase()}</span></div>
         ${info.length > 0 && html`<span class="small">${info.join(' · ')}</span>`}
         ${slots.map(({ t, i, id }) => {
           const on = sel && sel.id === e.id && sel.key === t.key && sel.i === i;

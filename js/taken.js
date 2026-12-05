@@ -4,9 +4,13 @@
 // Indeling (wens Raymond, v0.44.7), per soort wedstrijd:
 // - veld: teamtaken (fruit; invalcoach via Backup coach), thuis fluiten 1–2, uit fluiten 1–2;
 // - zaal: teamtaken, en alleen bij zaalwacht (thuis of uit maakt niet uit) fluiten 1–2, scorebord, gastheer/-vrouw;
-// - clubtaken (beide, per wedstrijd aan te zetten): wedstrijdtafel, bardienst 1–2;
-// - rijden bij uitwedstrijden (0–4): eerst de vaste coaches, de invalcoaches en de fluiters, dan eerlijk aangevuld.
+// - bardienst (beide, per wedstrijd aan te zetten; e.clubtaken): bar 1–2 en wedstrijdtafel 0–1, altijd andere ouders;
+// - rijden als je elders speelt (0–4): eerst de vaste coaches, de invalcoaches en de fluiters, dan eerlijk aangevuld.
 // Vaste coaches (team.taskCoaches = speler-ids) doen verder alleen fruit en rijden.
+// Waar je speelt (e.elders, voor rijden en veld thuis/uit) staat los van thuis- of uitteam in het schema (e.home):
+// in de zaal speel je soms als thuisteam in een andere zaal (wens Raymond, v0.44.8).
+// Speeldag (drie-, vier- of vijfluik, e.group/e.gi/e.luik): elke wedstrijd is een eigen programma-item,
+// de taken staan één keer bij de eerste (gi 0).
 import { seasonOf, todayISO } from './season.js';
 
 export const ALL_TASKS = [
@@ -14,16 +18,22 @@ export const ALL_TASKS = [
   { key: 'fluiten', label: 'Fluiten', short: 'fluiten', emoji: '🟨', max: 2 },
   { key: 'scorebord', label: 'Scorebord', short: 'scorebord', emoji: '🔢', max: 1 },
   { key: 'gastheer', label: 'Gastheer/-vrouw', short: 'gastheer/-vrouw', emoji: '🤝', max: 1 },
+  { key: 'bar', label: 'Bar', short: 'bar', emoji: '☕', max: 2 },
   { key: 'tafel', label: 'Wedstrijdtafel', short: 'wedstrijdtafel', emoji: '📝', max: 1 },
-  { key: 'bar', label: 'Bardienst', short: 'bardienst', emoji: '☕', max: 2 },
   { key: 'rijden', label: 'Rijden', short: 'rijden', emoji: '🚗', max: 4 }
 ];
 export const taskByKey = (k) => ALL_TASKS.find((t) => t.key === k);
 export const ZAAL_TASKS = [taskByKey('scorebord'), taskByKey('gastheer')];
-export const CLUB_TASKS = [taskByKey('tafel'), taskByKey('bar')];
+export const CLUB_TASKS = [taskByKey('bar'), taskByKey('tafel')];
 // wat een vaste coach mag doen
 export const COACH_OK = ['fruit', 'rijden'];
 
+// speelt het team elders (rijden)? Zonder eigen keuze volgt het thuis/uit
+export const travelOf = (e) => (e.elders != null ? !!e.elders : e.home === false);
+// speeldag: wedstrijd 2, 3… van een luik (zonder eigen taken)
+export const isFollower = (e) => !!e.group && (e.gi || 0) > 0;
+export const LUIK = { 3: 'drieluik', 4: 'vierluik', 5: 'vijfluik' };
+export const groupOf = (schedule, e) => (e.group ? (schedule || []).filter((x) => x.group === e.group).sort((a, b) => (a.gi || 0) - (b.gi || 0)) : [e]);
 // soort wedstrijd: vastgelegd bij het maken (e.zaal), anders volgens het team
 export const isZaal = (team, e) => (e.zaal != null ? !!e.zaal : team.type === 'zaal');
 const namesIn = (e, key) => ((e.tasks || {})[key] || []).filter(Boolean);
@@ -33,16 +43,18 @@ export function norm(team, e) {
 }
 // de taken van één wedstrijd (e zoals norm of viewEntry hem geeft)
 export function tasksOf(e) {
+  if (isFollower(e)) return [];
   return ALL_TASKS.filter((t) => {
     if (t.key === 'fruit') return true;
     if (t.key === 'fluiten') return e.zaal ? !!e.zaalwacht : true;
     if (t.key === 'scorebord' || t.key === 'gastheer') return !!e.zaalwacht;
     if (t.key === 'tafel' || t.key === 'bar') return !!e.clubtaken;
-    return e.home === false; // rijden
+    return travelOf(e); // rijden
   });
 }
 
-// Wat er standaard nodig is: één keer instellen in de takenplanner. Vast op 1: fruit, scorebord, gastheer/-vrouw, wedstrijdtafel.
+// Wat er standaard nodig is: één keer instellen in de takenplanner. Fluiten mag ook 0 (geen scheidsrechter), wedstrijdtafel 0
+// (de bar doet hem erbij). Vast op 1: fruit, scorebord, gastheer/-vrouw.
 export const DEFAULT_NEEDS = {
   veld: { fruit: 1, fluitenThuis: 1, fluitenUit: 1, rijden: 0 },
   zaal: { fruit: 1, fluiten: 1, scorebord: 1, gastheer: 1, rijden: 0 },
@@ -90,7 +102,7 @@ export function wantOf(team, e) {
   const N = needsOf(team);
   const zaal = isZaal(team, e);
   const k = zaal ? N.zaal : N.veld;
-  const away = e.home === false;
+  const away = travelOf(e);
   return {
     fruit: k.fruit,
     fluiten: zaal ? k.fluiten : away ? k.fluitenUit : k.fluitenThuis,
@@ -164,7 +176,7 @@ export function fillTasks(team, schedule, targets, season) {
   const pool = poolOf(team);
   const coachKids = coachKidsOf(team);
   const nonCoach = pool.filter((id) => coachKids.indexOf(id) === -1);
-  const inSeason = schedule.filter((x) => seasonOfEntry(x) === season).map((x) => norm(team, x)).sort(asc);
+  const inSeason = schedule.filter((x) => !isFollower(x) && seasonOfEntry(x) === season).map((x) => norm(team, x)).sort(asc);
   const pos = new Map(inSeason.map((x, i) => [x.id, i]));
   const load = {}, type = {}, at = {};
   const count = (id, key, i) => {
@@ -246,7 +258,7 @@ export function fillTasks(team, schedule, targets, season) {
 
 // komende wedstrijden van een seizoen (vandaag of later, nog niet gespeeld), op datum
 export function upcomingOf(team, season, played = new Set(), from = todayISO()) {
-  return (team.schedule || []).filter((x) => seasonOfEntry(x) === season && !played.has(x.id) && x.date >= from).sort(asc);
+  return (team.schedule || []).filter((x) => !isFollower(x) && seasonOfEntry(x) === season && !played.has(x.id) && x.date >= from).sort(asc);
 }
 // open plekken in een rij wedstrijden (zoals ze in de planner staan)
 export const openCount = (team, entries) => entries.reduce((a, x) => { const v = viewEntry(team, x); return a + tasksOf(v).reduce((b, t) => b + (v.tasks[t.key] || []).filter((id) => !id).length, 0); }, 0);

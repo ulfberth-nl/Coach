@@ -5,6 +5,7 @@ import * as M from '../match.js';
 import { PlanView, useBenchFly, useBenchHold } from '../planview.js';
 import { keeperCounts, suggestKeeper, WHY_TEXT } from './home.js';
 import { nextScheduled, todayISO } from './seizoen.js';
+import { LUIK } from '../taken.js';
 import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfile, cachedTune } from '../profiles.js';
 import { compute } from '../compute.js';
 import { PlayTimeSheet } from '../playtime.js';
@@ -391,7 +392,7 @@ function OpponentSheet({ match, upcoming = [], onClose }) {
   const [listOpen, setListOpen] = useState(false);
   const [more, setMore] = useState(false);
   const current = upcoming.find((e) => e.id === match.scheduleId) || closestEntry(upcoming);
-  const entryLine = (e) => `${dateLabel(e.date)}${e.time ? ' · ' + e.time : ''}${e.home === false ? ' · uit' : ' · thuis'}${e.field ? ' · ' + e.field : ''}`;
+  const entryLine = (e) => `${dateLabel(e.date)}${e.time ? ' · ' + e.time : ''}${e.home === false ? ' · uit' : ' · thuis'}${e.luik ? ' · ' + (LUIK[e.luik] || 'speeldag') : ''}${e.field ? ' · ' + e.field : ''}`;
   return html`<${Sheet} onClose=${save} label="Wedstrijdgegevens">
     <span class="h2" style="font-size:22px">Wedstrijd</span>
     ${upcoming.length > 0 && current && html`<div class="col">

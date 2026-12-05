@@ -137,4 +137,26 @@ const openMsg = buildTaskOverview(team, team.schedule.slice(0, 1), S);
 assert.match(openMsg, /🟨 Fluiten: nog open/);
 assert.ok(!/Per kind/.test(openMsg), 'niemand ingedeeld: geen lijst per kind');
 
+// drieluik: twee wedstrijden op één dag, taken één keer (bij de eerste)
+const g1 = { ...mk(30, { id: 'd1', date: '2027-03-06', time: '10:00', home: true, elders: true, group: 'dag', luik: 3, gi: 0 }) };
+const g2 = { ...mk(31, { id: 'd2', date: '2027-03-06', time: '11:00', home: false, elders: true, group: 'dag', luik: 3, gi: 1, opponent: 'HC Twee', tasks: {}, custom: true }) };
+const t6 = { ...base, taskNeeds: { veld: { rijden: 2 } }, schedule: [mk(29, { date: '2027-02-27' }), g1, g2] };
+const up = upcomingOf(t6, S, new Set(), '2026-12-01');
+assert.deepEqual(up.map((e) => e.id), ['w29', 'd1'], 'speeldag één keer in de planner');
+sch = planSeason(t6, S, opts);
+const d1 = sch.find((e) => e.id === 'd1'), d2 = sch.find((e) => e.id === 'd2');
+assert.ok(d1.tasks.fruit[0] && d1.tasks.rijden.every(Boolean), 'taken bij de eerste wedstrijd');
+assert.ok(!duties(d2).length && !tasksOf(d2).length, 'tweede wedstrijd: geen eigen taken');
+const t6b = { ...t6, schedule: sch };
+const dm = (await import('../js/screens/seizoen.js')).buildMessage(t6b, d1);
+assert.match(dm, /^\*Demoteam Oranje · drieluik\*/);
+assert.match(dm, /🏑 10:00 · Demoteam Oranje – Club 30/);
+assert.match(dm, /🏑 11:00 · HC Twee – Demoteam Oranje/);
+assert.match(dm, /📍 Uit/);
+const dov = buildTaskOverview(t6b, upcomingOf(t6b, S, new Set(), '2026-12-01'), S);
+assert.match(dov, /\*Za 6 mrt · drieluik \(uit\)\*\n10:00 Club 30 · 11:00 HC Twee/);
+const dics = (await import('../js/screens/seizoen.js')).buildICS(t6b, sch).replace(/\r\n /g, '');
+assert.equal((dics.match(/BEGIN:VEVENT/g) || []).length, 2, 'agenda: één afspraak voor de speeldag');
+assert.match(dics, /SUMMARY:🏑 Demoteam Oranje drieluik: Club 30\\, HC Twee/);
+
 console.log('Takenplannertest geslaagd');
