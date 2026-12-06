@@ -75,8 +75,13 @@ export function TakenPlanner({ team, matches, season, onClose }) {
     : `Veld: fruit · thuis ${nf(needs.veld.fluitenThuis)} · uit ${nf(needs.veld.fluitenUit)}${needs.veld.rijden ? ', ' + needs.veld.rijden + ' rijders' : ''}`)
     + ` · bardienst: bar ${needs.club.bar}${needs.club.tafel ? ', wedstrijdtafel 1' : ' (doet de tafel)'}`;
   const opts = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, from + i === 0 ? 'Geen' : String(from + i)]);
-  const row = (t, group, key, from, to) => html`<div class="between" key=${group + key}><span class="t" style="font-weight:700">${t.emoji} ${t.label}</span>
-    <div style="width:${(to - from + 1) * 52 + 12}px"><${Seg} small label=${t.label + ' ' + group + ' ' + key} value=${needs[group][key] || 0} onChange=${(v) => setNeed(group, key, v)} options=${opts(from, to)} /></div></div>`;
+  const row = (t, group, key, from, to) => {
+    const seg = html`<${Seg} small label=${t.label + ' ' + group + ' ' + key} value=${needs[group][key] || 0} onChange=${(v) => setNeed(group, key, v)} options=${opts(from, to)} />`;
+    // vier keuzes of meer (fluiten geen–3) passen niet naast het label op een klein scherm: dan eronder
+    return to - from + 1 > 3
+      ? html`<div class="col" style="gap:6px" key=${group + key}><span class="t" style="font-weight:700">${t.emoji} ${t.label}</span>${seg}</div>`
+      : html`<div class="between" key=${group + key}><span class="t" style="font-weight:700">${t.emoji} ${t.label}</span><div style="width:${(to - from + 1) * 52 + 12}px">${seg}</div></div>`;
+  };
   const rideRow = (group) => html`<div class="col" style="gap:6px"><span class="t" style="font-weight:700">🚗 Rijden</span>
     <${Seg} small label=${'Rijden bij uit ' + group} value=${needs[group].rijden || 0} onChange=${(v) => setNeed(group, 'rijden', v)} options=${opts(0, 4)} /></div>`;
   const sec = (title, note) => html`<div class="col" style="gap:1px;margin-top:4px"><span class="label">${title}</span>${note && html`<span class="small">${note}</span>`}</div>`;
@@ -123,13 +128,13 @@ export function TakenPlanner({ team, matches, season, onClose }) {
         ${fixed(['fruit'])}
         ${kind === 'veld' && html`
           ${sec('Thuis')}
-          ${row(taskByKey('fluiten'), 'veld', 'fluitenThuis', 0, 2)}
+          ${row(taskByKey('fluiten'), 'veld', 'fluitenThuis', 0, 3)}
           ${sec('Uit')}
-          ${row(taskByKey('fluiten'), 'veld', 'fluitenUit', 0, 2)}
+          ${row(taskByKey('fluiten'), 'veld', 'fluitenUit', 0, 3)}
           ${rideRow('veld')}`}
         ${kind === 'zaal' && html`
           ${sec('Zaalwacht · als die aan staat', 'Thuis of uit maakt niet uit.')}
-          ${row(taskByKey('fluiten'), 'zaal', 'fluiten', 0, 2)}
+          ${row(taskByKey('fluiten'), 'zaal', 'fluiten', 0, 3)}
           ${fixed(['scorebord', 'gastheer'])}
           ${sec('Andere zaal')}
           ${rideRow('zaal')}`}

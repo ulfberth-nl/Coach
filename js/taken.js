@@ -2,8 +2,8 @@
 // Alleen rekenwerk (geen scherm), zodat het te testen is. In de taken staan speler-ids: 'Pirmin' = een ouder van Pirmin.
 //
 // Indeling (wens Raymond, v0.44.7), per soort wedstrijd:
-// - veld: teamtaken (fruit; invalcoach via Backup coach), thuis fluiten 1–2, uit fluiten 1–2;
-// - zaal: teamtaken, en alleen bij zaalwacht (thuis of uit maakt niet uit) fluiten 1–2, scorebord, gastheer/-vrouw;
+// - veld: teamtaken (fruit; invalcoach via Backup coach), thuis fluiten 0–3, uit fluiten 0–3;
+// - zaal: teamtaken, en alleen bij zaalwacht (thuis of uit maakt niet uit) fluiten 0–3, scorebord, gastheer/-vrouw;
 // - bardienst (beide, per wedstrijd aan te zetten; e.clubtaken): bar 1–2 en wedstrijdtafel 0–1, altijd andere ouders;
 // - rijden als je elders speelt (0–4): eerst de vaste coaches, de invalcoaches en de fluiters, dan eerlijk aangevuld.
 // Vaste coaches (team.taskCoaches = speler-ids) doen verder alleen fruit en rijden.
@@ -15,7 +15,7 @@ import { seasonOf, todayISO } from './season.js';
 
 export const ALL_TASKS = [
   { key: 'fruit', label: 'Fruit', short: 'fruit', emoji: '🍎', max: 1 },
-  { key: 'fluiten', label: 'Fluiten', short: 'fluiten', emoji: '🟨', max: 2 },
+  { key: 'fluiten', label: 'Fluiten', short: 'fluiten', emoji: '🟨', max: 3 },
   { key: 'scorebord', label: 'Scorebord', short: 'scorebord', emoji: '🔢', max: 1 },
   { key: 'gastheer', label: 'Gastheer/-vrouw', short: 'gastheer/-vrouw', emoji: '🤝', max: 1 },
   { key: 'bar', label: 'Bar', short: 'bar', emoji: '☕', max: 2 },

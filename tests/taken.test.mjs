@@ -95,4 +95,15 @@ assert.match(buildMessage(ride, a1), /^\*Demoteam Oranje – HC Voorbeeld\*/, 't
 assert.match(buildMessage(ride, a2), /📍 Eigen zaal/);
 assert.match(buildMessage(ride, a2), /^\*HC Voorbeeld – Demoteam Oranje\*/);
 
+// drie scheidsrechters (v0.44.10): standaard en eerlijk verdelen
+const drie = { ...veld, taskNeeds: { veld: { fluitenThuis: 3, fluitenUit: 3 } } };
+const e3 = viewEntry(drie, entry('f3'));
+assert.deepEqual(e3.tasks.fluiten, ['', '', '']);
+const f3 = fairTasks(drie, [], e3);
+assert.ok(f3.tasks.fluiten.every(Boolean) && new Set(f3.tasks.fluiten).size === 3, 'drie verschillende fluiters');
+assert.equal(new Set(tasksOf(f3).flatMap((t) => f3.tasks[t.key])).size, 4, 'fruit is een ander gezin');
+const fn = f3.tasks.fluiten.map(name);
+assert.ok(buildMessage(drie, f3).includes(`🟨 Fluiten: ${fn[0]}, ${fn[1]} en ${fn[2]}`), 'drie namen in het bericht');
+assert.deepEqual(viewEntry({ ...zaal, taskNeeds: { zaal: { fluiten: 3 } } }, setZaalwacht(entry('z3'), true)).tasks.fluiten.length, 3);
+
 console.log('Takentest geslaagd');
