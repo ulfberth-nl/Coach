@@ -24,7 +24,9 @@ export function TakenPlanner({ team, matches, season, onClose }) {
   const [text, setText] = useState(null);
   // welke taken spelen bij dit team (voor Wie doet wat): zaaltaken alleen als er zaal is
   const zaalToo = team.type === 'zaal' || entries.some((e) => e.zaal);
-  const known = ALL_TASKS.filter((t) => zaalToo || (t.key !== 'scorebord' && t.key !== 'gastheer'));
+  // fruit (v0.44.11, wens Raymond): aan of uit per soort; oudere jeugdteams doen geen fruit meer
+  const fruitOn = (team.type === 'zaal' ? needsOf(team).zaal.fruit : needsOf(team).veld.fruit) > 0 || entries.some((e) => (e.tasks.fruit || []).length > 0);
+  const known = ALL_TASKS.filter((t) => (zaalToo || (t.key !== 'scorebord' && t.key !== 'gastheer')) && (fruitOn || t.key !== 'fruit'));
 
   const setNeed = (group, key, n) => update((d) => { const t = activeTeam(d); const cur = needsOf(t); cur[group][key] = n; t.taskNeeds = { veld: cur.veld, zaal: cur.zaal, club: cur.club }; });
   const toggleSkip = (key, id) => update((d) => {
@@ -71,8 +73,8 @@ export function TakenPlanner({ team, matches, season, onClose }) {
   // samenvatting en instellingen van Taken dit seizoen
   const nf = (n) => (n > 1 ? n + ' fluiters' : n ? '1 fluiter' : 'geen fluiter');
   const summary = (team.type === 'zaal'
-    ? `Zaal: fruit · zaalwacht ${nf(needs.zaal.fluiten)}, scorebord, gastheer/-vrouw${needs.zaal.rijden ? ' · uit ' + needs.zaal.rijden + ' rijders' : ''}`
-    : `Veld: fruit · thuis ${nf(needs.veld.fluitenThuis)} · uit ${nf(needs.veld.fluitenUit)}${needs.veld.rijden ? ', ' + needs.veld.rijden + ' rijders' : ''}`)
+    ? `Zaal: ${needs.zaal.fruit ? 'fruit' : 'geen fruit'} · zaalwacht ${nf(needs.zaal.fluiten)}, scorebord, gastheer/-vrouw${needs.zaal.rijden ? ' · uit ' + needs.zaal.rijden + ' rijders' : ''}`
+    : `Veld: ${needs.veld.fruit ? 'fruit' : 'geen fruit'} · thuis ${nf(needs.veld.fluitenThuis)} · uit ${nf(needs.veld.fluitenUit)}${needs.veld.rijden ? ', ' + needs.veld.rijden + ' rijders' : ''}`)
     + ` · bardienst: bar ${needs.club.bar}${needs.club.tafel ? ', wedstrijdtafel 1' : ' (doet de tafel)'}`;
   const opts = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, from + i === 0 ? 'Geen' : String(from + i)]);
   const row = (t, group, key, from, to) => {
@@ -124,8 +126,8 @@ export function TakenPlanner({ team, matches, season, onClose }) {
         <span class=${'tp-chev' + (needsOpen ? ' open' : '')}><${Icon} name="chev" size=${16} /></span>
       </button>
       ${needsOpen && html`<${Seg} label="Veld of zaal" value=${kind} onChange=${setKind} options=${[['veld', 'Veld'], ['zaal', 'Zaal']]} />
-        ${sec('Teamtaken · elke wedstrijd', 'Invalcoach zet je per wedstrijd aan met Backup coach.')}
-        ${fixed(['fruit'])}
+        ${sec('Teamtaken · elke wedstrijd', 'Geen fruit meer (oudere jeugd)? Zet fruit op Geen. Invalcoach zet je per wedstrijd aan met Backup coach.')}
+        ${row(taskByKey('fruit'), kind, 'fruit', 0, 1)}
         ${kind === 'veld' && html`
           ${sec('Thuis')}
           ${row(taskByKey('fluiten'), 'veld', 'fluitenThuis', 0, 3)}
@@ -152,7 +154,7 @@ export function TakenPlanner({ team, matches, season, onClose }) {
       </button>
       ${whoOpen && html`<div class="col" style="gap:6px">
           <span class="label">📋 Vaste coaches</span>
-          <span class="small">Tik het kind van elke vaste coach. Coaches rijden als eerste en doen verder alleen fruit.</span>
+          <span class="small">Tik het kind van elke vaste coach. ${fruitOn ? 'Coaches rijden als eerste en doen verder alleen fruit.' : 'Coaches rijden als eerste en krijgen verder geen taken.'}</span>
           <div class="wrap">${players.map((p) => html`<button type="button" class="chip" aria-pressed=${coachKids.indexOf(p.id) !== -1 ? 'true' : 'false'} onClick=${() => toggleCoach(p.id)}>${p.nick || p.name}</button>`)}</div>
         </div>
         <span class="small" style="margin-top:6px">Per taak: tik een naam uit als die ouder het niet doet, bijvoorbeeld niet fluiten of geen auto. Verdelen houdt daar rekening mee.</span>

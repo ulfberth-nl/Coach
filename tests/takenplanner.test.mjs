@@ -159,4 +159,18 @@ const dics = (await import('../js/screens/seizoen.js')).buildICS(t6b, sch).repla
 assert.equal((dics.match(/BEGIN:VEVENT/g) || []).length, 2, 'agenda: één afspraak voor de speeldag');
 assert.match(dics, /SUMMARY:🏑 Demoteam Oranje drieluik: Club 30\\, HC Twee/);
 
+// fruit uit (oudere jeugd, v0.44.11): geen fruitplekken, coaches dan alleen rijden, de rest eerlijk
+const geenFruit = { ...base, taskCoaches: [pool[7]], taskNeeds: { veld: { fruit: 0, rijden: 2 } }, schedule: Array.from({ length: 8 }, (_, n) => mk(n)) };
+assert.deepEqual(viewEntry(geenFruit, mk(0)).tasks.fruit, [], 'geen fruitplek');
+assert.equal(openCount(geenFruit, upcomingOf(geenFruit, S, new Set(), '2026-12-01')), 8 + 4 * 2, 'alleen fluiten en rijden');
+sch = planSeason(geenFruit, S, opts);
+assert.ok(sch.every((e) => !duties(e).some((d) => d[1] === 'fruit')), 'niemand fruit');
+assert.ok(sch.every((e) => duties(e).every((d) => d[0] !== pool[7] || d[1] === 'rijden')), 'coach alleen rijden');
+assert.ok(!/Fruit/.test(buildTaskOverview({ ...geenFruit, schedule: sch }, sch.slice(0, 2), S)), 'geen fruit in het bericht');
+[lo, hi, c] = spread(geenFruit, sch, pool.filter((id) => id !== pool[7]));
+assert.ok(hi - lo <= 1, 'zonder fruit eerlijk (' + c.join(',') + ')');
+// zaal apart instelbaar
+assert.deepEqual(viewEntry({ ...base, type: 'zaal', taskNeeds: { zaal: { fruit: 0 } } }, mk(0)).tasks.fruit, []);
+assert.deepEqual(viewEntry({ ...base, type: 'zaal', taskNeeds: { veld: { fruit: 0 } } }, mk(0)).tasks.fruit, [''], 'veld uit laat zaal staan');
+
 console.log('Takenplannertest geslaagd');

@@ -54,7 +54,7 @@ export function tasksOf(e) {
 }
 
 // Wat er standaard nodig is: één keer instellen in de takenplanner. Fluiten mag ook 0 (geen scheidsrechter), wedstrijdtafel 0
-// (de bar doet hem erbij). Vast op 1: fruit, scorebord, gastheer/-vrouw.
+// (de bar doet hem erbij), fruit 0 (v0.44.11: oudere jeugdteams doen geen fruit). Vast op 1: scorebord, gastheer/-vrouw.
 export const DEFAULT_NEEDS = {
   veld: { fruit: 1, fluitenThuis: 1, fluitenUit: 1, rijden: 0 },
   zaal: { fruit: 1, fluiten: 1, scorebord: 1, gastheer: 1, rijden: 0 },
