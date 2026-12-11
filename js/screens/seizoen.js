@@ -3,11 +3,12 @@ import { update, activeTeam, uid, getState } from '../store.js';
 import { dayCandidates } from '../speeldag.js';
 import { DayCheckSheet } from './dagcheck.js';
 import * as M from '../match.js';
-import { Icon, Sheet, Seg, Switch, Confirm, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
+import { Icon, Sheet, Seg, Confirm, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
 import { TeamChip } from '../teamswitch.js';
 import { todayISO, seasonOf, shiftSeason, seasonShort, seasonLabel, seasonStartDate } from '../season.js';
 import { SeasonCard, NewSeasonSheet, seasonTarget } from '../newseason.js';
-import { ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach, fillTasks, viewEntry, taskTally, duties, upcomingOf, openCount, hasNames, isCustom, slotsFor, wantOf, taskByKey, travelOf, isFollower, LUIK, groupOf } from '../taken.js';
+import { ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach, fillTasks, viewEntry, taskTally, duties, upcomingOf, openCount, hasNames, isCustom, slotsFor, wantOf, taskByKey, travelOf, isFollower, LUIK, groupOf, slotList, slotHolder, clearAbsent, putAt as slotPut } from '../taken.js';
+import { SlotPicker } from './slotpicker.js';
 import { TakenPlanner } from './takenplanner.js';
 
 export { todayISO, seasonOf };
@@ -66,10 +67,15 @@ export function buildMessage(team, raw) {
   else if (e.time || e.meet) lines.push(`${e.time ? 'Aanvang ' + e.time : ''}${e.time && e.meet ? ' · ' : ''}${e.meet ? (e.time ? 'verzamelen ' : 'Verzamelen ') + e.meet : ''}`);
   lines.push(`📍 ${whereOf(e)}${e.field ? ' · ' + e.field : ''}`);
   if (games) for (const g of games) lines.push(`🏑 ${g.time ? g.time + ' · ' : ''}${vsLine(team, g)}`);
-  if (e.zaalwacht) lines.push('🏟️ Wij hebben zaalwacht');
-  if (e.keeperId) lines.push(`🧤 Keeper: ${firstName(team, e.keeperId)}`);
-  if (e.backupCoach) lines.push('📋 ' + coachLine(team, e, ' en '));
-  if ((e.absent || []).length) lines.push(`🙋 Afgemeld: ${names(e.absent)}`);
+  // eigen mededeling van de coach (v0.45.0), als eigen alinea onder datum en plaats
+  const note = (e.note || '').trim();
+  if (note) lines.push('', note);
+  const info = [];
+  if (e.zaalwacht) info.push('🏟️ Wij hebben zaalwacht');
+  if (e.keeperId) info.push(`🧤 Keeper: ${firstName(team, e.keeperId)}`);
+  if (e.backupCoach) info.push('📋 ' + coachLine(team, e, ' en '));
+  if ((e.absent || []).length) info.push(`🙋 Afgemeld: ${names(e.absent)}`);
+  if (info.length) lines.push(...(note ? [''] : []), ...info);
   const tasks = tasksOf(e).filter((t) => (e.tasks && e.tasks[t.key] || []).filter(Boolean).length);
   if (tasks.length) {
     lines.push('', '*Taken*');
@@ -133,7 +139,7 @@ export function buildICS(team, entries) {
     const title = games ? `${team.name} ${luikName(e, games)}: ${games.map((g) => g.opponent || 'Tegenstander').join(', ')}` : vsLine(team, e);
     const times = games ? games.map((g) => g.time).filter(Boolean).sort() : [];
     const first = games ? times[0] : e.time, last = games ? times[times.length - 1] : e.time;
-    const desc = (games ? games.map((g) => `${g.time ? g.time + ' ' : ''}${vsLine(team, g)}`) : [e.time ? 'Aanvang ' + e.time : '']).concat([e.meet ? 'Verzamelen ' + e.meet : '', e.zaalwacht ? 'Zaalwacht' : '', e.keeperId ? 'Keeper: ' + firstName(team, e.keeperId) : '', coachLine(team, e)])
+    const desc = [(e.note || '').trim()].concat(games ? games.map((g) => `${g.time ? g.time + ' ' : ''}${vsLine(team, g)}`) : [e.time ? 'Aanvang ' + e.time : '']).concat([e.meet ? 'Verzamelen ' + e.meet : '', e.zaalwacht ? 'Zaalwacht' : '', e.keeperId ? 'Keeper: ' + firstName(team, e.keeperId) : '', coachLine(team, e)])
       .concat(tasksOf(e).map((t) => { const l = ((e.tasks && e.tasks[t.key]) || []).filter(Boolean).map((id) => firstName(team, id)).join(', '); return l ? `${t.label}: ${l}` : ''; })).filter(Boolean).join('\n');
     lines.push('BEGIN:VEVENT', 'UID:' + e.id + '@spabo-coach', 'DTSTAMP:' + stamp);
     const start = e.meet || first;
@@ -460,7 +466,6 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
   });
   // rijden: iemand rijdt deze keer niet (geen auto, alleen heen…); Eerlijk verdelen slaat hem dan over
   const noDrive = e.noDrive || [];
-  const skipDrive = (i, id) => setE((x) => { const r = ((x.tasks || {}).rijden || []).slice(); r[i] = ''; return { ...x, noDrive: (x.noDrive || []).filter((y) => y !== id).concat([id]), tasks: { ...(x.tasks || {}), rijden: r } }; });
   const undoDrive = (id) => setE((x) => ({ ...x, noDrive: (x.noDrive || []).filter((y) => y !== id) }));
   const setSlot = (key, i, id) => setE((x) => {
     const cur = ((x.tasks || {})[key] || []).slice();
@@ -474,7 +479,6 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
   const keeperCount = keeperCounts(team, matches, e);
   const onDate = (ev) => { const v = ev.target.value; setE((x) => (x.date === v ? x : { ...x, date: v, season: !x.season || x.season === seasonOf(x.date) ? seasonOf(v) : x.season })); };
   const onTime = (ev) => { const v = ev.target.value; setE((x) => (x.time === v ? x : { ...x, time: v, meet: v && (!x.meet || x.meet === minus30(x.time)) ? minus30(v) : x.meet })); };
-  const fairFill = () => setE(fairTasks(team, matches, e));
   // opslaan; een speeldag wordt één programma-item per wedstrijd (op tijd), met de taken bij de eerste
   const save = (close = true) => {
     const base = { ...e, field: (e.field || '').trim(), season: e.season || seasonOf(e.date) };
@@ -514,40 +518,73 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
     const lead = { ...base, ...items[0] };
     return base.games ? { ...lead, games: items.map((g) => ({ id: g.id, opponent: g.opponent, time: g.time, home: g.home })) } : lead;
   };
+  // bericht delen via het deelmenu van de telefoon (WhatsApp), anders kopiëren; eerst opslaan
+  const share = async () => {
+    const saved = save(false);
+    setE(saved);
+    const text = buildMessage(team, saved);
+    if (navigator.share) {
+      try { await navigator.share({ text }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    if (!(await copyText(text))) setShowText(true);
+  };
   const copy = async () => {
     const saved = save(false);
     setE(saved);
-    const ok = await copyText(buildMessage(team, saved));
-    if (!ok) setShowText(true);
+    if (!(await copyText(buildMessage(team, saved)))) setShowText(true);
   };
-  const tasks = e.tasks || {};
+  const agenda = () => { const saved = save(false); setE(saved); shareFile('hockey-' + (saved.opponent || 'wedstrijd').replace(/[^A-Za-z0-9]+/g, '-') + '.ics', buildICS(team, [saved]), 'text/calendar'); };
+  // tabbladen (v0.45.0, keuze Raymond): elk tabblad één taak, Opslaan blijft onderaan in beeld
+  const [tab, setTab] = useState(entry.showText ? 'bericht' : 'wedstrijd');
   const [counts, setCounts] = useState(false);
+  const [pick, setPick] = useState(null);
+  const tasks = e.tasks || {};
   const nameOf = (id) => { const p = team.players.find((x) => x.id === id); return p ? p.nick || p.name : '?'; };
-  // keuzelijst met het aantal taken dit seizoen, zodat je ziet wie aan de beurt is
   const load = taskTally(team, e.season || seasonOf(e.date), e.id);
-  const opt = (p) => html`<option value=${p.id}>${p.name || p.nick} · ${load[p.id] || 0}×</option>`;
   const own = tasksOf(e);
   const rows = own.filter((t) => (tasks[t.key] || []).length);
   const none = own.filter((t) => !(tasks[t.key] || []).length);
-  // vervanger voor één plek (de rest even als bezet), met hetzelfde rekenwerk als Eerlijk verdelen
-  const suggest = (key, i) => {
+  // eerlijkste ouder voor één plek (de rest even als bezet; `without` telt niet mee), met hetzelfde rekenwerk als verdelen
+  const suggest = (key, i, without = '') => {
     const t2 = {};
     for (const t of own) t2[t.key] = (tasks[t.key] || []).map((id, j) => (t.key === key && j === i ? '' : id || '#'));
-    return fairTasks(team, matches, { ...e, tasks: t2, keeperId: e.keeperId || '#' }).tasks[key][i];
+    return fairTasks(team, matches, { ...e, absent: without ? absent.concat([without]) : absent, tasks: t2, keeperId: e.keeperId || '#' }).tasks[key][i] || '';
   };
-  const slotRow = (t, i, id) => {
-    const warn = id && absent.indexOf(id) !== -1;
-    const alt = warn ? suggest(t.key, i) : '';
-    return html`<div class="col" style="gap:4px" key=${t.key + i}>
-      <div class="trow"><span class="tlab">${i === 0 ? html`${t.emoji} ${t.label}` : ''}</span>
-        <select class=${'input tsel' + (warn ? ' warn' : '')} aria-label=${t.label + ' ' + (i + 1)} value=${id || ''} onChange=${(ev) => setSlot(t.key, i, ev.target.value)}>
-          <option value="">Nog open</option>
-          ${active.map(opt)}
-        </select>
-        ${t.key === 'rijden' && id && html`<button type="button" class="iconbtn tnodrive" aria-label=${nameOf(id) + ' rijdt deze keer niet'} onClick=${() => skipDrive(i, id)}><${Icon} name="x" size=${16} /></button>`}</div>
-      ${warn && html`<div class="twarn"><span>${nameOf(id)} is afgemeld</span>${alt && html`<button type="button" class="chip tp-chip" onClick=${() => setSlot(t.key, i, alt)}>Vervang door ${nameOf(alt)}</button>`}</div>`}
-    </div>`;
+  // elke wijziging aan de ouders met Ongedaan in de melding
+  const apply = (next, msg) => {
+    const prev = e;
+    const n = next.backupCoach ? { ...next, coaches: (next.coaches || []).filter((c, i) => c || i === 0) } : next;
+    setE(n);
+    setPick(null);
+    toast(msg, { label: 'Ongedaan', run: () => { setE(prev); toast('Teruggezet'); } });
   };
+  const slots = slotList(e);
+  const openSlots = slots.filter((x) => !x.id);
+  const warnSlots = slots.filter((x) => x.id && absent.indexOf(x.id) !== -1);
+  const attention = openSlots.length + warnSlots.length;
+  const filled = slots.length - openSlots.length;
+  // vul open plekken (en plekken van afgemelde kinderen); de keeper kies je bij Spelers
+  const fillOpen = () => {
+    const cleared = clearAbsent(e);
+    const before = slotList(cleared).filter((x) => !x.id && x.kind === 'task').length;
+    const next = { ...fairTasks(team, matches, cleared), keeperId: e.keeperId };
+    const n = before - slotList(next).filter((x) => !x.id && x.kind === 'task').length;
+    apply(next, n ? `${n} ${n === 1 ? 'plek' : 'plekken'} eerlijk gevuld` : 'Er is niemand meer vrij');
+  };
+  const pickKeeper = () => { const k = fairTasks(team, matches, { ...e, keeperId: '' }).keeperId; if (k) { set('keeperId', k); toast(`${nameOf(k)} keept, eerlijk gekozen`); } };
+  const toggleCoach = () => setE((x) => setBackupCoach(x, !x.backupCoach));
+  const pill = (x) => {
+    const warn = x.id && absent.indexOf(x.id) !== -1;
+    const what = x.kind === 'coach' ? 'Backup coach' : taskByKey(x.key).label;
+    return html`<button type="button" class=${'opill' + (x.id ? '' : ' open') + (warn ? ' warn' : '')} aria-label=${`${what}: ${x.id ? nameOf(x.id) + (warn ? ', afgemeld' : '') : 'open'}. Tik om te kiezen of te ruilen`} onClick=${() => setPick(x)}>
+      ${x.id ? html`${warn && html`<${Icon} name="warn" size=${14} />`}${nameOf(x.id)}<span class="small">${load[x.id] || 0}×</span>` : html`<${Icon} name="plus" size=${14} />open`}
+    </button>`;
+  };
+  const orow = (label, list, extra = null) => html`<div class="orow"><span class="olab">${label}</span><div class="opills">${list.map(pill)}${extra}</div></div>`;
+  // weergave van het bericht zoals in WhatsApp: *vet*
+  const wa = (text) => text.split('\n').map((line) => html`<div class="wa-line">${line.split(/(\*[^*]+\*)/).map((part) => (/^\*[^*]+\*$/.test(part) ? html`<b>${part.slice(1, -1)}</b>` : part))}</div>`);
+  const shortDate = (iso) => { const v = new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', ''); return v.charAt(0).toUpperCase() + v.slice(1); };
+  const withTask = warnSlots.filter((x) => x.kind === 'task');
   // wegtikken of omlaag vegen bewaart wat je invulde (een lege nieuwe wedstrijd verdwijnt gewoon)
   const keep = useRef(false);
   const dismiss = () => {
@@ -558,9 +595,25 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
     keep.current = true;
     return true;
   };
-  return html`<${Sheet} onClose=${() => (keep.current ? save(true) : onClose())} onDismiss=${dismiss} label="Wedstrijd">
-    <span class="h2" style="font-size:22px">${games ? cap(luikName(e, games)) : e.id ? 'Wedstrijd' : 'Nieuwe wedstrijd'}</span>
-    <${Seg} label="Wedstrijd of speeldag" value=${games ? e.luik || games.length + 1 : 2} onChange=${setLuik} options=${[[2, 'Wedstrijd'], [3, 'Drieluik'], [4, 'Vierluik'], [5, 'Vijfluik']]} />
+  const footer = html`<button type="button" class="btn plain" onClick=${onClose}>Annuleren</button><button type="button" class="btn primary grow" onClick=${() => save(true)}>Opslaan</button>`;
+  const title = games ? cap(luikName(e, games)) : e.id ? 'Wedstrijd' : 'Nieuwe wedstrijd';
+  const sub = [e.date ? shortDate(e.date) : '', games ? games.map((g) => g.opponent).filter(Boolean).join(', ') : e.opponent].filter(Boolean).join(' · ');
+  return html`<${Sheet} onClose=${() => (keep.current ? save(true) : onClose())} onDismiss=${dismiss} label="Wedstrijd" footer=${footer}>
+    <div class="col" style="gap:0">
+      <span class="h2" style="font-size:22px">${title}</span>
+      ${sub && html`<span class="small">${sub}</span>`}
+    </div>
+    <div class="sheet-tabs">
+      <${Seg} label="Onderdeel van de wedstrijd" value=${tab} onChange=${setTab} options=${[
+        ['wedstrijd', 'Wedstrijd'],
+        ['spelers', absent.length ? html`Spelers<span class="tabn">${absent.length}</span>` : 'Spelers'],
+        ['ouders', attention ? html`Ouders<span class="tabn warn">${attention}</span>` : 'Ouders'],
+        ['bericht', 'Bericht']]} />
+    </div>
+
+    ${tab === 'wedstrijd' && html`
+    <div class="col"><span class="label">Soort</span>
+      <${Seg} label="Wedstrijd of speeldag" value=${games ? e.luik || games.length + 1 : 2} onChange=${setLuik} options=${[[2, 'Wedstrijd'], [3, 'Drieluik'], [4, 'Vierluik'], [5, 'Vijfluik']]} /></div>
     ${!games && html`<div class="col"><label class="label" for="s-opp">Tegenstander</label><${OpponentInput} id="s-opp" value=${e.opponent || ''} onChange=${(v) => set('opponent', v)} /></div>
       ${(e.opponent || '').trim() && html`<${ShieldColors} name=${e.opponent} />`}`}
     ${!games && !e.zaal && html`<${Seg} label="Thuis of uit" value=${e.home === false ? 'uit' : 'thuis'} onChange=${setHome} options=${[['thuis', 'Thuis'], ['uit', 'Uit']]} />`}
@@ -580,7 +633,7 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
     ${games && games.length < 4 && html`<button type="button" class="addtile" style="min-height:44px;margin-top:0" onClick=${addGame}><${Icon} name="plus" size=${18} /> Wedstrijd toevoegen aan deze dag</button>`}
     <div class="col"><label class="label" for="s-season">Seizoen</label>
       <select id="s-season" class="input" value=${e.season || seasonOf(e.date)} onChange=${(ev) => set('season', ev.target.value)}>
-        ${[-1, 0, 1].map((n) => shiftSeason(seasonOf(todayISO()), n)).concat(e.season ? [e.season] : []).filter((v, i, a) => a.indexOf(v) === i).sort().map((s) => html`<option value=${s}>${seasonLabel(s)}</option>`)}
+        ${[-1, 0, 1].map((n) => shiftSeason(seasonOf(todayISO()), n)).concat(e.season ? [e.season] : []).filter((v, i, a) => a.indexOf(v) === i).sort().map((x) => html`<option value=${x}>${seasonLabel(x)}</option>`)}
       </select></div>
     <div class="row">
       <div class="col grow"><label class="label" for="s-date">Datum</label><input id="s-date" type="date" class="input" value=${e.date} onInput=${onDate} onChange=${onDate} /></div>
@@ -590,72 +643,68 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
       <div class="col" style="width:118px"><label class="label" for="s-meet">Verzamelen</label><input id="s-meet" type="time" class="input" value=${e.meet} onInput=${(ev) => set('meet', ev.target.value)} onChange=${(ev) => set('meet', ev.target.value)} /></div>
       <div class="col grow"><label class="label" for="s-field">Veld / locatie</label><input id="s-field" class="input" value=${e.field} placeholder="Bijv. veld 3" onInput=${(ev) => set('field', ev.target.value)} /></div>
     </div>
+    ${e.id && html`<button type="button" class="btn danger block" onClick=${() => setConfirm(true)}>${games ? 'Speeldag verwijderen' : 'Wedstrijd verwijderen'}</button>`}`}
 
-    <span class="h2 sheet-sec">Spelers</span>
+    ${tab === 'spelers' && html`
     <div class="col">
       <span class="label">Wie is er niet? ${absent.length ? `(${absent.length})` : ''}</span>
       <div class="wrap">${active.map((p) => html`<button type="button" class="chip warm" aria-pressed=${absent.indexOf(p.id) !== -1 ? 'true' : 'false'} onClick=${() => toggleAbsent(p.id)}>${p.nick || p.name}</button>`)}</div>
     </div>
+    ${withTask.length > 0 && html`<div class="twarn ocard"><span>${withTask.map((x) => `${nameOf(x.id)} (${taskByKey(x.key).short})`).join(', ')} ${withTask.length === 1 ? 'heeft' : 'hebben'} een taak.</span>
+      <button type="button" class="chip tp-chip" onClick=${() => setTab('ouders')}>Naar Ouders</button></div>`}
     ${team.keeper && html`<div class="col">
-      <label class="label" for="s-keeper">Keeper</label>
+      <div class="between"><label class="label" for="s-keeper">Keeper</label><button type="button" class="link" onClick=${pickKeeper}>Eerlijk kiezen</button></div>
       <select id="s-keeper" class="input" value=${e.keeperId || ''} onChange=${(ev) => set('keeperId', ev.target.value)}>
         <option value="">Nog niet gekozen</option>
         ${active.filter((p) => absent.indexOf(p.id) === -1).map((p) => html`<option value=${p.id}>${p.nick || p.name} · ${keeperCount[p.id] || 0}× dit seizoen</option>`)}
       </select>
-    </div>`}
-    <div class="between sheet-sec"><span class="h2">Ouders</span><button type="button" class="link" onClick=${fairFill}>Eerlijk verdelen</button></div>
-    <div class="taskblock">
-      <div class="between" style="gap:12px">
-        <span class="col" style="gap:1px"><span class="t" style="font-weight:800">📋 Backup coach</span><span class="small">${e.backupCoach ? 'Een of twee ouders vallen in als coach.' : 'Zijn de coaches er niet? Zet een of twee ouders in die invallen.'}</span></span>
-        <${Switch} label="Backup coach" on=${!!e.backupCoach} onChange=${(v) => setE((x) => setBackupCoach(x, v))} />
-      </div>
-      ${e.backupCoach && html`<div class="between"><span class="small">Aantal</span>
-        <div style="width:120px"><${Seg} small label="Aantal backup coaches" value=${coaches.length} onChange=${(n) => setCoaches((c) => { c = c.slice(0, n); while (c.length < n) c.push(''); return c; })} options=${[[1, '1'], [2, '2']]} /></div></div>
-        ${coaches.map((id, i) => html`<select class="input" style="height:44px" aria-label=${'Backup coach ' + (i + 1)} value=${id || ''} onChange=${(ev) => setCoaches((c) => { c[i] = ev.target.value; return c; })}>
-          <option value="">Ouder van…</option>
-          ${active.map(opt)}
-        </select>`)}
-        ${coaches.some((id) => id && absent.indexOf(id) !== -1) && html`<div class="twarn"><span>${coaches.filter((id) => id && absent.indexOf(id) !== -1).map(nameOf).join(' en ')} is afgemeld: kies een andere backup coach</span></div>`}`}
+    </div>`}`}
+
+    ${tab === 'ouders' && html`
+    <div class="ohead">
+      <span class="ostat">${slots.length ? `${filled} van ${slots.length} ingevuld` : 'Nog geen taken'}${openSlots.length ? ` · ${openSlots.length} open` : ''}${warnSlots.length ? html` · <span class="owarn">${warnSlots.length} afgemeld</span>` : ''}</span>
+      ${attention > 0 && html`<button type="button" class="btn soft ofill" onClick=${fillOpen}>Vul open plekken</button>`}
     </div>
-    ${(e.zaal || e.zaalwacht) && html`<div class="taskblock">
-      <div class="between" style="gap:12px">
-        <span class="col" style="gap:1px"><span class="t" style="font-weight:800">🏟️ Zaalwacht</span><span class="small">${e.zaalwacht ? 'Fluiten, scorebord en gastheer/-vrouw komen erbij.' : 'Heeft jullie team zaalwacht? Dan komen fluiten, scorebord en gastheer/-vrouw erbij.'}</span></span>
-        <${Switch} label="Zaalwacht" on=${!!e.zaalwacht} onChange=${(v) => setE((x) => setZaalwacht(x, v, team))} />
-      </div>
-    </div>`}
-    <div class="taskblock">
-      <div class="between" style="gap:12px">
-        <span class="col" style="gap:1px"><span class="t" style="font-weight:800">☕ Bardienst</span><span class="small">${e.clubtaken ? 'Bar en wedstrijdtafel komen erbij.' : 'Heeft de club jullie ingedeeld voor de bardienst? Dan komen bar en wedstrijdtafel erbij.'}</span></span>
-        <${Switch} label="Bardienst" on=${!!e.clubtaken} onChange=${(v) => setE((x) => setClubtaken(x, v, team))} />
-      </div>
+    <div class="wrap">
+      <button type="button" class="chip" aria-pressed=${e.backupCoach ? 'true' : 'false'} onClick=${toggleCoach}>📋 Backup coach</button>
+      ${(e.zaal || e.zaalwacht) && html`<button type="button" class="chip" aria-pressed=${e.zaalwacht ? 'true' : 'false'} onClick=${() => setE((x) => setZaalwacht(x, !x.zaalwacht, team))}>🏟️ Zaalwacht</button>`}
+      <button type="button" class="chip" aria-pressed=${e.clubtaken ? 'true' : 'false'} onClick=${() => setE((x) => setClubtaken(x, !x.clubtaken, team))}>☕ Bardienst</button>
     </div>
+    <span class="small">Zet aan wat er deze keer bij komt: een backup coach als de coaches er niet zijn${e.zaal || e.zaalwacht ? ', zaalwacht' : ''}, bardienst als de club jullie heeft ingedeeld.</span>
     <div class="taskblock">
       ${counts
         ? own.map((t) => { const seg = html`<${Seg} small label=${t.label} value=${(tasks[t.key] || []).length} onChange=${(v) => setCount(t.key, v)} options=${[[0, 'Geen']].concat(Array.from({ length: t.max }, (_, n) => [n + 1, String(n + 1)]))} />`;
             return t.max > 2
               ? html`<div class="col" style="gap:6px" key=${t.key}><span class="t" style="font-weight:800">${t.emoji} ${t.label}</span>${seg}</div>`
               : html`<div class="between" key=${t.key}><span class="t" style="font-weight:800">${t.emoji} ${t.label}</span><div style="width:${t.max > 1 ? 170 : 120}px">${seg}</div></div>`; })
-        : rows.map((t) => (tasks[t.key] || []).map((id, i) => slotRow(t, i, id)))}
-      ${!counts && travelOf(e) && noDrive.length > 0 && html`<div class="twarn" style="color:var(--muted)"><span>Rijdt deze keer niet:</span>
-        <span class="wrap">${noDrive.map((id) => html`<button type="button" class="chip tp-chip" aria-label=${nameOf(id) + ' kan toch rijden'} onClick=${() => undoDrive(id)}>${nameOf(id)} ↺</button>`)}</span></div>`}
-      ${!counts && !rows.length && html`<span class="small">Geen taken bij deze wedstrijd.</span>`}
+        : html`
+          ${e.backupCoach && orow('📋 Backup coach', slots.filter((x) => x.kind === 'coach'), coaches.length < 2 && coaches[0] ? html`<button type="button" class="opill open" onClick=${() => setCoaches((c) => c.concat(['']))}><${Icon} name="plus" size=${14} />tweede</button>` : null)}
+          ${rows.map((t) => orow(`${t.emoji} ${t.label}`, slots.filter((x) => x.kind === 'task' && x.key === t.key)))}
+          ${warnSlots.map((x) => { const alt = x.kind === 'task' ? suggest(x.key, x.i, x.id) : ''; return html`<div class="twarn" key=${'w' + x.key + x.i}><span>${nameOf(x.id)} is afgemeld</span>${alt ? html`<button type="button" class="chip tp-chip" onClick=${() => apply(slotPut(e, x, alt), `${nameOf(alt)} vervangt ${nameOf(x.id)}`)}>Vervang door ${nameOf(alt)}</button>` : html`<button type="button" class="chip tp-chip" onClick=${() => setPick(x)}>Kies een ander</button>`}</div>`; })}
+          ${travelOf(e) && noDrive.length > 0 && html`<div class="twarn" style="color:var(--muted)"><span>Rijdt deze keer niet:</span>
+            <span class="wrap">${noDrive.map((id) => html`<button type="button" class="chip tp-chip" aria-label=${nameOf(id) + ' kan toch rijden'} onClick=${() => undoDrive(id)}>${nameOf(id)} ↺</button>`)}</span></div>`}
+          ${!rows.length && !e.backupCoach && html`<span class="small">Geen taken bij deze wedstrijd.</span>`}`}
       <div class="between">
         <span class="small">${counts ? 'Wijkt deze wedstrijd af van de standaard? Pas het hier aan.' : none.length ? 'Niet nodig: ' + none.map((t) => t.short).join(', ') : ''}</span>
         <button type="button" class="link" onClick=${() => setCounts(!counts)}>${counts ? 'Klaar' : 'Aantallen'}</button>
       </div>
     </div>
+    ${!counts && slots.length > 0 && html`<span class="small" style="text-align:center">Tik op een naam om iemand anders te kiezen of te ruilen.</span>`}`}
 
+    ${tab === 'bericht' && html`
+    <div class="col"><label class="label" for="s-note">Eigen mededeling</label>
+      <input id="s-note" class="input" value=${e.note || ''} placeholder="Neem een donker shirt mee" onInput=${(ev) => set('note', ev.target.value)} />
+      <span class="small">Komt in het bericht, onder datum en plaats. De rest blijft vanzelf kloppen.</span></div>
+    <div class="msgprev" aria-label="Voorbeeld van het bericht">${wa(buildMessage(team, e))}</div>
+    <div class="row">
+      <button type="button" class="btn soft grow" onClick=${share}><${Icon} name="share" size=${18} /> Delen</button>
+      <button type="button" class="btn plain grow" onClick=${copy}><${Icon} name="copy" size=${18} /> Kopieer</button>
+    </div>
+    <button type="button" class="btn plain block" onClick=${agenda}><${Icon} name="calendar" size=${18} /> In agenda zetten</button>
     ${showText && html`<textarea class="input" style="height:180px;padding:10px;font-size:14px;font-weight:600" readonly value=${buildMessage(team, e)} onFocus=${(ev) => ev.target.select()}></textarea>
-      <span class="small">Kopiëren lukte niet automatisch: houd de tekst vast en kies Kopieer.</span>`}
-    <div class="row">
-      <button type="button" class="btn soft grow" onClick=${copy}><${Icon} name="copy" size=${18} /> Bericht</button>
-      <button type="button" class="btn soft grow" onClick=${() => { const saved = save(false); setE(saved); shareFile('hockey-' + (saved.opponent || 'wedstrijd').replace(/[^A-Za-z0-9]+/g, '-') + '.ics', buildICS(team, [saved]), 'text/calendar'); }}><${Icon} name="calendar" size=${18} /> In agenda</button>
-    </div>
-    <button type="button" class="btn primary block" onClick=${() => save(true)}>Opslaan</button>
-    <div class="row">
-      ${e.id && html`<button type="button" class="btn danger grow" onClick=${() => setConfirm(true)}>Verwijderen</button>`}
-      <button type="button" class="btn plain grow" onClick=${onClose}>Annuleren</button>
-    </div>
+      <span class="small">Kopiëren lukte niet automatisch: houd de tekst vast en kies Kopieer.</span>`}`}
+
+    ${pick && html`<${SlotPicker} team=${team} e=${e} slot=${pick} best=${pick.kind === 'coach' ? '' : suggest(pick.key, pick.i, slotHolder(e, pick))} onApply=${apply} onClose=${() => setPick(null)} />`}
     ${confirm && html`<${Confirm} title=${games ? 'Speeldag uit het programma halen?' : 'Wedstrijd uit het programma halen?'} text=${games ? 'Alle wedstrijden van deze dag gaan eruit.' : ''} yes="Verwijderen" danger
       onYes=${() => { update((d) => { const t = activeTeam(d); t.schedule = (t.schedule || []).filter((x) => x.id !== e.id && !(e.group && x.group === e.group)); }); toast('Verwijderd'); onClose(); }} onClose=${() => setConfirm(false)} />`}
   </${Sheet}>`;

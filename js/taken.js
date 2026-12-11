@@ -319,3 +319,57 @@ export function swapOptions(team, entries, s, pid) {
   }
   return { take, swaps };
 }
+
+// ---- Kiezer voor één plek in het wedstrijdvenster (v0.45.0, wens Raymond: beter handmatig wisselen na de voorzet) ----
+// Plek = { kind: 'task' | 'coach', key, i }; backup coach heeft key 'coach'.
+export function slotList(e) {
+  const out = [];
+  for (const t of tasksOf(e)) ((e.tasks || {})[t.key] || []).forEach((id, i) => out.push({ kind: 'task', key: t.key, i, id }));
+  if (e.backupCoach) (e.coaches || []).forEach((id, i) => out.push({ kind: 'coach', key: 'coach', i, id }));
+  return out;
+}
+export const slotHolder = (e, s) => (s.kind === 'coach' ? (e.coaches || [])[s.i] : ((e.tasks || {})[s.key] || [])[s.i]) || '';
+export function putAt(e, s, id) {
+  if (s.kind === 'coach') { const c = (e.coaches || []).slice(); c[s.i] = id; return { ...e, coaches: c }; }
+  const arr = ((e.tasks || {})[s.key] || []).slice();
+  arr[s.i] = id;
+  return { ...e, tasks: { ...(e.tasks || {}), [s.key]: arr } };
+}
+const sameSlot = (a, b) => a.kind === b.kind && a.key === b.key && a.i === b.i;
+// Wie kan deze plek doen? free = vrij die dag (bij rijden mag je ook al iets anders doen: `also`),
+// busy = doet al iets anders die dag (kiezen = ruilen), out = niet beschikbaar met reden.
+export function pickOptions(team, e, s) {
+  const holder = slotHolder(e, s);
+  const absent = e.absent || [];
+  const ride = s.key === 'rijden';
+  const slots = slotList(e);
+  const coachKids = coachKidsOf(team);
+  const skip = s.kind === 'coach' ? [] : skipOf(team, s.key);
+  const free = [], busy = [], out = [];
+  for (const id of poolOf(team)) {
+    if (id === holder) continue;
+    if (absent.indexOf(id) !== -1) { out.push({ id, why: 'afgemeld' }); continue; }
+    if (skip.indexOf(id) !== -1) { out.push({ id, why: coachKids.indexOf(id) !== -1 && COACH_OK.indexOf(s.key) === -1 ? 'vaste coach' : 'doet dit niet' }); continue; }
+    if (ride && (e.noDrive || []).indexOf(id) !== -1) { out.push({ id, why: 'rijdt deze keer niet' }); continue; }
+    const mine = slots.filter((x) => x.id === id && !sameSlot(x, s));
+    if (mine.some((x) => x.kind === s.kind && x.key === s.key)) { out.push({ id, why: ride ? 'rijdt al' : s.kind === 'coach' ? 'is al backup coach' : 'doet dit al' }); continue; }
+    const other = mine.find((x) => x.key !== 'rijden');
+    if (ride) free.push({ id, also: other ? other.key : null });
+    else if (other) busy.push({ id, slot: other });
+    else free.push({ id });
+  }
+  return { holder, free, busy, out };
+}
+// Ruilen: p neemt plek s, de huidige (als die kan) neemt p's oude plek o; anders komt o open
+export function swapPick(team, e, s, p, o) {
+  const h = slotHolder(e, s);
+  const ok = h && (e.absent || []).indexOf(h) === -1 && (o.kind === 'coach' || skipOf(team, o.key).indexOf(h) === -1);
+  return putAt(putAt(e, s, p), o, ok ? h : '');
+}
+// Vul open plekken: wie is afgemeld maar wel een taak heeft, gaat er eerst uit (backup coach blijft: die kies je zelf)
+export function clearAbsent(e) {
+  const absent = new Set(e.absent || []);
+  const tasks = { ...(e.tasks || {}) };
+  for (const k of Object.keys(tasks)) tasks[k] = (tasks[k] || []).map((id) => (absent.has(id) ? '' : id));
+  return { ...e, tasks };
+}

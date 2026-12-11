@@ -538,6 +538,34 @@ body:has(.tabbar) .toast { bottom: calc(94px + var(--safe-b)); }
 .tp-chip { min-height: 36px; padding: 0 12px; font-size: 13px; }
 .tp-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--blue); color: var(--knob); font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }
 .sheet-sec { margin-top: 8px; }
+.sheet-tabs { position: sticky; top: -10px; z-index: 5; margin: 0 -16px; padding: 6px 16px 8px; background: var(--card); }
+/* tabbladen in een venster: rustig grijs met een kaart als keuze, zodat ze niet lijken op een blauwe keuze in het formulier */
+.sheet-tabs .seg { background: var(--bg); border-color: transparent; }
+.sheet-tabs .seg .seg-ind { background: var(--card); box-shadow: 0 0 0 1px var(--line-2); }
+.sheet-tabs .seg button.on { color: var(--ink); }
+.tabn { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 5px; padding: 0 5px; border-radius: 999px; background: var(--line); color: var(--ink); font-size: 11px; font-weight: 900; }
+.tabn.warn { background: var(--orange-tint); color: var(--tx-orange-6); }
+.ohead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.ostat { font-size: 15px; font-weight: 800; }
+.owarn { color: var(--tx-orange-6); }
+.ofill { min-height: 38px; padding: 0 14px; font-size: 14px; flex: none; }
+.orow { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line-3); }
+.taskblock > .orow:first-child { border-top: none; padding-top: 2px; }
+.olab { flex: none; width: 36%; padding-top: 9px; font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+.opills { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.opill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 800; }
+.opill .small { font-weight: 600; }
+.opill.open { border-style: dashed; color: var(--muted); font-weight: 700; }
+.opill.warn { border-color: var(--orange); background: var(--orange-tint); color: var(--tx-orange-6); }
+.ocard { padding: 10px 12px; border-radius: 14px; background: var(--orange-tint); }
+.pk-sec { margin-top: 4px; font-size: 13px; font-weight: 800; color: var(--muted); }
+.pk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 54px; padding: 6px 14px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink); font: inherit; text-align: left; }
+.pk-row.best { border: 2px solid var(--blue-line); background: var(--blue-tint); }
+.pk-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 16px; font-weight: 800; }
+.pk-name .small { font-weight: 600; }
+.pk-act { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 800; color: var(--blue-text); }
+.msgprev { padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line-3); background: var(--bg); font-size: 14px; line-height: 1.5; }
+.wa-line { min-height: 1.5em; overflow-wrap: anywhere; }
 .dc-game { font-size: 15px; font-weight: 700; }
 .dc-game .small { font-weight: 600; }
 .trow { display: flex; align-items: center; gap: 8px; }

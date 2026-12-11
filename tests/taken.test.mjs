@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { demoTeam } from '../js/store.js';
 import { tasksOf, setZaalwacht, setClubtaken, fairTasks, buildMessage, buildTaskOverview, buildICS, ZAAL_TASKS, coachesOf, setBackupCoach } from '../js/screens/seizoen.js';
-import { viewEntry, norm, needsOf } from '../js/taken.js';
+import { viewEntry, norm, needsOf, pickOptions, swapPick, putAt, clearAbsent, slotList } from '../js/taken.js';
 
 const zaal = { ...demoTeam('demo'), type: 'zaal' };
 const veld = { ...demoTeam('demo'), type: 'veld' };
@@ -105,5 +105,42 @@ assert.equal(new Set(tasksOf(f3).flatMap((t) => f3.tasks[t.key])).size, 4, 'frui
 const fn = f3.tasks.fluiten.map(name);
 assert.ok(buildMessage(drie, f3).includes(`🟨 Fluiten: ${fn[0]}, ${fn[1]} en ${fn[2]}`), 'drie namen in het bericht');
 assert.deepEqual(viewEntry({ ...zaal, taskNeeds: { zaal: { fluiten: 3 } } }, setZaalwacht(entry('z3'), true)).tasks.fluiten.length, 3);
+
+// kiezer voor één plek (v0.45.0): vrij, doet al iets (ruilen), niet beschikbaar
+const kz = { ...veld, taskCoaches: [ids[8]], taskSkip: { fluiten: [ids[6]] }, taskNeeds: { veld: { fluitenThuis: 2 } } };
+let k = viewEntry(kz, entry('k', { absent: [ids[5]] }));
+k = { ...k, tasks: { ...k.tasks, fruit: [ids[0]], fluiten: [ids[1], ''] } };
+const F2 = { kind: 'task', key: 'fluiten', i: 1 };
+const po = pickOptions(kz, k, F2);
+const ofIds = (list) => list.map((x) => x.id);
+assert.ok(ofIds(po.busy).includes(ids[0]), 'fruit-ouder: ruilen');
+assert.ok(!ofIds(po.free).includes(ids[0]) && !ofIds(po.free).includes(ids[1]), 'niet dubbel bij vrij');
+assert.deepEqual(po.out.find((x) => x.id === ids[5]).why, 'afgemeld');
+assert.deepEqual(po.out.find((x) => x.id === ids[6]).why, 'doet dit niet');
+assert.deepEqual(po.out.find((x) => x.id === ids[8]).why, 'vaste coach');
+assert.deepEqual(po.out.find((x) => x.id === ids[1]).why, 'doet dit al');
+// ruilen: fruit-ouder gaat fluiten, plek fruit komt open (de lege plek had niemand); met iemand erop ruilen ze echt
+let r = swapPick(kz, k, F2, ids[0], po.busy.find((x) => x.id === ids[0]).slot);
+assert.deepEqual([r.tasks.fluiten[1], r.tasks.fruit[0]], [ids[0], '']);
+r = swapPick(kz, putAt(k, F2, ids[2]), F2, ids[0], { kind: 'task', key: 'fruit', i: 0 });
+assert.deepEqual([r.tasks.fluiten[1], r.tasks.fruit[0]], [ids[0], ids[2]], 'echt ruilen');
+// afgemelde huidige gaat niet naar de andere plek
+r = swapPick(kz, putAt(k, F2, ids[5]), F2, ids[0], { kind: 'task', key: 'fruit', i: 0 });
+assert.equal(r.tasks.fruit[0], '', 'afgemeld: plek open');
+// rijden: wie al iets doet kan ook rijden; deze keer niet = niet beschikbaar
+const ku = { ...viewEntry({ ...kz, taskNeeds: { veld: { rijden: 2 } } }, entry('u', { home: false })), noDrive: [ids[3]] };
+const pr = pickOptions(kz, { ...ku, tasks: { ...ku.tasks, fluiten: [ids[1]] } }, { kind: 'task', key: 'rijden', i: 0 });
+assert.ok(pr.free.some((x) => x.id === ids[1] && x.also === 'fluiten'), 'fluiter kan rijden');
+assert.equal(pr.out.find((x) => x.id === ids[3]).why, 'rijdt deze keer niet');
+// vul open plekken: afgemelde eruit
+assert.deepEqual(clearAbsent({ absent: [ids[1]], tasks: { fluiten: [ids[1], ids[2]] } }).tasks.fluiten, ['', ids[2]]);
+// backup coach is ook een plek
+assert.ok(slotList({ ...k, backupCoach: true, coaches: [''] }).some((x) => x.kind === 'coach'));
+
+// eigen mededeling: eigen alinea onder datum en plaats, ook in de agenda
+const nm = buildMessage(veld, { ...viewEntry(veld, entry('n')), note: 'Neem een donker shirt mee', keeperId: ids[0] });
+assert.ok(/📍 [^\n]+\n\nNeem een donker shirt mee\n\n🧤 Keeper/.test(nm), nm);
+assert.ok(!/\n\n\n/.test(buildMessage(veld, { ...viewEntry(veld, entry('n2')), note: 'Alleen dit' })), 'geen dubbele witregel');
+assert.match(unfold(buildICS(veld, [{ ...entry('n3'), note: 'Neem een donker shirt mee' }])), /DESCRIPTION:Neem een donker shirt mee/);
 
 console.log('Takentest geslaagd');
