@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const store = await import('../js/store.js');
 const M = await import('../js/match.js');
-const { liveData, whenText } = await import('../js/playtime.js');
+const { liveData, whenText, barParts, levelOf, moreTxt, shortIds, barMax } = await import('../js/playtime.js');
 const { matchRules } = await import('../js/profiles.js');
 
 let fakeNow = 9_000_000;
@@ -111,6 +111,39 @@ function zaal12() {
   const nField = Object.keys(m.events[0].pos).length;
   assert.ok(Math.abs(sum(x.ids, (id) => x.rows[id].total) - nField * END) <= 2, 'veld: totaal klopt');
   assert.ok(x.ids.every((id) => x.rows[id].fair), 'zonder invallers telt iedereen mee');
+}
+
+// de balk: blokjes per keer erin, op schaal; kleur naar de stand bij het eindsignaal
+{
+  const { t, m } = zaal12();
+  const L = M.periodLen(t);
+  M.startClock(m);
+  for (let k = 0; k < 4; k++) { const nx = M.nextSwap(m, t); if (!nx) break; fakeNow += Math.max(0, nx.t - M.gameTime(m, t)) * 1000; M.doPlannedMoment(m, t); }
+  let { x } = live(m, t);
+  for (const id of x.ids) {
+    const parts = barParts(x, id);
+    const sum = parts.reduce((n, p) => n + p.past + p.fut, 0);
+    assert.ok(Math.abs(sum - x.rows[id].total) <= 2, 'de balk eindigt precies op het totaal');
+    assert.ok(Math.abs(parts.reduce((n, p) => n + p.past, 0) - x.rows[id].played) <= 1, 'donker = gespeeld');
+    const run = parts.filter((p) => p.past >= 1 && p.fut >= 1).length;
+    assert.ok(x.rows[id].inField ? run <= 1 : run === 0, 'alleen wie erin staat heeft een doorlopend blokje');
+    const r = x.rows[id];
+    const more = parts.filter((p) => p.past < 1 && p.fut >= 1).length - (r.inField && run === 0 ? 1 : 0);
+    assert.equal(moreTxt(r), more ? `nog ${more}× erin` : r.inField ? 'laatste keer' : 'niet meer erin', 'nog erin telt niet het blokje waar hij nu in staat');
+  }
+  assert.ok(barMax(x) >= Math.max(...x.ids.map((id) => x.rows[id].total)), 'schaal past de langste balk');
+  // na de rust: blokjes uit beide helften, het streepje zit ertussen
+  fakeNow += (L - M.gameTime(m, t) + 1) * 1000; M.endPeriod(m, t); M.startClock(m); fakeNow += 120000;
+  ({ x } = live(m, t));
+  assert.ok(x.ids.some((id) => { const q = barParts(x, id).map((p) => p.q); return q.includes(0) && q.includes(1); }), 'blokjes voor en na de rust');
+  for (const id of x.ids) { const q = barParts(x, id).map((p) => p.q); assert.deepEqual(q, q.slice().sort((a, b) => a - b), 'blokjes op volgorde van de helften'); }
+  // kleur
+  const fake = { band: [900, 1100] };
+  const lv = (total, fair = true) => levelOf(fake, { total, fair });
+  assert.deepEqual([lv(700), lv(850), lv(1000), lv(1150), lv(1300), lv(1000, false)], ['short', 'low', 'ok', 'up', 'extra', 'na']);
+  assert.equal(lv(880), 'ok', 'net onder het vlak (halve minuut) is nog goed');
+  assert.equal(lv(1120), 'ok', 'net boven het vlak ook');
+  assert.deepEqual(shortIds(x), x.ids.filter((id) => !x.rows[id].dis && ['short', 'low'].includes(levelOf(x, x.rows[id]))), 'bolletje: wie komt tekort (rust telt niet)');
 }
 
 console.log('livetijd: alles goed');

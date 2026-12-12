@@ -195,6 +195,7 @@ export function liveData(match, team, T, d, pending = false) {
     const dis = d.state.disabled[id] || null;
     rows[id] = { stints: s, played: d.state.played[id] || 0, future, begun, n: s.length, inField,
       outAt: cur ? cur.b : null, inAt: !inField && nxt ? nxt.a : null, dis,
+      soon: !inField && !!nxt && nxt.a - T <= 60,
       fair: skip.indexOf(id) === -1 && dis !== 'wedstrijd' };
   }
   const fairIds = ids.filter((id) => rows[id].fair);
@@ -224,80 +225,152 @@ export function whenText(team, x, at, word) {
   return at - x.T <= 1 ? 'erin nu' : 'erin over ' + M.fmt(at - x.T);
 }
 
-// De balk: de hele wedstrijd, donker = gespeeld, licht = nog volgens het schema, streep = nu.
-export function LiveStrip({ x, id, big = false }) {
+// ---------- de balk: blokjes per keer erin, op schaal van minuten ----------
+// Donker = gespeeld, licht = komt nog (in dezelfde kleur). Tussen twee keren erin een smalle naad; waar de rust
+// tussen valt een streepje met wat ruimte. De ruimte gaat van de blokjes zelf af, zodat het einde van de balk
+// precies op het totaal valt en de vergelijking met het groene vlak (eerlijk deel) klopt.
+
+// Stand bij het eindsignaal: binnen het eerlijke deel blauw, eronder oranje (licht/fel), erboven paars (licht/donker).
+export function levelOf(x, r) {
+  if (!r.fair) return 'na';
+  const [b0, b1] = x.band;
+  if (r.total < b0 - 90) return 'short';
+  if (r.total < b0 - 30) return 'low';
+  if (r.total <= b1 + 30) return 'ok';
+  if (r.total <= b1 + 90) return 'up';
+  return 'extra';
+}
+export const isShort = (lv) => lv === 'short' || lv === 'low';
+export const isExtra = (lv) => lv === 'up' || lv === 'extra';
+
+// De stukken van de balk: per keer erin wat er gespeeld is en wat er nog komt, met de periode.
+export function barParts(x, id) {
   const r = x.rows[id];
-  const pc = (s) => (s / x.END) * 100 + '%';
-  const parts = [];
-  r.stints.forEach((s, k) => {
-    if (s.a < x.T) parts.push(html`<i key=${'p' + k} class="p" style=${`left:${pc(s.a)};width:${pc(Math.min(s.b, x.T) - s.a)}`}></i>`);
-    if (s.b > x.T) parts.push(html`<i key=${'f' + k} class="f" style=${`left:${pc(Math.max(s.a, x.T))};width:${pc(s.b - Math.max(s.a, x.T))}`}></i>`);
+  const raw = r.stints.map((s) => ({ q: Math.floor((s.a + 0.5) / x.L), past: Math.max(0, Math.min(s.b, x.T) - s.a), fut: Math.max(0, s.b - Math.max(s.a, x.T)) }));
+  const sp = raw.reduce((n, p) => n + p.past, 0);
+  // gespeeld komt exact uit de wedstrijd; de stukken uit het verleden schalen we daarop
+  if (sp > 0) for (const p of raw) p.past *= r.played / sp;
+  else if (r.played >= 1) raw.unshift({ q: 0, past: r.played, fut: 0 });
+  return raw.filter((p) => p.past + p.fut >= 1);
+}
+
+// De schaal voor alle balken: iets ruimer dan het eerlijke deel en dan de langste balk.
+export const barMax = (x) => Math.max(x.band[1] * 1.12, ...x.ids.map((id) => x.rows[id].total * 1.04), 60);
+
+// nog erin: de keren die nog niet begonnen zijn (wie net is ingevallen, zit al in zijn blokje)
+export function moreTxt(r) {
+  const n = Math.max(0, r.n - r.begun);
+  if (r.dis === 'wedstrijd') return 'speelt niet meer';
+  return n ? `nog ${n}× erin` : r.inField ? 'laatste keer' : 'niet meer erin';
+}
+const minTxt = (s) => Math.max(1, Math.round(Math.abs(s) / 60));
+
+export function PillBar({ x, id, max, size = 'md', zone = true }) {
+  const r = x.rows[id];
+  const lv = levelOf(x, r);
+  const parts = barParts(x, id);
+  const pc = (s) => (s / max) * 100;
+  const SEAM = 1.5, REST = 5;
+  const out = [];
+  let at = 0;
+  parts.forEach((p, k) => {
+    const restL = k > 0 && parts[k - 1].q !== p.q;
+    const restR = k < parts.length - 1 && parts[k + 1].q !== p.q;
+    const iL = restL ? REST : k > 0 ? SEAM : 0;
+    const iR = restR ? REST : k < parts.length - 1 ? SEAM : 0;
+    if (restL) out.push(html`<b key=${'r' + k} class="pb-rest" style=${`left:${pc(at)}%`}></b>`);
+    const both = p.past >= 1 && p.fut >= 1;
+    if (p.past >= 1) out.push(html`<i key=${'p' + k} class=${'pb-s' + (both ? ' joinR' : '')} style=${`left:calc(${pc(at)}% + ${iL}px);width:calc(${pc(p.past)}% - ${iL + (both ? 0 : iR)}px)`}></i>`);
+    if (p.fut >= 1) { const a = at + (p.past >= 1 ? p.past : 0); const l = p.past >= 1 ? 0 : iL; out.push(html`<i key=${'f' + k} class=${'pb-f' + (both ? ' joinL' : '')} style=${`left:calc(${pc(a)}% + ${l}px);width:calc(${pc(p.fut)}% - ${l + iR}px)`}></i>`); }
+    at += p.past + p.fut;
   });
-  const P = Math.round(x.END / x.L);
-  return html`<span class=${'pn-trk' + (big ? ' big' : '')} aria-hidden="true">
-    ${parts}
-    ${Array.from({ length: P - 1 }, (_, q) => html`<u key=${'c' + q} style=${'left:' + pc((q + 1) * x.L)}></u>`)}
-    <b style=${'left:' + pc(x.T)}></b>
+  return html`<span class=${`pb pb-${size} lv-${lv}`} aria-hidden="true">
+    ${zone && html`<span class="pb-zone" style=${`left:${pc(x.band[0])}%;width:${pc(x.band[1] - x.band[0])}%`}></span>`}
+    ${out}
   </span>`;
 }
 
-export const beurtTxt = (r) => (!r.n ? 'geen beurt' : r.begun ? `beurt ${r.begun} van ${r.n}` : `nog ${r.n} ${r.n === 1 ? 'beurt' : 'beurten'}`);
-
-// Eén speler, bovenin zijn venster: dezelfde balk met de zin erbij.
-export function PlayerNow({ match, team, x, id }) {
+// Eén speler, bovenin zijn venster: dezelfde balk met coachtaal erbij.
+export function PlayerNow({ team, x, id }) {
   const r = x && x.rows[id];
   if (!r) return null;
-  const bits = [`${M.mins(r.played)}′ gespeeld`];
-  if (r.future >= 30) bits.push(`nog ${M.mins(r.future)}′ volgens schema`);
-  else if (!r.dis) bits.push('niets meer gepland');
-  const b2 = [r.n ? (r.inField ? `beurt ${r.begun} van ${r.n}` : `${r.begun} van ${r.n} ${r.n === 1 ? 'beurt' : 'beurten'} gehad`) : 'geen beurten'];
-  if (r.inField && r.outAt != null) b2.push(whenText(team, x, r.outAt, 'eruit'));
-  else if (!r.inField && r.inAt != null) b2.push(whenText(team, x, r.inAt, 'erin'));
+  const lv = levelOf(x, r);
+  const when = r.inField && r.outAt != null ? whenText(team, x, r.outAt, 'eruit') : !r.inField && r.inAt != null ? whenText(team, x, r.inAt, 'erin') : null;
+  const st = r.dis ? null : isShort(lv) ? `Komt ${minTxt(r.diff)} min tekort` : isExtra(lv) ? `Speelt ${minTxt(r.diff)} min extra` : lv === 'ok' ? 'Komt goed uit' : null;
   return html`<div class="pn-one">
-    <${LiveStrip} x=${x} id=${id} big />
-    <span class=${'pn-onet' + (r.off ? ' off' : '')}>${bits.join(' · ')}<br />${b2.join(' · ')}${r.off ? html`<br />Komt uit op ${M.mins(r.total)}′, ${Math.abs(M.mins(r.diff))}′ ${r.diff < 0 ? 'minder' : 'meer'} dan het doel` : ''}</span>
+    <${PillBar} x=${x} id=${id} max=${barMax(x)} size="lg" />
+    <span class="pn-onet"><b>${M.mins(r.played)} min</b> gespeeld · ${moreTxt(r)}${when ? ' · ' + when : ''}</span>
+    ${st && html`<span class=${'pn-st lv-' + lv}>${st}</span>`}
   </div>`;
 }
 
-// Het overzicht achter 'Bank': alle spelers, wie het minst speelde bovenaan. De volgorde blijft staan zolang het
-// venster open is; de getallen lopen mee met de klok.
+// Klein, in de kaartjes van het wisselvenster.
+export function PillMini({ x, id }) {
+  const r = x && x.rows[id];
+  if (!r) return null;
+  return html`<${PillBar} x=${x} id=${id} max=${barMax(x)} size="sm" /><span class="duo-beurt">${moreTxt(r)}</span>`;
+}
+
+// Groen of oranje bolletje op de knop: komt er iemand tekort?
+export function shortIds(x) { return x.ids.filter((id) => !x.rows[id].dis && isShort(levelOf(x, x.rows[id]))); }
+
+// Het overzicht achter de knop 'Speeltijd': alle spelers, wie het minst speelde bovenaan. De volgorde blijft staan
+// zolang het venster open is; de balken lopen mee met de klok.
 export function PlayNowSheet({ match, team, x, pending = false, onPick = null, onClose }) {
   const nick = (id) => M.nickOf(team, id);
   const [order] = useState(() => x.ids.slice().sort((a, b) => x.rows[a].played - x.rows[b].played || nick(a).localeCompare(nick(b))));
   const ids = order.filter((id) => x.rows[id]).concat(x.ids.filter((id) => order.indexOf(id) === -1));
-  const off = ids.filter((id) => x.rows[id].off);
+  const max = barMax(x);
   const L = x.L;
   const p = Math.min(team.periods - 1, Math.floor((x.T + 0.5) / L));
-  const now = pending ? 'Rust' : `${M.periodLabel(team, p)} ${M.fmt(Math.max(0, x.T - p * L))}`;
+  const now = pending ? 'Rust' : `${M.periodLabel(team, p)} · ${M.fmt(Math.max(0, x.T - p * L))} gespeeld`;
   const keeper = x.keeper ? nick(x.keeper) : null;
+  const lv = {}; for (const id of ids) lv[id] = levelOf(x, x.rows[id]);
+  const short = ids.filter((id) => isShort(lv[id]) && !x.rows[id].dis).sort((a, b) => x.rows[a].diff - x.rows[b].diff);
+  const extra = ids.filter((id) => isExtra(lv[id]) && !x.rows[id].dis);
+  const fairN = ids.filter((id) => lv[id] !== 'na').length;
+  const around = `rond de ${M.mins(x.avg)} minuten`;
+  const and = (arr) => arr.join(', ').replace(/, ([^,]*)$/, ' en $1');
+  let hero = null;
+  if (fairN && short.length === 1) hero = { k: 'warn', t: `${nick(short[0])} komt ${minTxt(x.rows[short[0]].diff)} ${minTxt(x.rows[short[0]].diff) === 1 ? 'minuut' : 'minuten'} tekort`, s: pending || !onPick ? `De rest speelt ${around}` : 'Tik op de naam om eerder in te zetten' };
+  else if (fairN && short.length > 1) hero = { k: 'warn', t: `${short.length} kinderen komen tekort`, s: `${and(short.map(nick))}.${pending || !onPick ? '' : ' Tik op een naam om eerder in te zetten.'}` };
+  else if (fairN && extra.length) hero = { k: 'ok', t: 'Iedereen krijgt genoeg', s: extra.length === 1 ? `${nick(extra[0])} speelt ${minTxt(x.rows[extra[0]].diff)} min extra` : `${and(extra.map(nick))} spelen wat extra` };
+  else if (fairN) hero = { k: 'ok', t: 'Iedereen op schema', s: `Elk kind speelt ${around}` };
   const tag = (id, r) => {
     if (r.dis === 'wedstrijd') return M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar';
     if (r.dis) return 'rust';
     if (M.guestMode(match, id)) return 'invaller';
-    if (x.T > 0 && match.events.some((e) => e.type === 'join' && e.playerId === id)) return 'later';
+    if (x.T > 0 && match.events.some((e) => e.type === 'join' && e.playerId === id)) return 'later erbij';
     return null;
   };
-  return html`<${Sheet} onClose=${onClose} label="Speeltijd nu">
-    <span class="h2" style="font-size:22px">Speeltijd nu</span>
-    <span class="sub">${now} · doel ${halfMin(x.avg)} min, marge ${mins(x.marge)} min</span>
-    ${off.length === 1 && html`<div class="pn-warn">${nick(off[0])} komt uit op ${M.mins(x.rows[off[0]].total)}′, ${Math.abs(M.mins(x.rows[off[0]].diff))}′ ${x.rows[off[0]].diff < 0 ? 'minder' : 'meer'} dan het doel</div>`}
-    ${off.length > 1 && html`<div class="pn-warn">${off.length} spelers komen buiten de marge uit: ${off.map(nick).join(', ').replace(/, ([^,]*)$/, ' en $1')}</div>`}
-    <div class="pn-legend"><span><i class="p"></i>gespeeld</span><span><i class="f"></i>nog volgens schema</span><span><i class="nu"></i>nu</span></div>
+  return html`<${Sheet} onClose=${onClose} label="Speeltijd">
+    <span class="h2" style="font-size:22px">Speeltijd</span>
+    <span class="sub">${now}</span>
+    ${hero && html`<div class=${'pn-hero ' + hero.k}>
+      <${Icon} name=${hero.k === 'ok' ? 'check' : 'warn'} size=${20} />
+      <span><b>${hero.t}</b><span>${hero.s}</span></span>
+    </div>`}
+    <div class="pn-scale" aria-hidden="true"><span></span><span class="pn-zl"><span style=${`left:${((x.band[0] + x.band[1]) / 2 / max) * 100}%`}>eerlijk deel</span></span><span></span></div>
     <div class="pn-rows">
       ${ids.map((id, k) => {
         const r = x.rows[id];
         const t = tag(id, r);
-        return html`<button type="button" class=${'pn-row' + (r.off ? ' off' : '')} key=${id} style=${'--i:' + k} disabled=${!onPick || pending}
+        const l = lv[id];
+        const lab = t || (isShort(l) ? `${minTxt(r.diff)} min te weinig` : isExtra(l) ? `${minTxt(r.diff)} min extra` : r.soon && !pending ? 'zo erin' : null);
+        return html`<button type="button" class=${'pn-row lv-' + l} key=${id} style=${'--i:' + k} disabled=${!onPick || pending}
           onClick=${() => onPick && onPick(id)}
-          aria-label=${`${nick(id)}${r.inField ? ', in het veld' : ''}: ${M.mins(r.played)} minuten gespeeld, nog ${M.mins(r.future)} volgens schema, ${beurtTxt(r)}`}>
-          <span class="pn-n">${r.inField ? html`<i class="pn-dot"></i>` : ''}<span class="pn-nm">${nick(id)}</span>${t ? html`<span class="pn-tag">${t}</span>` : ''}</span>
-          <${LiveStrip} x=${x} id=${id} />
-          <span class="pn-m num"><span>${M.mins(r.played)}′${r.future >= 30 ? html` <em>+${M.mins(r.future)}′</em>` : ''}</span><small>${beurtTxt(r)}</small></span>
+          aria-label=${`${nick(id)}${r.inField ? ', in het veld' : ''}: ${M.mins(r.played)} minuten gespeeld, ${moreTxt(r)}${lab ? ', ' + lab : ''}`}>
+          <span class="pn-n"><span class="pn-nm">${r.inField ? html`<i class="pn-dot"></i>` : ''}${nick(id)}</span>${lab ? html`<small class=${t ? 'pn-tg' : r.soon && l === 'ok' ? 'pn-soon' : ''}>${lab}</small>` : ''}</span>
+          <${PillBar} x=${x} id=${id} max=${max} />
+          <span class="pn-m num"><span>${M.mins(r.played)} min</span><small>${moreTxt(r)}</small></span>
         </button>`;
       })}
     </div>
-    ${keeper && html`<span class="small pt-keep"><span class="kbadge">K</span>${keeper} keept${team.rules && team.rules.keeperCounts ? '' : ' (telt niet mee)'}</span>`}
-    ${onPick && !pending && html`<span class="small" style="color:var(--muted)">Tik op een speler om te wisselen of hem rust te geven.</span>`}
+    <div class="pn-foot">
+      <div class="pn-legend"><span>te weinig</span><i class="lv-short"></i><i class="lv-low"></i><i class="lv-ok"></i><i class="lv-up"></i><i class="lv-extra"></i><span>extra</span></div>
+      <span>Elk blokje is een keer erin: donker geweest, licht komt nog. Streepje: de rust. Groen vlak: eerlijk deel.</span>
+      ${keeper && html`<span class="pt-keep"><span class="kbadge">K</span>${keeper} keept${team.rules && team.rules.keeperCounts ? '' : ' (telt niet mee)'}</span>`}
+    </div>
     <button type="button" class="btn plain block" onClick=${onClose}>Sluiten</button>
   </${Sheet}>`;
 }

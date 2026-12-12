@@ -8,7 +8,7 @@ import { nextScheduled, todayISO } from './seizoen.js';
 import { LUIK } from '../taken.js';
 import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfile, cachedTune } from '../profiles.js';
 import { compute } from '../compute.js';
-import { PlayTimeSheet, PlayNowSheet, liveData } from '../playtime.js';
+import { PlayTimeSheet, PlayNowSheet, liveData, shortIds } from '../playtime.js';
 import { scheduleRefresh } from '../refresh.js';
 import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo } from '../motion.js';
 import { switchPlanMode } from './plan.js';
@@ -773,6 +773,9 @@ function LiveView({ match, team }) {
     } else setSheet({ type: 'bench', id });
   };
   const nowX = useMemo(() => (sheet && sheet.type === 'speeltijd' ? liveData(match, team, T, d, !!pending) : null), [sheet && sheet.type, match, team, tick, pending]);
+  // bolletje op de knop: groen als iedereen genoeg krijgt, oranje als er iemand tekortkomt (elke 10 s of bij een wijziging)
+  const tick10 = Math.floor(T / 10);
+  const nowShort = useMemo(() => { try { return shortIds(liveData(match, team, T, d, !!pending)).length; } catch (e) { return 0; } }, [match, team, pending, tick10]);
   const openNext = () => {
     if (pending) return;
     else if (timeUp) setSheet({ type: 'end' });
@@ -1143,10 +1146,10 @@ function LiveView({ match, team }) {
         </div>`}
       </div>
       <div class="benchrow">
-        <button type="button" class="benchlbl" aria-label="Bank. Speeltijd en beurten van alle spelers" disabled=${!!goal}
+        <button type="button" class="benchlbl" aria-label=${'Speeltijd van alle spelers' + (nowShort ? `: ${nowShort} komt tekort` : ': iedereen op schema')} disabled=${!!goal}
           onClick=${() => { const sw = nowSwipe.current; nowSwipe.current = null; if (!sw || !sw.done) openNow(); }}
           onPointerDown=${(e) => { nowSwipe.current = { y: e.clientY, done: false }; }}
-          onPointerMove=${(e) => { const sw = nowSwipe.current; if (sw && !sw.done && sw.y - e.clientY > 18) { sw.done = true; openNow(); } }}><${Icon} name="chev" size=${13} /><span>Bank</span></button>
+          onPointerMove=${(e) => { const sw = nowSwipe.current; if (sw && !sw.done && sw.y - e.clientY > 18) { sw.done = true; openNow(); } }}><span class="bl-ic"><${Icon} name="chart" size=${15} /><i class=${'bl-dot' + (nowShort ? ' warn' : '')}></i></span><span>Speeltijd</span></button>
         <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? benchQ.find((id) => group.some((s) => s.in === id)) : null}>
           ${(restLu ? restLu.bench : hold.list).map((id, k, arr) => {
             // vaste ploegen: een naambordje voor elke ploeg op de bank (de volgende ploeg zit vooraan)

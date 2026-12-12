@@ -4,7 +4,7 @@ import { GuestForm } from '../guests.js';
 import * as M from '../match.js';
 import { LINE_NAMES } from '../planner.js';
 import { ploegName } from '../ploegen.js';
-import { liveData, LiveStrip, PlayerNow, beurtTxt } from '../playtime.js';
+import { liveData, PlayerNow, PillMini } from '../playtime.js';
 // vaste ploegen: waar is de laatkomer terechtgekomen? (' · ploeg B', ' · joker')
 const joinedWhere = (m, t, id) => { const pg = M.ploegenOf(m, t); if (!pg) return ''; const i = pg.findIndex((g) => g.indexOf(id) !== -1); return i >= 0 ? ' · ' + ploegName(i).toLowerCase() : (m.jokers || []).indexOf(id) !== -1 ? ' · joker' : ''; };
 import { Field, accentFor, Neon, Sheet, Confirm, Seg, Switch, Icon, TeamBadge, OppBadge, useNow, useWakeLock, useDragSwap, justDragged, BenchScroll, beep, flash, unlockAudio, toast, go, STANDS, POS_COLORS, POS_NAMES } from '../ui.js';
@@ -56,7 +56,7 @@ export function SwapSheet({ match, team, d, init, counts, onClose, onDone }) {
   const target = M.turnsTarget(team, match);
   const kracht = (id) => { const p = team.players.find((x) => x.id === id); return p ? p.kracht : 50; };
   const lx = useMemo(() => liveData(match, team, M.gameTime(match, team), d, !!pending), [d]);
-  const beurt = (id) => html`${lx.rows[id] && html`<${LiveStrip} x=${lx} id=${id} /><span class="duo-beurt">${beurtTxt(lx.rows[id])}${lx.rows[id].future >= 30 ? ` · +${M.mins(lx.rows[id].future)}′` : ''}</span>`}`;
+  const beurt = (id) => html`<${PillMini} x=${lx} id=${id} />`;
 
   // vaste volgorde zodra het venster opent: plan vooraan, dan wie het minst speelde (bank) of het meest/vaakst (veld)
   const benchIds = useMemo(() => st.bench.filter((id) => !st.disabled[id]).sort((a, b) =>
@@ -296,7 +296,7 @@ export function BenchSheet({ match, team, d, id, onClose, openSwap }) {
   return html`<${Sheet} onClose=${onClose} label=${nick}>
     <span class="h2" style="font-size:22px">${nick}${gm ? html` <span class="ginv">invaller</span>` : ''}</span>
     <span class="sub">Op de bank</span>
-    <${PlayerNow} match=${match} team=${team} x=${x} id=${id} />
+    <${PlayerNow} team=${team} x=${x} id=${id} />
     ${reserve
       ? html`<p class="sub" style="margin:0">Reserve: doet alleen mee als het nodig is, bijvoorbeeld bij een blessure.</p>
         <button type="button" class="btn primary block" onClick=${() => { mutate((m, t) => M.enablePlayer(m, t, id)); toast(nick + ' doet nu mee', undoAction); onClose(); }}>Inzetten</button>`
