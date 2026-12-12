@@ -4,6 +4,7 @@ import { GuestForm } from '../guests.js';
 import * as M from '../match.js';
 import { LINE_NAMES } from '../planner.js';
 import { ploegName } from '../ploegen.js';
+import { liveData, LiveStrip, PlayerNow, beurtTxt } from '../playtime.js';
 // vaste ploegen: waar is de laatkomer terechtgekomen? (' · ploeg B', ' · joker')
 const joinedWhere = (m, t, id) => { const pg = M.ploegenOf(m, t); if (!pg) return ''; const i = pg.findIndex((g) => g.indexOf(id) !== -1); return i >= 0 ? ' · ' + ploegName(i).toLowerCase() : (m.jokers || []).indexOf(id) !== -1 ? ' · joker' : ''; };
 import { Field, accentFor, Neon, Sheet, Confirm, Seg, Switch, Icon, TeamBadge, OppBadge, useNow, useWakeLock, useDragSwap, justDragged, BenchScroll, beep, flash, unlockAudio, toast, go, STANDS, POS_COLORS, POS_NAMES } from '../ui.js';
@@ -54,6 +55,8 @@ export function SwapSheet({ match, team, d, init, counts, onClose, onDone }) {
   const marge = M.effRules(match, team).marge;
   const target = M.turnsTarget(team, match);
   const kracht = (id) => { const p = team.players.find((x) => x.id === id); return p ? p.kracht : 50; };
+  const lx = useMemo(() => liveData(match, team, M.gameTime(match, team), d, !!pending), [d]);
+  const beurt = (id) => html`${lx.rows[id] && html`<${LiveStrip} x=${lx} id=${id} /><span class="duo-beurt">${beurtTxt(lx.rows[id])}${lx.rows[id].future >= 30 ? ` · +${M.mins(lx.rows[id].future)}′` : ''}</span>`}`;
 
   // vaste volgorde zodra het venster opent: plan vooraan, dan wie het minst speelde (bank) of het meest/vaakst (veld)
   const benchIds = useMemo(() => st.bench.filter((id) => !st.disabled[id]).sort((a, b) =>
@@ -118,6 +121,7 @@ export function SwapSheet({ match, team, d, init, counts, onClose, onDone }) {
         <span class="duo-label">Eruit</span>
         <span class="duo-name" key=${'o' + out}>${nick(out)}</span>
         <span class="duo-sub">${LINE_NAMES[st.pos[out]]} · ${M.mins(st.played[out])} min</span>
+        ${beurt(out)}
       </button>
       <span class="duo-arrow" aria-hidden="true"><${Icon} name="swap" size=${28} /></span>
       <button type="button" class="duo-side in" aria-expanded=${open && panel === 'in' ? 'true' : 'false'} onClick=${() => toggle('in')}>
@@ -125,6 +129,7 @@ export function SwapSheet({ match, team, d, init, counts, onClose, onDone }) {
         <span class="duo-label">Erin</span>
         <span class="duo-name" key=${'i' + inn}>${nick(inn)}</span>
         <span class="duo-sub">${place ? 'naar ' + LINE_NAMES[place.line] + ' · ' : ''}${M.mins(st.played[inn])} min</span>
+        ${beurt(inn)}
       </button>
     </div>
     ${!open && html`<span class="swapnote">Tik op een naam om een andere speler te kiezen</span>`}
@@ -287,9 +292,11 @@ export function BenchSheet({ match, team, d, id, onClose, openSwap }) {
   const gm = M.guestMode(match, id);
   const reserve = gm === 'reserve' && dis === 'wedstrijd' && !match.events.some((e) => e.type === 'enable' && e.playerId === id);
   const rests = gm === 'half' && M.gameTime(match, team) >= M.halfAt(team);
+  const x = useMemo(() => liveData(match, team, M.gameTime(match, team), d, !!M.lineupPending(match, team)), [d]);
   return html`<${Sheet} onClose=${onClose} label=${nick}>
     <span class="h2" style="font-size:22px">${nick}${gm ? html` <span class="ginv">invaller</span>` : ''}</span>
-    <span class="sub">Op de bank · ${M.mins(d.state.played[id])} min gespeeld${gm ? '' : ` · ${d.state.turns[id] || 0}× gewisseld`}</span>
+    <span class="sub">Op de bank</span>
+    <${PlayerNow} match=${match} team=${team} x=${x} id=${id} />
     ${reserve
       ? html`<p class="sub" style="margin:0">Reserve: doet alleen mee als het nodig is, bijvoorbeeld bij een blessure.</p>
         <button type="button" class="btn primary block" onClick=${() => { mutate((m, t) => M.enablePlayer(m, t, id)); toast(nick + ' doet nu mee', undoAction); onClose(); }}>Inzetten</button>`

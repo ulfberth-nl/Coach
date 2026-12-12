@@ -8,7 +8,7 @@ import { nextScheduled, todayISO } from './seizoen.js';
 import { LUIK } from '../taken.js';
 import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfile, cachedTune } from '../profiles.js';
 import { compute } from '../compute.js';
-import { PlayTimeSheet } from '../playtime.js';
+import { PlayTimeSheet, PlayNowSheet, liveData } from '../playtime.js';
 import { scheduleRefresh } from '../refresh.js';
 import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo } from '../motion.js';
 import { switchPlanMode } from './plan.js';
@@ -761,6 +761,18 @@ function LiveView({ match, team }) {
     setSheet({ type: 'swap', out: id, in: inn, planned: !!(next && next.out === id && next.in === inn) });
   };
   const tapBench = (id) => { if (!justDragged(zone)) setSheet({ type: 'bench', id }); };
+  // overzicht achter 'Bank': tik of veeg omhoog. Een speler aantikken opent zijn venster, net als op het veld.
+  const openNow = () => { if (!goal) { haptic('select'); setSheet({ type: 'speeltijd' }); } };
+  const nowSwipe = useRef(null);
+  const pickFromNow = (id) => {
+    if (id in d.state.pos) {
+      if (group.length > 1 && group.some((s) => s.out === id)) { setSheet({ type: 'group' }); return; }
+      const inn = next && next.out === id ? next.in : M.suggestIn(match, team, id);
+      if (!inn) { toast('Er zit niemand inzetbaar op de bank'); return; }
+      setSheet({ type: 'swap', out: id, in: inn, planned: !!(next && next.out === id && next.in === inn) });
+    } else setSheet({ type: 'bench', id });
+  };
+  const nowX = useMemo(() => (sheet && sheet.type === 'speeltijd' ? liveData(match, team, T, d, !!pending) : null), [sheet && sheet.type, match, team, tick, pending]);
   const openNext = () => {
     if (pending) return;
     else if (timeUp) setSheet({ type: 'end' });
@@ -1131,7 +1143,10 @@ function LiveView({ match, team }) {
         </div>`}
       </div>
       <div class="benchrow">
-        <span class="label">Bank</span>
+        <button type="button" class="benchlbl" aria-label="Bank. Speeltijd en beurten van alle spelers" disabled=${!!goal}
+          onClick=${() => { const sw = nowSwipe.current; nowSwipe.current = null; if (!sw || !sw.done) openNow(); }}
+          onPointerDown=${(e) => { nowSwipe.current = { y: e.clientY, done: false }; }}
+          onPointerMove=${(e) => { const sw = nowSwipe.current; if (sw && !sw.done && sw.y - e.clientY > 18) { sw.done = true; openNow(); } }}><${Icon} name="chev" size=${13} /><span>Bank</span></button>
         <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? benchQ.find((id) => group.some((s) => s.in === id)) : null}>
           ${(restLu ? restLu.bench : hold.list).map((id, k, arr) => {
             // vaste ploegen: een naambordje voor elke ploeg op de bank (de volgende ploeg zit vooraan)
@@ -1155,6 +1170,7 @@ function LiveView({ match, team }) {
     ${sheet && sheet.type === 'swap' && html`<${SwapSheet} match=${match} team=${team} d=${d} init=${sheet} counts=${counts} onClose=${() => setSheet(null)} onDone=${showAct} />`}
     ${sheet && sheet.type === 'group' && html`<${GroupSwapSheet} match=${match} team=${team} d=${d} counts=${counts} onClose=${() => setSheet(null)} onDone=${showAct} />`}
     ${sheet && sheet.type === 'bench' && html`<${BenchSheet} match=${match} team=${team} d=${d} id=${sheet.id} onClose=${() => setSheet(null)} openSwap=${(s) => setSheet({ type: 'swap', ...s, planned: false })} />`}
+    ${sheet && sheet.type === 'speeltijd' && nowX && html`<${PlayNowSheet} match=${match} team=${team} x=${nowX} pending=${!!pending} onPick=${pickFromNow} onClose=${() => setSheet(null)} />`}
     ${sheet && sheet.type === 'join' && html`<${JoinSheet} match=${match} team=${team} onClose=${() => setSheet(null)} />`}
     ${sheet && sheet.type === 'keeper' && html`<${KeeperSheet} match=${match} team=${team} d=${d} onClose=${() => setSheet(null)} />`}
     ${sheet && sheet.type === 'opp' && html`<${OpponentSheet} match=${match} onClose=${() => setSheet(null)} />`}
