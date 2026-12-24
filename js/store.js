@@ -1,6 +1,7 @@
 // Opslag op de telefoon zelf (localStorage). Stap 2 vervangt dit door Firebase met offline-sync.
 import { useEffect, useState } from '../vendor/preact-htm.js';
 import { seasonOf, todayISO } from './season.js';
+import { ZONES } from './zones.js';
 
 const KEY = 'spabo-coach-v1';
 const listeners = new Set();
@@ -297,7 +298,12 @@ export function cleanImport(s) {
     if (typeof t.name !== 'string') t.name = t.name == null ? 'Mijn team' : String(t.name);
     capS(t, 'name', 80);
     t.players = Array.isArray(t.players) ? t.players.filter(isObj).slice(0, 80) : [];
-    for (const p of t.players) { for (const k of ['name', 'nick']) if (p[k] != null && typeof p[k] !== 'string') p[k] = String(p[k]); capS(p, 'name', 80); capS(p, 'nick', 40); clampN(p, 'kracht', 0, 100, 50); }
+    for (const p of t.players) {
+      for (const k of ['name', 'nick']) if (p[k] != null && typeof p[k] !== 'string') p[k] = String(p[k]); capS(p, 'name', 80); capS(p, 'nick', 40); clampN(p, 'kracht', 0, 100, 50);
+      // vakken op het veld (v0.47.16): alleen bekende vakken
+      if (p.zmain != null && ZONES.indexOf(p.zmain) === -1) p.zmain = null;
+      if (p.zprefs != null) p.zprefs = Array.isArray(p.zprefs) ? p.zprefs.filter((z) => ZONES.indexOf(z) !== -1).slice(0, ZONES.length) : [];
+    }
     clampN(t, 'periods', 1, 4, 2);
     clampN(t, 'periodMin', 1, 60, 25);
     if (isObj(t.lines)) for (const k of Object.keys(t.lines)) clampN(t.lines, k, 0, 10, 1);

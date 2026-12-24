@@ -6,6 +6,7 @@ import { seasonOf, todayISO } from '../season.js';
 import { haptic } from '../motion.js';
 import { KEY_KRACHT } from '../planner.js';
 import { GuestForm } from '../guests.js';
+import { ZONE_INFO, zonesOf, nextZone, zoneState, zLine, zoneLine } from '../zones.js';
 
 let unlockedUntil = 0;
 // tot wanneer het spelersdeel open staat (voor de status op de Team-pagina)
@@ -238,17 +239,12 @@ const KR_KEY = Math.round(KEY_KRACHT / 12.5);
 // Wat er staat is wat de wisselberekening gebruikt: speelkracht (9 niveaus), beste plek (dominante rol, met 'vast'),
 // waar hij ook graag staat, en of hij graag keept. 'Sterke kanten' rekende nergens mee: die staan niet meer in beeld
 // (wat er was blijft bewaard). Nieuw: wat hij dit seizoen echt speelde, als spiegel voor je instellingen.
-const LINES = [['V', 'Voor'], ['M', 'Midden'], ['A', 'Achter']];
 const ini = (p) => ((p.nick || p.name || '?').trim().charAt(0) || '?').toUpperCase();
 function Avatar({ p, big = false }) {
   return html`<span class=${'sp-av' + (big ? ' big' : '') + (p.main ? ' has' : '')} style=${p.main ? `--c:${POS_COLORS[p.main]}` : ''} aria-hidden="true">${ini(p)}</span>`;
 }
 // 'Midden (vast) · ook achter'
-function posLine(p) {
-  const also = (p.prefs || []).filter((k) => k !== p.main && k !== 'K').map((k) => POS_NAMES[k].toLowerCase());
-  const k = (p.prefs || []).indexOf('K') !== -1 && p.main !== 'K';
-  return [p.main ? POS_NAMES[p.main] + (p.flex === false ? ' (vast)' : '') : '', also.length ? (p.main ? 'ook ' : '') + also.join(', ') : '', k ? 'wil keepen' : ''].filter(Boolean).join(' · ');
-}
+const posLine = (p) => zoneLine(p, POS_NAMES);
 // klein niveaumetertje in de lijst: 9 streepjes die oplopen
 function LevelMeter({ kracht }) {
   const lv = levelOf(kracht);
@@ -361,41 +357,37 @@ function LevelBars({ value, onChange }) {
   </div>`;
 }
 
-// Positiekaart (v0.47.14, keuze Raymond B 'tikken op het veld'): een stukje veld met voor, midden, achter en het doel.
-// Tik een vak: staat er graag; nog eens: beste plek (er is er één, de vorige beste wordt 'graag'); nog eens: leeg.
-// Bij het doel: graag = wil graag keepen, beste plek = vaste keeper.
-const cycleOf = (p, k) => (p.main === k ? 'main' : (p.prefs || []).indexOf(k) !== -1 ? 'pref' : 'none');
-export function nextPos(p, k) {
-  const prefs = p.prefs || [];
-  const st = cycleOf(p, k);
-  if (st === 'none') return { ...p, prefs: prefs.concat([k]) };
-  if (st === 'pref') {
-    // beste plek: de vorige beste blijft 'graag'
-    const keep = p.main && p.main !== k && prefs.indexOf(p.main) === -1 ? prefs.concat([p.main]) : prefs;
-    return { ...p, main: k, prefs: keep };
-  }
-  return { ...p, main: null, flex: true, prefs: prefs.filter((x) => x !== k) };
-}
+// Positiekaart (v0.47.16, keuze Raymond 'B · zones'): een getekend veld met vakken. Voor, midden en achter elk links,
+// centraal en rechts, daarachter de laatste man en de keeper in de cirkel. Tik een vak: graag; nog eens: beste plek
+// (er is er één, de vorige wordt 'graag'); nog eens: leeg. De kant telt mee bij de plek binnen de linie.
+export { nextZone };
+const GRID = ['VL', 'VC', 'VR', 'ML', 'MC', 'MR', 'AL', 'AC', 'AR'];
 function PosField({ p, onTap }) {
   const [pulse, setPulse] = useState(null);
-  const tap = (k) => { onTap(k); haptic('select'); setPulse(k + ':' + Date.now()); };
-  const label = (k) => {
-    const st = cycleOf(p, k);
-    if (st === 'main') return p.flex === false ? (k === 'K' ? 'vaste keeper' : 'altijd hier') : 'beste plek';
-    if (st === 'pref') return k === 'K' ? 'wil graag keepen' : 'staat er graag';
-    return 'tik';
-  };
-  const zone = (k, name) => {
-    const st = cycleOf(p, k);
-    return html`<button type="button" key=${k} class=${'pf-z no-hx ' + k.toLowerCase() + (st === 'main' ? ' main' : st === 'pref' ? ' pref' : '') + (pulse && pulse.startsWith(k + ':') ? ' bump' : '')}
-      style=${`--c:${POS_COLORS[k]}`} aria-label=${`${name}: ${label(k)}. Tik om te wijzigen`} onClick=${() => tap(k)}>
-      <span class="pf-l"><b>${name}</b><small>${label(k)}</small></span>
-      ${st === 'main' ? html`<span class="pf-tok" aria-hidden="true">${ini(p)}${p.flex === false ? html`<${Icon} name="lock" size=${11} />` : ''}</span>` : st === 'pref' ? html`<span class="pf-mark" aria-hidden="true"><${Icon} name="check" size=${14} /></span>` : ''}
+  const zs = zonesOf(p);
+  const tap = (z) => { onTap(z); haptic('select'); setPulse(z + ':' + Date.now()); };
+  const say = (z, st) => (st === 'main' ? (p.flex === false ? (z === 'K' ? 'vaste keeper' : 'altijd hier') : 'beste plek') : st === 'pref' ? (z === 'K' ? 'wil keepen' : 'graag') : '');
+  const zone = (z) => {
+    const st = zoneState(zs, z);
+    return html`<button type="button" key=${z} class=${'pz no-hx pz-' + z.toLowerCase() + ' ' + st + (pulse && pulse.startsWith(z + ':') ? ' bump' : '')}
+      style=${'--c:' + POS_COLORS[zLine(z)]} aria-pressed=${st === 'none' ? 'false' : 'true'}
+      aria-label=${`${ZONE_INFO[z].name}: ${say(z, st) || 'geen voorkeur'}. Tik om te wijzigen`} onClick=${() => tap(z)}>
+      ${st === 'main' && html`<span class="pz-tok" aria-hidden="true">${ini(p)}${p.flex === false ? html`<${Icon} name="lock" size=${10} />` : ''}</span>`}
+      ${(st !== 'main' || z === 'LM') && html`<span class="pz-code" aria-hidden="true">${ZONE_INFO[z].code}</span>`}
+      ${st !== 'none' && z !== 'LM' && html`<small class="pz-st" aria-hidden="true">${say(z, st)}</small>`}
+      ${st === 'pref' && html`<span class="pz-ck" aria-hidden="true"><${Icon} name="check" size=${10} /></span>`}
     </button>`;
   };
-  return html`<div class="pf">
-    <div class="pf-field">${LINES.map(([k, name]) => zone(k, name))}${zone('K', 'Keeper')}</div>
-    <div class="pf-key"><span><i class="pr"></i>1× tik: staat er graag</span><span><i class="mn"></i>2×: beste plek</span><span><i></i>3×: leeg</span></div>
+  return html`<div class="pf pz-wrap">
+    <div class="pz-field">
+      <svg class="pz-lines" viewBox="0 0 300 372" preserveAspectRatio="none" aria-hidden="true">
+        <g class="pz-cut"><rect x="6" y="6" width="288" height="360" rx="16" /><path d="M6 140 H294" /><path d="M58 6 A66 66 0 0 0 124 72 H176 A66 66 0 0 0 242 6" /><path class="dash" d="M40 6 A84 84 0 0 0 124 90 H176 A84 84 0 0 0 260 6" /><path d="M58 366 A66 66 0 0 1 124 300 H176 A66 66 0 0 1 242 366" /><path class="dash" d="M40 366 A84 84 0 0 1 124 282 H176 A84 84 0 0 1 260 366" /></g>
+        <g class="pz-ln"><rect x="6" y="6" width="288" height="360" rx="16" /><path d="M6 140 H294" /><path d="M58 6 A66 66 0 0 0 124 72 H176 A66 66 0 0 0 242 6" /><path class="dash" d="M40 6 A84 84 0 0 0 124 90 H176 A84 84 0 0 0 260 6" /><path d="M58 366 A66 66 0 0 1 124 300 H176 A66 66 0 0 1 242 366" /><path class="dash" d="M40 366 A84 84 0 0 1 124 282 H176 A84 84 0 0 1 260 366" /></g>
+      </svg>
+      <div class="pz-grid">${GRID.map(zone)}</div>
+      ${zone('LM')}${zone('K')}
+    </div>
+    <div class="pf-key"><span><i class="pr"></i>1× tik: graag</span><span><i class="mn"></i>2×: beste plek</span><span><i></i>3×: leeg</span><span class="pz-up">↑ speelrichting</span></div>
   </div>`;
 }
 
@@ -432,8 +424,8 @@ function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
       <${LevelBars} value=${p.kracht} onChange=${(v) => set('kracht', v)} />
     </section>
     <section class="card pe-card">
-      <span class="pe-h">Posities<small>Tik op het veld waar ${p.nick || 'hij'} graag staat; nog eens tikken is zijn beste plek</small></span>
-      <${PosField} p=${p} onTap=${(k) => setP((q) => nextPos(q, k))} />
+      <span class="pe-h">Posities<small>Tik de vakken waar ${p.nick || 'hij'} graag staat; nog eens tikken is zijn beste plek</small></span>
+      <${PosField} p=${p} onTap=${(z) => setP((q) => nextZone(q, z))} />
       <${Reveal} open=${!!main}><div class="pe-row">
         <span class="pe-rt"><b>Altijd op deze plek</b><small>${main && p.flex === false ? (main === 'K' ? 'Wordt bij het klaarzetten als keeper voorgesteld.' : 'Staat altijd ' + POS_NAMES[main].toLowerCase() + '.') : main ? 'Uit: krijgt voorrang op ' + POS_NAMES[main].toLowerCase() + ', maar de app mag schuiven voor de balans.' : ''}</small></span>
         <${Switch} label="Altijd op deze plek" on=${p.flex === false} onChange=${(v) => set('flex', !v)} />

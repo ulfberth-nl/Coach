@@ -3,6 +3,7 @@ import { naturalMoments, project, candidates as ownCands, decideLineup, fitOf, i
 import { planRest, planPinned, planOwn, stateAt, advise, breakLineup, initialState, LINES, lineStatus, isDisabled, placeIn, FIT_W, assignLines } from './planner.js';
 import { uid } from './store.js';
 import { splitPloegen, ploegShape, validPloegen, balancedStart } from './ploegen.js';
+import { sideFit, slotSide, hasSides } from './zones.js';
 
 export const periodLen = (team) => team.periodMin * 60;
 // Opstelling van deze wedstrijd (de coach kan hem per wedstrijd veranderen door te slepen); anders die van het team.
@@ -20,7 +21,11 @@ export const matchEnd = (team) => team.periods * periodLen(team);
 
 export function playersMap(team) {
   const map = {};
-  for (const p of team.players) map[p.id] = { kracht: p.kracht, prefs: p.prefs || [], main: p.main || null, flex: p.flex !== false, nick: p.nick || p.name, name: p.name };
+  for (const p of team.players) {
+    map[p.id] = { kracht: p.kracht, prefs: p.prefs || [], main: p.main || null, flex: p.flex !== false, nick: p.nick || p.name, name: p.name };
+    // vakken (v0.47.16): alleen als de coach ze echt aantikte, anders telt de kant niet mee
+    if (p.zmain !== undefined || Array.isArray(p.zprefs)) { map[p.id].zmain = p.zmain || null; map[p.id].zprefs = p.zprefs || []; }
+  }
   return map;
 }
 
@@ -70,9 +75,40 @@ export function makeSlots(pos, lines, players) {
     for (let d = 1; seq.length < n; d++) { if (mid + d < n) seq.push(mid + d); if (mid - d >= 0 && seq.length < n) seq.push(mid - d); }
     const order = [];
     ids.forEach((id, i) => { if (i < n) order[seq[i]] = id; });
-    for (let i = 0; i < n; i++) slots[l + i] = order[i] || null;
+    const best = sidedOrder(order, l, n, players);
+    for (let i = 0; i < n; i++) slots[l + i] = best[i] || null;
   }
   return slots;
+}
+
+// Kant binnen de linie (v0.47.16): wie een kant aantikte, staat daar als het kan. Zonder voorkeuren blijft de oude
+// volgorde (de sterkste in het midden). Bij gelijke kantkeuze wint de oude volgorde.
+function sidedOrder(order, l, n, players) {
+  const ids = order.filter(Boolean);
+  if (!ids.some((id) => hasSides(players[id], l))) return order;
+  const home = {};
+  order.forEach((id, i) => { if (id) home[id] = i; });
+  const score = (arr) => arr.reduce((a, id, i) => a + (id ? sideFit(players[id], l, slotSide(i, n)) * 100 - Math.abs(i - home[id]) : 0), 0);
+  if (n > 6) {
+    // grote linie: per speler met voorkeur de beste vrije plek (zelden; 11-tal heeft hooguit 4 naast elkaar)
+    const out = order.slice();
+    for (const id of ids) {
+      if (!hasSides(players[id], l)) continue;
+      const cur = out.indexOf(id);
+      let bi = cur, bs = score(out);
+      for (let j = 0; j < n; j++) { if (j === cur) continue; const t = out.slice(); t[cur] = t[j]; t[j] = id; const sc = score(t); if (sc > bs) { bs = sc; bi = j; } }
+      if (bi !== cur) { const o = out[bi]; out[bi] = id; out[cur] = o; }
+    }
+    return out;
+  }
+  let best = order, bs = score(order);
+  const slots = Array.from({ length: n }, (_, i) => order[i] || null);
+  const perm = (a, k) => {
+    if (k === a.length) { const sc = score(a); if (sc > bs) { bs = sc; best = a.slice(); } return; }
+    for (let j = k; j < a.length; j++) { [a[k], a[j]] = [a[j], a[k]]; perm(a, k + 1); [a[k], a[j]] = [a[j], a[k]]; }
+  };
+  perm(slots, 0);
+  return best;
 }
 
 export function slotOf(slots, id) {
@@ -542,7 +578,7 @@ export function pinMoment(match, team, t, pairs, after = 'terug', moves) {
   const mv = (moves !== undefined ? moves : (had && had.moves) || []).map((x) => (x.to ? { a: x.a, to: x.to } : { a: x.a, b: x.b }));
   const list = (match.pins || []).filter((p) => p.t !== t);
   if (match.fixed && match.fixed.t === t) match.fixed = null;
-  list.push({ t, pairs: pairs.map((p) => ({ out: p.out, in: p.in, ...(p.shift ? { shift: { id: p.shift.id, to: p.shift.to } } : {}) })), after, ...(mv.length ? { moves: mv } : {}) });
+  list.push({ t, pairs: pairs.map((p) => ({ out: p.out, in: p.in, ...(p.shift ? { shift: { id: p.shift.id, to: p.shift.to, ...(p.shift.side ? { side: true } : {}) } } : {}) })), after, ...(mv.length ? { moves: mv } : {}) });
   match.pins = list.sort((a, b) => a.t - b.t);
   match.firstAt = null;
   replan(match, team);
@@ -636,6 +672,7 @@ export function replan(match, team, ms = Date.now()) {
       if (r2.ok && swapsOf(r2) < swapsOf(r)) r = { ...r2, relaxed: true };
     }
   }
+  if (!ctx.ploegen) sideShifts(r.steps, d.state.slots, ctx.players || playersMap(team), linesOf(match, team));
   match.plan = {
     at: anchor,
     stand,
@@ -650,6 +687,39 @@ export function replan(match, team, ms = Date.now()) {
     finalTurns: r.final.turns
   };
   return match;
+}
+
+// Kant bij een wissel (v0.47.16, Raymond: links/centraal/rechts 'ook meetellen'): wie erin komt neemt de plek van
+// wie eruit gaat. Wil hij liever de andere kant van die linie en staat daar een speler die geen voorkeur heeft
+// voor zijn eigen kant, dan wisselen die twee van plek (een schuif binnen de linie, als 'shift' in de stap zodat
+// het verhaal, het veld en de uitvoering hetzelfde zeggen). Niet bij vastgezette wissels.
+export function sideShifts(steps, slots0, players, lines0) {
+  if (!slots0 || !steps || !steps.length) return steps;
+  let slots = { ...slots0 }, lines = { ...lines0 };
+  for (let k = 0; k < steps.length; k++) {
+    const s = steps[k];
+    if (s.type === 'lineup') { if (s.lines) lines = { ...s.lines }; slots = s.slots ? { ...s.slots } : makeSlots(s.pos, lines, players); continue; }
+    if (s.type !== 'swap') continue;
+    const outSlot = slotOf(slots, s.out);
+    if (!s.shift && !s.pinned && outSlot && hasSides(players[s.in], outSlot[0])) {
+      const l = outSlot[0], n = lines[l] || 0, here = slotSide(+outSlot.slice(1), n);
+      const busy = new Set();
+      for (const x of steps) if (x.type === 'swap' && x.t === s.t) { busy.add(x.in); busy.add(x.out); if (x.shift) busy.add(x.shift.id); }
+      let best = null, gain = 0;
+      for (let i = 0; i < n; i++) {
+        const key = l + i, x = slots[key];
+        if (!x || key === outSlot || busy.has(x)) continue;
+        const there = slotSide(i, n);
+        if (there === here) continue;
+        const g = sideFit(players[s.in], l, there) - sideFit(players[s.in], l, here);
+        // de ander mag er niet op achteruit
+        if (g >= 2 && sideFit(players[x], l, here) >= sideFit(players[x], l, there) && g > gain) { gain = g; best = x; }
+      }
+      if (best) s.shift = { id: best, to: l, side: true };
+    }
+    slots = slotSwap(slots, s.out, s.in, s.shift);
+  }
+  return steps;
 }
 
 // ---------- eigen plan (de coach plant zelf, advies alleen op verzoek) ----------
@@ -1066,7 +1136,9 @@ export function doSwapGroup(match, team, pairs) {
   const g = uid();
   for (const pr of pairs) {
     if (!(pr.out in pos)) continue;
-    const placed = placeIn(pos, pr.out, pr.in, players, stand);
+    let placed = placeIn(pos, pr.out, pr.in, players, stand);
+    // de schuif binnen de linie uit het plan (kant, v0.47.16) blijft staan
+    if (!placed.shift && pr.shift && pr.shift.id in pos && pos[pr.shift.id] === pos[pr.out] && pr.shift.id !== pr.out) placed = { ...placed, shift: { id: pr.shift.id, to: pos[pr.out], side: true } };
     const line = placed.shift ? pos[placed.shift.id] : pos[pr.out];
     match.events.push({ id: uid(), type: 'swap', t: T, out: pr.out, in: pr.in, line, shift: placed.shift || null, g });
     pos = placed.pos;
@@ -2062,7 +2134,14 @@ export function reslot(prevSlots, pos, lines, players) {
   for (const k in prevSlots) { const id = prevSlots[k]; if (id && pos[id] === k[0] && k in slots) { slots[k] = id; placed.add(id); } }
   for (const id in pos) {
     if (placed.has(id)) continue;
-    const k = Object.keys(slots).find((x) => x[0] === pos[id] && !slots[x]);
+    const free = Object.keys(slots).filter((x) => x[0] === pos[id] && !slots[x]);
+    // nieuw in deze linie: liefst op zijn kant (v0.47.16), anders de eerste vrije plek zoals altijd
+    let k = free[0];
+    const p = players && players[id];
+    if (p && free.length > 1 && hasSides(p, pos[id])) {
+      let bs = -1;
+      for (const x of free) { const sc = sideFit(p, x[0], slotSide(+x.slice(1), lines[x[0]] || 0)); if (sc > bs) { bs = sc; k = x; } }
+    }
     if (k) slots[k] = id;
   }
   return slots;
