@@ -1,11 +1,12 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam, hashPin, uid } from '../store.js';
-import { Icon, Sheet, Confirm, Switch, Seg, Reveal, toast, POS_COLORS, POS_NAMES, KRACHT_BG } from '../ui.js';
+import { Icon, Sheet, Confirm, Switch, Reveal, toast, POS_COLORS, POS_NAMES } from '../ui.js';
+import * as M from '../match.js';
+import { seasonOf, todayISO } from '../season.js';
 import { haptic } from '../motion.js';
 import { KEY_KRACHT } from '../planner.js';
 import { GuestForm } from '../guests.js';
 
-const STRENGTHS = ['Snel', 'Overzicht', 'Techniek', 'Inzet', 'Verdedigen', 'Passen', 'Scoren', 'Samenspel', 'Leiderschap', 'Vrolijk'];
 let unlockedUntil = 0;
 // tot wanneer het spelersdeel open staat (voor de status op de Team-pagina)
 export const pinOpenUntil = () => unlockedUntil;
@@ -150,48 +151,42 @@ export function Spelers({ state, sub = null }) {
   const active = team.players.filter((p) => p.active !== false);
   const archived = team.players.filter((p) => p.active === false && !p.guest);
   const guests = team.players.filter((p) => p.guest && p.saved);
-  const posBadges = (p) => (p.prefs || []).map((k, i) => html`<span class="badge" key=${k} style=${`background:${POS_COLORS[k]};color:#fff;padding:2px 8px;${i ? 'opacity:.75' : `box-shadow:0 0 0 2px var(--card),0 0 0 3px ${POS_COLORS[k]}`}`}>${POS_NAMES[k]}</span>`);
-  const grow = (p) => html`<button type="button" class="choice" key=${p.id} onClick=${() => setGEdit(p)}>
-    <span class="col grow" style="gap:4px;min-width:0"><span style="font-weight:800">${p.nick || p.name} <span class="ginv">invaller</span></span>
-      <span class="row" style="gap:4px;flex-wrap:wrap">${(p.prefs || []).length ? posBadges(p) : html`<span class="small">Kan overal staan</span>`}</span></span>
-    <${Icon} name="chev" size=${18} /></button>`;
+  const grow = (p) => html`<button type="button" class="sp-row" key=${p.id} onClick=${() => setGEdit(p)}>
+    <${Avatar} p=${p} />
+    <span class="sp-tx"><b>${p.nick || p.name} <span class="ginv">invaller</span></b><small>${posLine(p) || 'Kan overal staan'}</small></span>
+    <span class="sp-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span></button>`;
   // weghalen: speelde hij al mee, dan blijft zijn naam bij die wedstrijden staan (alleen uit de lijst)
   const dropGuest = (p) => {
     update((d) => { const t = activeTeam(d); const used = d.matches.some((m) => m.present.indexOf(p.id) !== -1); t.players = used ? t.players.map((x) => (x.id === p.id ? { ...x, saved: false } : x)) : t.players.filter((x) => x.id !== p.id); });
     setGEdit(null);
     toast((p.nick || p.name) + ' staat niet meer bij je invallers');
   };
-  const row = (p) => html`<button type="button" class="choice" key=${p.id} onClick=${() => setEdit({ ...p })}>
-    <span class="col grow" style="gap:4px;min-width:0">
-      <span class="between"><span style="font-weight:800">${p.nick || p.name}${p.review && p.active !== false ? html` <span class="revtag">nakijken</span>` : ''}</span><span class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name !== p.nick ? p.name : ''}</span></span>
-      <span class="row" style="gap:8px">
-        <span class="minibar" style=${`background:linear-gradient(90deg, transparent ${p.kracht}%, var(--line) ${p.kracht}%), ${KRACHT_BG}`}></span>
-        <span class="row" style="gap:4px;flex-wrap:wrap">
-          <span class=${'badge lvbadge' + (p.kracht >= KEY_KRACHT ? ' keybadge' : '')}>${KR_LEVELS[levelOf(p.kracht)][0]}</span>
-          ${p.main && html`<span class="badge" style=${`background:${POS_COLORS[p.main]};color:#fff;padding:2px 8px;box-shadow:0 0 0 2px var(--card),0 0 0 3px ${POS_COLORS[p.main]}`}>${POS_NAMES[p.main]}${p.flex === false ? ' · vast' : ''}</span>`}
-          ${(p.prefs || []).filter((k) => k !== p.main).map((k) => html`<span class="badge" style=${`background:${POS_COLORS[k]};color:#fff;padding:2px 8px;opacity:.75`}>${POS_NAMES[k]}</span>`)}
-        </span>
-      </span>
-    </span>
-    <${Icon} name="chev" size=${18} />
+  const row = (p) => html`<button type="button" class="sp-row" key=${p.id} onClick=${() => setEdit({ ...p })}>
+    <${Avatar} p=${p} />
+    <span class="sp-tx"><b>${p.nick || p.name}${p.review && p.active !== false ? html` <span class="revtag">nakijken</span>` : ''}</b>
+      <small>${KR_LEVELS[levelOf(p.kracht)][0]}${posLine(p) ? ' · ' + posLine(p) : ''}</small></span>
+    <${LevelMeter} kracht=${p.kracht} />
+    <span class="sp-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
   </button>`;
 
-  return html`<main class="screen">
+  return html`<main class="screen sp-screen">
     <div class="topbar">
       ${back}
       <span class="h2">Spelers en beoordeling</span>
-      <button type="button" class="link" onClick=${() => { unlockedUntil = 0; force((x) => x + 1); }}>Vergrendel</button>
+      <button type="button" class="link sp-lock" onClick=${() => { unlockedUntil = 0; force((x) => x + 1); }}><${Icon} name="lock" size=${16} />Vergrendel</button>
     </div>
     <span class="small">Alleen voor coaches. Speelkracht en voorkeur zie je nergens anders in de app; ze sturen alleen de wisselberekening.</span>
     ${active.some((p) => p.review) && html`<div class="revnote"><b>Nieuw seizoen: kijk kracht en rollen even na</b><span>Kinderen groeien in een jaar. Open een speler, pas aan wat niet meer klopt en sluit; dan verdwijnt <i>nakijken</i>.</span></div>`}
-    <section class="card" style="gap:8px">
+    ${active.length > 1 && html`<${TeamCharts} players=${active} />`}
+    <section class="card sp-list">
       ${active.map(row)}
-      ${!active.length && html`<p class="sub" style="margin:0">Nog geen spelers.</p>`}
-      <button type="button" class="btn soft block" onClick=${() => setEdit({ id: null, name: '', nick: '', kracht: 50, main: null, flex: true, prefs: [], strengths: [], active: true })}><${Icon} name="plus" size=${18} /> Speler toevoegen</button>
+      ${!active.length && html`<p class="sub sp-empty">Nog geen spelers.</p>`}
+      <button type="button" class="sp-row sp-add" onClick=${() => setEdit({ id: null, name: '', nick: '', kracht: 50, main: null, flex: true, prefs: [], strengths: [], active: true })}>
+        <span class="sp-av add" aria-hidden="true"><${Icon} name="plus" size=${18} /></span><span class="sp-tx"><b>Speler toevoegen</b></span></button>
     </section>
-    ${guests.length > 0 && html`<section class="card" style="gap:8px"><span class="label">Invallers</span>${guests.map(grow)}
-      <span class="small">Bewaard om snel toe te voegen bij Wie is er. Ze rekenen met de gemiddelde kracht van je team en tellen niet mee in je seizoenscijfers.</span></section>`}
-    ${archived.length > 0 && html`<section class="card" style="gap:8px"><span class="label">Niet meer in de selectie</span>${archived.map(row)}</section>`}
+    ${guests.length > 0 && html`<section class="card sp-list"><span class="sp-h">Invallers</span>${guests.map(grow)}
+      <span class="small sp-note">Bewaard om snel toe te voegen bij Wie is er. Ze rekenen met de gemiddelde kracht van je team en tellen niet mee in je seizoenscijfers.</span></section>`}
+    ${archived.length > 0 && html`<section class="card sp-list"><span class="sp-h">Niet meer in de selectie</span>${archived.map(row)}</section>`}
     ${gEdit && html`<${Sheet} onClose=${() => setGEdit(null)} label="Invaller">
       <span class="h2" style="font-size:22px">Invaller</span>
       <${GuestForm} team=${team} initial=${gEdit} showSave=${false} submitLabel="Bewaren" onCancel=${() => setGEdit(null)}
@@ -200,7 +195,7 @@ export function Spelers({ state, sub = null }) {
     </${Sheet}>`}
     <button type="button" class="link" style="align-self:center" onClick=${() => setStage({ change: true })}>Pincode wijzigen</button>
 
-    ${edit && html`<${PlayerEditor} player=${edit} onClose=${() => { const id = edit.id; if (id && edit.review) update((d) => { const q = activeTeam(d).players.find((x) => x.id === id); if (q) delete q.review; }); setEdit(null); }}
+    ${edit && html`<${PlayerEditor} player=${edit} stats=${statsFor(state, team, edit.id)} onClose=${() => { const id = edit.id; if (id && edit.review) update((d) => { const q = activeTeam(d).players.find((x) => x.id === id); if (q) delete q.review; }); setEdit(null); }}
       onSave=${(p, auto) => {
         let prev = null;
         update((d) => {
@@ -238,56 +233,95 @@ export const KR_LEVELS = [
 ];
 const levelOf = (kracht) => Math.max(0, Math.min(8, Math.round(kracht / 12.5)));
 const KR_KEY = Math.round(KEY_KRACHT / 12.5);
-function KrachtSlider({ value, onChange }) {
-  const idx = Math.max(0, Math.min(8, Math.round(value / 12.5)));
-  const root = useRef(null);
-  const inner = useRef(null);
+// ---------- v0.47.13: spelers opnieuw (Raymond: 'maak de spelersinstellingen top, met gave grafieken die je kan slepen
+// en een moderne interface voor de voorkeursposities en dominante positie') ----------
+// Wat er staat is wat de wisselberekening gebruikt: speelkracht (9 niveaus), beste plek (dominante rol, met 'vast'),
+// waar hij ook graag staat, en of hij graag keept. 'Sterke kanten' rekende nergens mee: die staan niet meer in beeld
+// (wat er was blijft bewaard). Nieuw: wat hij dit seizoen echt speelde, als spiegel voor je instellingen.
+const LINES = [['V', 'Voor'], ['M', 'Midden'], ['A', 'Achter']];
+const ini = (p) => ((p.nick || p.name || '?').trim().charAt(0) || '?').toUpperCase();
+function Avatar({ p, big = false }) {
+  return html`<span class=${'sp-av' + (big ? ' big' : '') + (p.main ? ' has' : '')} style=${p.main ? `--c:${POS_COLORS[p.main]}` : ''} aria-hidden="true">${ini(p)}</span>`;
+}
+// 'Midden (vast) · ook achter'
+function posLine(p) {
+  const also = (p.prefs || []).filter((k) => k !== p.main && k !== 'K').map((k) => POS_NAMES[k].toLowerCase());
+  const k = (p.prefs || []).indexOf('K') !== -1 && p.main !== 'K';
+  return [p.main ? POS_NAMES[p.main] + (p.flex === false ? ' (vast)' : '') : '', also.length ? (p.main ? 'ook ' : '') + also.join(', ') : '', k ? 'wil keepen' : ''].filter(Boolean).join(' · ');
+}
+// klein niveaumetertje in de lijst: 9 streepjes die oplopen
+function LevelMeter({ kracht }) {
+  const lv = levelOf(kracht);
+  return html`<span class=${'lvm' + (lv >= KR_KEY ? ' key' : '')} aria-hidden="true">${Array.from({ length: 9 }, (_, i) => html`<i class=${i <= lv ? 'on' : ''} style=${`--h:${30 + i * 8.75}%`}></i>`)}</span>`;
+}
+// overzicht van de selectie: hoe de kracht verdeeld is, en wie waar wil staan (zie je gaten?)
+function TeamCharts({ players }) {
+  const lv = Array.from({ length: 9 }, () => 0);
+  for (const p of players) lv[levelOf(p.kracht)] += 1;
+  const top = Math.max(1, ...lv);
+  const rows = [['K', 'Keeper'], ['A', 'Achter'], ['M', 'Midden'], ['V', 'Voor']].map(([k, label]) => ({
+    k, label,
+    main: players.filter((p) => p.main === k).length,
+    also: players.filter((p) => p.main !== k && (p.prefs || []).indexOf(k) !== -1).length
+  }));
+  const n = players.length;
+  return html`<section class="card sp-team">
+    <div class="sp-ch">
+      <span class="sp-h">Speelkracht</span>
+      <div class="sp-hist" role="img" aria-label=${'Speelkracht: ' + lv.map((c, i) => c ? `${c}× ${KR_LEVELS[i][0]}` : '').filter(Boolean).join(', ')}>
+        ${lv.map((c, i) => html`<span class=${'sp-col' + (i >= KR_KEY ? ' key' : '')} key=${i}><i style=${`height:${c ? 14 + (c / top) * 86 : 0}%`}></i>${c ? html`<b>${c}</b>` : ''}</span>`)}
+      </div>
+      <div class="sp-axis"><span>Beginner</span><span>Draagt het team</span></div>
+    </div>
+    <div class="sp-ch">
+      <span class="sp-h">Posities</span>
+      ${rows.map((r) => html`<div class="sp-pos" key=${r.k}>
+        <span class="sp-pl">${r.label}</span>
+        <span class="sp-pb"><i class="m" style=${`width:${(r.main / n) * 100}%;--c:${POS_COLORS[r.k]}`}></i><i class="o" style=${`width:${(r.also / n) * 100}%;--c:${POS_COLORS[r.k]}`}></i></span>
+        <span class="sp-pn num">${r.main}${r.also ? html`<small>+${r.also}</small>` : ''}</span>
+      </div>`)}
+      <div class="sp-legend"><span><i class="m"></i>beste plek</span><span><i class="o"></i>staat er ook graag</span></div>
+    </div>
+  </section>`;
+}
+// wat een speler dit seizoen speelde (alleen afgelopen wedstrijden van dit team)
+function statsFor(state, team, id) {
+  if (!id) return null;
+  const season = seasonOf(todayISO());
+  const ms = state.matches.filter((m) => m.teamId === team.id && m.finished && (m.season || seasonOf(m.date)) === season && (m.present || []).indexOf(id) !== -1);
+  if (!ms.length) return null;
+  const st = { matches: ms.length, sec: 0, goals: 0, keeper: 0, lt: { A: 0, M: 0, V: 0, K: 0 } };
+  for (const m of ms) {
+    const s = M.summary(m, team);
+    st.sec += s.state.played[id] || 0;
+    st.goals += s.goals[id] || 0;
+    if (m.keeperId === id) st.keeper += 1;
+    if (s.lineTime[id]) for (const k of ['A', 'M', 'V', 'K']) st.lt[k] += s.lineTime[id][k] || 0;
+  }
+  return st;
+}
+
+// Speelkracht als oplopende staafjes: tik of sleep over de staafjes; het woord staat erboven, de omschrijving eronder.
+function LevelBars({ value, onChange }) {
+  const idx = levelOf(value);
+  const box = useRef(null);
   const st = useRef(null);
-  const lastK = useRef(idx);
   const cb = useRef(onChange);
   cb.current = onChange;
-  const [drag, setDrag] = useState(false);
-  const [shownK, setShownK] = useState(null);
-  const [tip, setTip] = useState(0);
-  const tipRef = useRef(null);
-  // positie en golf rechtstreeks op de schuif (elk beeldje, zonder opnieuw te tekenen)
-  const paint = (p, wave) => {
-    const el = root.current;
-    if (!el) return;
-    el.style.setProperty('--p', (p / 8).toFixed(4));
-    el.querySelectorAll('.kr-tick').forEach((t, i) => {
-      const d = i - p;
-      t.style.setProperty('--h', wave ? (1 + 1.5 * Math.exp(-(d * d) / 0.7)).toFixed(3) : '1');
-    });
-  };
-  // buiten het slepen volgt de schuif de waarde
-  useLayoutEffect(() => { if (!st.current || !st.current.on) paint(idx, false); });
-  // het wolkje krijgt de breedte van het label dat er nu staat (veert mee bij een ander niveau)
-  const shownNow = drag && shownK != null ? shownK : idx;
-  useLayoutEffect(() => {
-    const el = tipRef.current;
-    const b = el && el.querySelector('b.on');
-    if (b) el.style.width = Math.ceil(b.offsetWidth + 26) + 'px';
-  }, [shownNow]);
-  useEffect(() => {
-    // lettertype later geladen: breedte opnieuw meten
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const el = tipRef.current; const b = el && el.querySelector('b.on'); if (b) el.style.width = Math.ceil(b.offsetWidth + 26) + 'px'; });
-  }, []);
+  const [live, setLive] = useState(null);
+  const shown = live != null ? live : idx;
   // iPhone: tijdens slepen nooit de pagina laten meeschuiven
   useEffect(() => {
-    const el = root.current;
+    const el = box.current;
     const block = (e) => { if (st.current && st.current.on) e.preventDefault(); };
     el.addEventListener('touchmove', block, { passive: false });
     return () => el.removeEventListener('touchmove', block);
   }, []);
-  const pick = (k) => { if (k !== lastK.current) { lastK.current = k; cb.current(k * 12.5); haptic('select'); } };
+  const at = (x) => { const r = box.current.getBoundingClientRect(); return Math.max(0, Math.min(8, Math.floor(((x - r.left) / Math.max(1, r.width)) * 9))); };
+  const set = (k) => { if (k !== (st.current ? st.current.k : idx)) haptic('select'); if (st.current) st.current.k = k; setLive(k); };
   const down = (e) => {
     if (e.button > 0) return;
-    lastK.current = idx;
-    // maten één keer vastleggen; daarna telt alleen hoe ver de vinger schuift
-    const r = inner.current.getBoundingClientRect();
-    const w = Math.max(1, r.width);
-    st.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, w, start: Math.max(0, Math.min(8, ((e.clientX - r.left) / w) * 8)), raf: 0, p: 0, k: idx };
+    st.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, k: idx };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* oud toestel */ }
   };
   const move = (e) => {
@@ -298,22 +332,16 @@ function KrachtSlider({ value, onChange }) {
       if (dx < 4 && dy < 4) return;
       if (dy > dx) { st.current = null; return; }
       s.on = true;
-      setDrag(true);
     }
-    s.p = Math.max(0, Math.min(8, s.start + ((e.clientX - s.x) / s.w) * 8));
-    const k = Math.round(s.p);
-    if (k !== s.k) { s.k = k; setShownK(k); pick(k); }
-    if (!s.raf) s.raf = requestAnimationFrame(() => { s.raf = 0; if (st.current === s) paint(s.p, true); });
+    set(at(e.clientX));
   };
-  const end = (tapAt) => {
+  const up = (e) => {
     const s = st.current;
     st.current = null;
     if (!s) return;
-    if (s.raf) cancelAnimationFrame(s.raf);
-    if (!s.on && tapAt) { pick(Math.round(s.start)); setTip((t) => t + 1); }
-    setDrag(false);
-    setShownK(null);
-    paint(lastK.current, false);
+    const k = s.on ? s.k : at(e.clientX);
+    setLive(null);
+    if (k !== idx) { cb.current(k * 12.5); if (!s.on) haptic('select'); }
   };
   const key = (e) => {
     const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
@@ -321,97 +349,154 @@ function KrachtSlider({ value, onChange }) {
     if (k == null) return;
     e.preventDefault();
     k = Math.max(0, Math.min(8, k));
-    if (k !== idx) { lastK.current = k; cb.current(k * 12.5); setTip((t) => t + 1); }
+    if (k !== idx) cb.current(k * 12.5);
   };
-  const shown = shownNow;
-  const where = (i) => (i < shown ? 'b' : i > shown ? 'a' : 'on');
-  return html`<div class=${'krw' + (shown >= KR_KEY ? ' key' : '') + (drag ? ' dragging' : '')}>
-    <div ref=${root} class=${'kr' + (drag ? ' dragging' : '') + (shown >= KR_KEY ? ' key' : '') + (tip ? ' t' + (tip % 2) : '')}
-      role="slider" tabindex="0" aria-label="Speelkracht" aria-valuemin="1" aria-valuemax="9" aria-valuenow=${idx + 1} aria-valuetext=${KR_LEVELS[idx][0]}
-      onPointerDown=${down} onPointerMove=${move} onPointerUp=${() => end(true)} onPointerCancel=${() => end(false)} onKeyDown=${key}>
-      <span class="kr-rail" style=${'background:' + KRACHT_BG}><span class="kr-cover"></span></span>
-      <span class="kr-inner" ref=${inner}>
-        ${Array.from({ length: 9 }, (_, i) => html`<i class=${'kr-tick' + (i <= shown ? ' on' : '') + (i >= KR_KEY ? ' k' : '')} style=${`left:${(i / 8) * 100}%`}></i>`)}
-        <span class="kr-car"><span class="kr-thumb"></span>
-          <span class="kr-tip" ref=${tipRef} aria-hidden="true">${KR_LEVELS.map(([l], i) => html`<b class=${where(i)}>${l}</b>`)}</span>
-        </span>
-      </span>
+  return html`<div class=${'lvb' + (shown >= KR_KEY ? ' key' : '') + (live != null ? ' drag' : '')}>
+    <div class="lvb-top"><b>${KR_LEVELS[shown][0]}</b><span class="num">${shown + 1}/9</span></div>
+    <div ref=${box} class="lvb-bars" role="slider" tabindex="0" aria-label="Speelkracht" aria-valuemin="1" aria-valuemax="9" aria-valuenow=${idx + 1} aria-valuetext=${KR_LEVELS[idx][0]}
+      onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${() => { st.current = null; setLive(null); }} onKeyDown=${key}>
+      ${Array.from({ length: 9 }, (_, i) => html`<span class=${'lvb-b' + (i <= shown ? ' on' : '') + (i === shown ? ' cur' : '') + (i >= KR_KEY ? ' k' : '')} key=${i}><i style=${`height:${22 + i * 9.75}%`}></i></span>`)}
     </div>
-    <div class="kr-desc" aria-live="polite">
-      ${KR_LEVELS.map(([, d], i) => html`<p class=${where(i)} aria-hidden=${i === shown ? undefined : 'true'}>${d}</p>`)}
-    </div>
+    <p class="lvb-desc" aria-live="polite">${KR_LEVELS[shown][1]}</p>
   </div>`;
 }
 
-function PlayerEditor({ player, onClose, onSave, onDelete }) {
+// Positiekaart: een stukje veld met voor, midden, achter en het doel. Sleep de speler naar zijn beste plek
+// (dominante rol), tik de vakken waar hij ook graag staat. Naar het bankje = geen vaste plek. Tik het doel = wil graag keepen.
+function PosField({ p, onMain, onTogglePref }) {
+  const ref = useRef(null);
+  const tok = useRef(null);
+  const st = useRef(null);
+  const [over, setOver] = useState(null);
+  const prefs = p.prefs || [];
+  // iPhone: tijdens slepen nooit de pagina laten meeschuiven
+  useEffect(() => {
+    const el = ref.current;
+    const block = (e) => { if (st.current && st.current.on) e.preventDefault(); };
+    el.addEventListener('touchmove', block, { passive: false });
+    return () => el.removeEventListener('touchmove', block);
+  }, []);
+  const zoneAt = (x, y) => {
+    const t = tok.current;
+    if (t) t.style.pointerEvents = 'none';
+    const el = document.elementFromPoint(x, y);
+    if (t) t.style.pointerEvents = '';
+    const z = el && el.closest && el.closest('[data-zone]');
+    return z ? z.dataset.zone : null;
+  };
+  const down = (e) => {
+    if (e.button > 0) return;
+    e.stopPropagation();
+    st.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, z: null };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* oud toestel */ }
+  };
+  const move = (e) => {
+    const s = st.current;
+    if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) { if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return; s.on = true; tok.current.classList.add('drag'); }
+    tok.current.style.translate = `${dx}px ${dy}px`;
+    const z = zoneAt(e.clientX, e.clientY);
+    if (z !== s.z) { s.z = z; setOver(z); if (z != null) haptic('select'); }
+  };
+  const up = () => {
+    const s = st.current;
+    st.current = null;
+    const t = tok.current;
+    if (!s || !t) return;
+    t.classList.remove('drag');
+    setOver(null);
+    if (!s.on) { t.style.translate = ''; return; }
+    // het fiche veert vanaf waar je losliet naar zijn nieuwe plek
+    const from = t.getBoundingClientRect();
+    t.style.translate = '';
+    const z = s.z;
+    const next = z == null ? (p.main || null) : z === 'bank' ? null : z;
+    if (next !== (p.main || null)) onMain(next);
+    requestAnimationFrame(() => {
+      const to = t.getBoundingClientRect();
+      try { t.animate([{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.3,1.35,.5,1)' }); } catch (x) { /* oud toestel */ }
+    });
+  };
+  // no-hx: geen onzichtbare iPhone-tikschakelaar over de vakken, die zou het slepen van het fiche onderscheppen
+  const zoneCls = (k) => 'pf-z no-hx ' + k.toLowerCase() + (p.main === k ? ' main' : prefs.indexOf(k) !== -1 ? ' pref' : '') + (over === k ? ' over' : '');
+  const state = (k) => (p.main === k ? (p.flex === false ? 'altijd hier' : 'beste plek') : prefs.indexOf(k) !== -1 ? (k === 'K' ? 'wil graag keepen' : 'staat hier ook graag') : (k === 'K' ? 'tik als hij graag keept' : 'tik als hij hier graag staat'));
+  const token = html`<span ref=${tok} class="pf-tok" style=${p.main ? `--c:${POS_COLORS[p.main]}` : ''} role="button" tabindex="0" aria-label=${'Sleep ' + (p.nick || p.name || 'de speler') + ' naar zijn beste plek'}
+    onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>${ini(p)}${p.flex === false && p.main ? html`<${Icon} name="lock" size=${11} />` : ''}</span>`;
+  return html`<div class="pf" ref=${ref}>
+    <div class="pf-field">
+      ${LINES.map(([k, label]) => html`<button type="button" key=${k} class=${zoneCls(k)} data-zone=${k} style=${`--c:${POS_COLORS[k]}`} aria-pressed=${prefs.indexOf(k) !== -1 || p.main === k ? 'true' : 'false'} onClick=${() => { if (p.main !== k) { onTogglePref(k); haptic('select'); } }}>
+        <span class="pf-l"><b>${label}</b><small>${state(k)}</small></span>${p.main === k ? token : ''}
+      </button>`)}
+      <button type="button" class=${zoneCls('K')} data-zone="K" style=${`--c:${POS_COLORS.K}`} aria-pressed=${prefs.indexOf('K') !== -1 || p.main === 'K' ? 'true' : 'false'} onClick=${() => { if (p.main !== 'K') { onTogglePref('K'); haptic('select'); } }}>
+        <span class="pf-l"><b>Keeper</b><small>${state('K')}</small></span>${p.main === 'K' ? token : ''}
+      </button>
+    </div>
+    <div class=${'pf-bank' + (over === 'bank' ? ' over' : '')} data-zone="bank">${!p.main ? token : ''}<span>${p.main ? 'Sleep hierheen: geen vaste plek' : 'Geen vaste plek. Sleep hem naar zijn beste plek.'}</span></div>
+  </div>`;
+}
+
+function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
   const [p, setP] = useState(player);
-  const set = (k, v) => setP({ ...p, [k]: v });
-  const toggle = (k, v) => set(k, (p[k] || []).indexOf(v) !== -1 ? p[k].filter((x) => x !== v) : (p[k] || []).concat([v]));
+  const set = (k, v) => setP((q) => ({ ...q, [k]: v }));
   const nickDefault = (p.name || '').trim().split(/\s+/)[0].slice(0, 8);
-  // bij dichtklappen blijft de laatste rol zichtbaar tot het blok weg is
-  const lastMain = useRef(p.main || 'A');
-  if (p.main) lastMain.current = p.main;
-  const main = p.main || lastMain.current;
   const problem = () => (!p.name.trim() ? 'Vul een naam in' : !(p.prefs || []).filter((x) => x !== 'K').length && !(p.main && p.main !== 'K') ? 'Kies minstens één veldpositie' : null);
   const clean = () => ({ ...p, name: p.name.trim(), nick: (p.nick || '').trim().slice(0, 8) || nickDefault });
-  const save = () => {
-    const pr = problem();
-    if (pr) { toast(pr); return; }
-    onSave(clean());
-  };
-  // wegtikken of omlaag vegen: wat je invulde blijft bewaard (met Ongedaan in de melding).
-  // Een lege nieuwe speler verdwijnt gewoon; klopt er nog iets niet, dan blijft het venster staan.
+  // beste plek wijzigen: een plek die ook 'graag' was blijft dat; geen beste plek = de vergrendeling eraf
+  const setMain = (m) => setP((q) => ({ ...q, main: m, flex: m ? q.flex : true }));
+  const togglePref = (k) => setP((q) => { const a = q.prefs || []; return { ...q, prefs: a.indexOf(k) !== -1 ? a.filter((x) => x !== k) : a.concat([k]) }; });
+  // wegtikken, omlaag vegen of Klaar: bewaren (met Ongedaan in de melding). Een lege nieuwe speler verdwijnt gewoon;
+  // klopt er nog iets niet, dan blijft het venster staan met de reden.
   const dirty = JSON.stringify(p) !== JSON.stringify(player);
   const keep = useRef(false);
   const dismiss = () => {
     if (!dirty) return true;
     if (!player.id && !p.name.trim()) return true;
     const pr = problem();
-    if (pr) { toast(pr + ', of tik Annuleren'); return false; }
+    if (pr) { toast(pr); return false; }
     keep.current = true;
     return true;
   };
-  return html`<${Sheet} onClose=${() => (keep.current ? onSave(clean(), true) : onClose())} onDismiss=${dismiss} label="Speler">
-    <span class="h2" style="font-size:20px">${player.id ? 'Speler aanpassen' : 'Nieuwe speler'}</span>
-    <div class="col">
-      <label class="label" for="pname">Volledige naam</label>
-      <input id="pname" class="input" value=${p.name} autocomplete="off" onInput=${(e) => set('name', e.target.value)} />
+  const tot = stats ? stats.lt.A + stats.lt.M + stats.lt.V + stats.lt.K : 0;
+  const main = p.main;
+  return html`<${Sheet} tall done="Klaar" onClose=${() => (keep.current ? onSave(clean(), true) : onClose())} onDismiss=${dismiss} label="Speler">
+    <div class="pe-head"><${Avatar} p=${p} big />
+      <span class="pe-ht"><b>${p.nick || p.name || (player.id ? 'Speler' : 'Nieuwe speler')}</b><small>${KR_LEVELS[levelOf(p.kracht)][0]}${posLine(p) ? ' · ' + posLine(p) : ''}</small></span>
     </div>
-    <div class="col">
-      <div class="between"><label class="label" for="pnick">Bijnaam (in het veld)</label><span class="small">${(p.nick || '').length}/8</span></div>
-      <input id="pnick" class="input" value=${p.nick} maxLength="8" placeholder=${nickDefault} autocomplete="off" onInput=${(e) => set('nick', e.target.value)} />
-    </div>
-    <div class="col">
-      <span class="label">Speelkracht</span>
-      <${KrachtSlider} value=${p.kracht} onChange=${(v) => setP((q) => ({ ...q, kracht: v }))} />
-    </div>
-    <div class="col">
-      <span class="label">Dominante rol</span>
-      <${Seg} label="Dominante rol" value=${p.main || ''} onChange=${(v) => set('main', v || null)} options=${[['', 'Geen'], ['K', 'Keeper'], ['A', 'Achter'], ['M', 'Midden'], ['V', 'Voor']]} />
-      <${Reveal} open=${!!p.main}><div class="setting">
-        <div class="col" style="gap:1px"><span class="t">App mag afwijken als het moet</span>
-          <span class="small">${p.flex !== false ? 'Krijgt voorrang op ' + POS_NAMES[main].toLowerCase() + ', maar de app mag schuiven voor de balans.' : (main === 'K' ? 'Wordt bij het klaarzetten als keeper voorgesteld.' : 'Staat altijd ' + POS_NAMES[main].toLowerCase() + '.')}</span></div>
-        <${Switch} label="App mag afwijken" on=${p.flex !== false} onChange=${(v) => set('flex', v)} />
+    <section class="card pe-card">
+      <label class="pe-f"><span>Naam</span><input class="input" value=${p.name} autocomplete="off" placeholder="Voor- en achternaam" onInput=${(e) => set('name', e.target.value)} /></label>
+      <label class="pe-f"><span>In het veld <small>${(p.nick || '').length}/8</small></span><input class="input" value=${p.nick} maxLength="8" placeholder=${nickDefault || 'Bijnaam'} autocomplete="off" onInput=${(e) => set('nick', e.target.value)} /></label>
+    </section>
+    <section class="card pe-card">
+      <span class="pe-h">Speelkracht<small>Tik of sleep over de staafjes</small></span>
+      <${LevelBars} value=${p.kracht} onChange=${(v) => set('kracht', v)} />
+    </section>
+    <section class="card pe-card">
+      <span class="pe-h">Posities<small>Sleep ${p.nick || 'de speler'} naar zijn beste plek, tik waar hij ook graag staat</small></span>
+      <${PosField} p=${p} onMain=${setMain} onTogglePref=${togglePref} />
+      <${Reveal} open=${!!main}><div class="pe-row">
+        <span class="pe-rt"><b>Altijd op deze plek</b><small>${main && p.flex === false ? (main === 'K' ? 'Wordt bij het klaarzetten als keeper voorgesteld.' : 'Staat altijd ' + POS_NAMES[main].toLowerCase() + '.') : main ? 'Uit: krijgt voorrang op ' + POS_NAMES[main].toLowerCase() + ', maar de app mag schuiven voor de balans.' : ''}</small></span>
+        <${Switch} label="Altijd op deze plek" on=${p.flex === false} onChange=${(v) => set('flex', !v)} />
       </div></${Reveal}>
-    </div>
-    <div class="col">
-      <span class="label">Voorkeursposities</span>
-      <div class="wrap">${['K', 'A', 'M', 'V'].map((k) => html`<button type="button" class="chip" aria-pressed=${(p.prefs || []).indexOf(k) !== -1 ? 'true' : 'false'} onClick=${() => toggle('prefs', k)}>
-        <span style=${`display:inline-block;width:10px;height:10px;border-radius:99px;margin-right:6px;background:${POS_COLORS[k]}`}></span>${k === 'K' ? 'Keeper (wil graag)' : POS_NAMES[k]}
-      </button>`)}</div>
-    </div>
-    <div class="col">
-      <span class="label">Sterke kanten (optioneel)</span>
-      <div class="wrap">${STRENGTHS.map((s) => html`<button type="button" class="chip warm" aria-pressed=${(p.strengths || []).indexOf(s) !== -1 ? 'true' : 'false'} onClick=${() => toggle('strengths', s)}>${s}</button>`)}</div>
-    </div>
-    <div class="setting">
-      <span class="t">In de selectie</span>
-      <${Switch} label="In de selectie" on=${p.active !== false} onChange=${(v) => set('active', v)} />
-    </div>
-    <button type="button" class="btn primary block" onClick=${save}>Opslaan</button>
-    <div class="row">
-      ${player.id && html`<button type="button" class="btn danger grow" onClick=${() => onDelete(player)}>Verwijderen</button>`}
-      <button type="button" class="btn plain grow" onClick=${onClose}>Annuleren</button>
-    </div>
+    </section>
+    ${stats && html`<section class="card pe-card">
+      <span class="pe-h">Dit seizoen<small>Wat hij echt speelde</small></span>
+      <div class="pe-stats">
+        <span><b class="num">${stats.matches}</b><small>wedstrijden</small></span>
+        <span><b class="num">${Math.round(stats.sec / stats.matches / 60)}′</b><small>gem. speeltijd</small></span>
+        <span><b class="num">${stats.goals}</b><small>goals</small></span>
+        <span><b class="num">${stats.keeper}</b><small>keeper</small></span>
+      </div>
+      ${tot > 0 && html`<div class="pe-split" role="img" aria-label=${['A', 'M', 'V', 'K'].filter((k) => stats.lt[k]).map((k) => POS_NAMES[k] + ' ' + Math.round((stats.lt[k] / tot) * 100) + '%').join(', ')}>
+        ${['A', 'M', 'V', 'K'].filter((k) => stats.lt[k] > 0).map((k) => html`<i key=${k} style=${`flex:${stats.lt[k]} 1 0;background:${POS_COLORS[k]}`}><b>${Math.round((stats.lt[k] / tot) * 100) >= 14 ? Math.round((stats.lt[k] / tot) * 100) + '%' : ''}</b></i>`)}
+      </div>
+      <div class="sp-legend">${['A', 'M', 'V', 'K'].filter((k) => stats.lt[k] > 0).map((k) => html`<span key=${k}><i style=${`background:${POS_COLORS[k]}`}></i>${POS_NAMES[k].toLowerCase()}</span>`)}</div>`}
+    </section>`}
+    <section class="card pe-card">
+      <div class="pe-row"><span class="pe-rt"><b>In de selectie</b><small>Uit: hij blijft in je seizoensoverzicht, maar staat niet meer bij Wie is er.</small></span>
+        <${Switch} label="In de selectie" on=${p.active !== false} onChange=${(v) => set('active', v)} /></div>
+    </section>
+    ${player.id && html`<button type="button" class="link pe-del" onClick=${() => onDelete(player)}>Speler verwijderen</button>`}
   </${Sheet}>`;
 }
+

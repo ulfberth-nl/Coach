@@ -194,6 +194,6 @@ console.log('Takentest geslaagd');
   const fv = fairTasks(bk, [], v);
   const all = tasksOf(fv).flatMap((t) => fv.tasks[t.key]);
   assert.ok(all.every(Boolean) && new Set(all).size === all.length, 'verdeeld, iedereen één taak');
-  assert.match(buildMessage(bk, fv), /💧 Bidons: .+\n🥅 Keepershulp: /);
+  assert.match(buildMessage(bk, fv), /💧 Bidons: .+\n🥅 Keepershulp \(\+ ballentas en cornermaskers\): /);
 }
 console.log('Taken v0.47.11 geslaagd');

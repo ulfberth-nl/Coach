@@ -19,7 +19,8 @@ export const ALL_TASKS = [
   { key: 'fruit', label: 'Fruit', short: 'fruit', emoji: '🍎', max: 1 },
   // v0.47.12 (wens Raymond): bidons vullen en keepershulp (helpt de keeper met aankleden), standaard uit
   { key: 'bidons', label: 'Bidons', short: 'bidons', emoji: '💧', max: 2 },
-  { key: 'keepershulp', label: 'Keepershulp', short: 'keepershulp', emoji: '🥅', max: 1 },
+  // keepershulp neemt ook de ballentas en de cornermaskers mee (Raymond): dat staat in het bericht achter de naam van de taak
+  { key: 'keepershulp', label: 'Keepershulp', short: 'keepershulp', emoji: '🥅', max: 1, also: 'ballentas en cornermaskers' },
   { key: 'fluiten', label: 'Fluiten', short: 'fluiten', emoji: '🟨', max: 3 },
   { key: 'scorebord', label: 'Wedstrijdbord', short: 'wedstrijdbord', emoji: '🔢', max: 2 },
   { key: 'gastheer', label: 'Gastheer/-vrouw', short: 'gastheer/-vrouw', emoji: '🤝', max: 2 },

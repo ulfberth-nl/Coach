@@ -101,7 +101,7 @@ export function buildMessage(team, raw) {
   const tasks = cfg.on('taken') ? tasksOf(e).filter((t) => (e.tasks && e.tasks[t.key] || []).filter(Boolean).length) : [];
   if (tasks.length) {
     lines.push('', '*Taken*');
-    for (const t of tasks) lines.push(`${t.emoji} ${t.label}: ${names(e.tasks[t.key])}`);
+    for (const t of tasks) lines.push(`${t.emoji} ${t.label}${t.also ? ' (+ ' + t.also + ')' : ''}: ${names(e.tasks[t.key])}`);
   }
   const close = fillTeam(cfg.close, team);
   if (close) lines.push('', close);
@@ -133,7 +133,7 @@ export function buildTaskOverview(team, entries, season) {
       if (!s.length) continue;
       const names = s.filter(Boolean).map((id) => firstName(team, id));
       const open = s.length - names.length;
-      out.push(`${t.emoji} ${t.label}: ${names.concat(open ? [open > 1 ? open + '× nog open' : 'nog open'] : []).join(', ')}`);
+      out.push(`${t.emoji} ${t.label}${t.also ? ' (+ ' + t.also + ')' : ''}: ${names.concat(open ? [open > 1 ? open + '× nog open' : 'nog open'] : []).join(', ')}`);
     }
     // per kind per dag: '19 dec fluiten + rijden'
     for (const [id, key] of duties(e)) { const m = per[id] || (per[id] = new Map()); const d = day(e.date); m.set(d, (m.get(d) || []).concat([key === 'coach' ? 'backup coach' : taskByKey(key).short])); }

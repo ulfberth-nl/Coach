@@ -497,3 +497,31 @@ html[data-style=soft] .pt-track::before { background: color-mix(in oklab, var(--
 html[data-style=soft] { --gl-in: inset 2px 2px 5px rgba(30,45,70,.17), inset -2px -2px 5px rgba(255,255,255,.8); }
 html[data-theme=dark][data-style=soft] { --gl-in: inset 2px 2px 5px rgba(0,0,0,.5), inset -2px -2px 5px rgba(255,255,255,.06); }
 html[data-style=soft] .pn-rows .pb::before, html[data-style=soft] .pt-track::before { box-shadow: var(--gl-in); }
+/* v0.47.13: spelers in Zacht: lijst vlak in de kaart, avatar en fiche bol, staafjes in een goot */
+html[data-style=soft] .sp-av { background: var(--sf); box-shadow: var(--sf-up-xs), inset 0 0 0 2px var(--line-2); }
+html[data-style=soft] .sp-av.has { box-shadow: var(--sf-up-xs), inset 0 0 0 3px var(--c); }
+html[data-style=soft] .sp-av.big.has { box-shadow: var(--sf-up-s), inset 0 0 0 4px var(--c); }
+html[data-style=soft] .sp-av.add { background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .sp-col, html[data-style=soft] .sp-pb { background: var(--sf); box-shadow: var(--gl-in); }
+html[data-style=soft] .sheet .pe-card { background: var(--sf); box-shadow: var(--sf-flat); }
+html[data-style=soft] .pe-f .input { background: var(--sf); box-shadow: var(--sf-in-s); border-color: transparent; }
+html[data-style=soft] .lvb-b i { background: color-mix(in oklab, var(--sf-lo) 45%, transparent); }
+html[data-style=soft] .lvb-b.on i { background: var(--sfl-A); }
+html[data-style=soft] .lvb-b.on.k i { background: var(--orange); }
+html[data-style=soft] .lvb-b.cur i { box-shadow: 0 0 0 3px var(--sf), 0 0 0 5px var(--sfl-A); }
+html[data-style=soft] .lvb-b.cur.k i { box-shadow: 0 0 0 3px var(--sf), 0 0 0 5px var(--orange); }
+html[data-style=soft] .pf-field { box-shadow: inset 0 0 0 1px var(--fld-edge, var(--line)); }
+html[data-style=soft] .pf-tok { background: var(--sf); box-shadow: var(--sf-up-s), inset 0 0 0 3px var(--c, var(--line-2)); }
+html[data-style=soft] .pf-z.main { box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .pf-bank { box-shadow: var(--sf-in-s); }
+/* v0.47.13: pincode in Zacht: bolle toetsen die je indrukt, putjes die vollopen */
+html[data-style=soft] .pinscreen { background: var(--sf); }
+html[data-style=soft] .pin-lock, html[data-style=soft] .pin-back { background: var(--sf); box-shadow: var(--sf-up); }
+html[data-style=soft] .pin-lock.ok { background: var(--sfl-K); box-shadow: var(--sf-up); }
+html[data-style=soft] .pin-dots i { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .pin-dots i::after { background: var(--sfl-A); }
+html[data-style=soft] .pin-dots.ok i::after { background: var(--sfl-K); }
+html[data-style=soft] .pin-key { background: var(--sf); box-shadow: var(--sf-up); }
+html[data-style=soft] .pin-key:active { background: var(--sf); box-shadow: var(--sf-in); scale: .97; }
+html[data-style=soft] .pin-key.text { box-shadow: none; }
+html[data-style=soft] .pin-key.text:active { box-shadow: var(--sf-in-s); }

@@ -36,8 +36,9 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
   const veldToo = team.type !== 'zaal' || entries.some((e) => !e.zaal);
   // fruit (v0.44.11): aan of uit per soort; oudere jeugdteams doen geen fruit meer
   const fruitOn = (zaalToo && needs.zaal.fruit > 0) || (veldToo && needs.veld.fruit > 0) || entries.some((e) => (e.tasks.fruit || []).length > 0);
+  // Wie doet wat: alle taken (ook als ze nu uit staan, dan kun je het vast instellen), zaaltaken alleen als er zaal is
   const optOn = (k) => (veldToo && needs.veld[k] > 0) || (zaalToo && needs.zaal[k] > 0) || entries.some((e) => (e.tasks[k] || []).length > 0);
-  const known = ALL_TASKS.filter((t) => (zaalToo || (t.key !== 'scorebord' && t.key !== 'gastheer')) && (fruitOn || t.key !== 'fruit') && ((t.key !== 'bidons' && t.key !== 'keepershulp') || optOn(t.key)));
+  const known = ALL_TASKS.filter((t) => zaalToo || (t.key !== 'scorebord' && t.key !== 'gastheer'));
 
   // ---------- opslaan ----------
   const setNeed = (group, key, n) => update((d) => { const t = activeTeam(d); const cur = needsOf(t); cur[group][key] = n; t.taskNeeds = { veld: cur.veld, zaal: cur.zaal, club: cur.club }; });
@@ -165,7 +166,7 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
       <div class="tp-sh"><b>Veld</b><small>Bij elke veldwedstrijd</small></div>
       ${srow(taskByKey('fruit'), 'Fruit', 'Op Geen als jullie geen fruit meer doen', 'veld', 'fruit', 0, 1)}
       ${srow(taskByKey('bidons'), 'Bidons', 'Bidons vullen en meenemen', 'veld', 'bidons', 0, 2)}
-      ${srow(taskByKey('keepershulp'), 'Keepershulp', 'Helpt de keeper met aankleden', 'veld', 'keepershulp', 0, 1)}
+      ${srow(taskByKey('keepershulp'), 'Keepershulp', 'Helpt de keeper aankleden, neemt de ballentas en de cornermaskers mee', 'veld', 'keepershulp', 0, 1)}
       ${srow(taskByKey('fluiten'), 'Fluiten thuis', 'Scheidsrechters bij thuiswedstrijden', 'veld', 'fluitenThuis', 0, 3)}
       ${srow(taskByKey('fluiten'), 'Fluiten uit', 'Op Geen als de thuisclub fluit', 'veld', 'fluitenUit', 0, 3)}
       ${srow(taskByKey('rijden'), 'Rijden', 'Bij uitwedstrijden', 'veld', 'rijden', 0, 4)}
@@ -174,7 +175,7 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
       <div class="tp-sh"><b>Zaal</b><small>Bij elke zaalwedstrijd</small></div>
       ${srow(taskByKey('fruit'), 'Fruit', 'Op Geen als jullie geen fruit meer doen', 'zaal', 'fruit', 0, 1)}
       ${srow(taskByKey('bidons'), 'Bidons', 'Bidons vullen en meenemen', 'zaal', 'bidons', 0, 2)}
-      ${srow(taskByKey('keepershulp'), 'Keepershulp', 'Helpt de keeper met aankleden', 'zaal', 'keepershulp', 0, 1)}
+      ${srow(taskByKey('keepershulp'), 'Keepershulp', 'Helpt de keeper aankleden, neemt de ballentas en de cornermaskers mee', 'zaal', 'keepershulp', 0, 1)}
       ${srow(taskByKey('rijden'), 'Rijden', 'Als je in een andere zaal speelt', 'zaal', 'rijden', 0, 4)}
       <div class="tp-sub">Als jullie zaalwacht hebben</div>
       ${srow(taskByKey('fluiten'), 'Fluiten', 'Thuis of uit maakt niet uit', 'zaal', 'fluiten', 0, 3)}
@@ -204,7 +205,7 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
         return html`<div class="tp-wblock" key=${t.key}>
           <button type="button" class="tp-wrow" aria-expanded=${isOpen ? 'true' : 'false'} onClick=${() => setWho(isOpen ? null : t.key)}>
             <span class="tp-ti" aria-hidden="true">${t.emoji}</span>
-            <span class="tp-st"><b>${t.label}</b><small>${no.length ? `${yes.length} van ${players.length} · niet: ${no.map((p) => p.nick || p.name).join(', ')}` : 'Iedereen'}</small></span>
+            <span class="tp-st"><b>${t.label}</b><small>${no.length ? `${yes.length} van ${players.length} · niet: ${no.map((p) => p.nick || p.name).join(', ')}` : 'Iedereen'}${(t.key === 'fruit' ? !fruitOn : (t.key === 'bidons' || t.key === 'keepershulp') && !optOn(t.key)) ? ' · staat nu uit (Aantallen)' : ''}</small></span>
             <span class=${'tp-chev' + (isOpen ? ' open' : '')} aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
           </button>
           <${Reveal} open=${isOpen}><div class="wrap tp-chips">${players.map((p) => {
