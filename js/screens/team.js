@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.8';
+export const APP_VERSION = '0.47.9';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -160,10 +160,11 @@ function PlayersTile({ team, state }) {
   const open = !!state.pinHash && left > 0;
   const lock = !state.pinHash ? 'kies eerst een pincode' : open ? `open, nog ${left} min` : 'achter pincode';
   const show = act.slice(0, 6);
-  return html`<a class=${'pltile' + (empty ? ' todo' : '')} href="#/spelers" onClick=${() => haptic('select')}
+  // v0.47.9: een gewone regel bovenaan de lijst (zelfde stijl als het eiland op het Wedstrijd-scherm)
+  return html`<a class=${'trow trow-pl' + (empty ? ' todo' : '')} href="#/spelers" onClick=${() => haptic('select')}
     aria-label=${empty ? 'Spelers toevoegen' : `Spelers en beoordeling: ${act.length} spelers, ${lock}`}>
-    <span class="pl-ico" aria-hidden="true"><${Icon} name="team" size=${20} /></span>
-    <span class="pl-t">
+    <span class="trow-ic" aria-hidden="true"><${Icon} name="team" size=${20} /></span>
+    <span class="pl-t trow-t">
       <b>Spelers en beoordeling</b>
       ${empty
         ? html`<small>Nog geen spelers</small>`
@@ -171,7 +172,8 @@ function PlayersTile({ team, state }) {
             <small class="num">${act.length} ${act.length === 1 ? 'speler' : 'spelers'}${rev ? html` · <span class="pl-rev">${rev} nakijken</span>` : off ? ` · ${off} doet niet mee` : ''}</small></span>`}
       ${!empty && html`<small class=${'pl-lock' + (open ? ' open' : '')}><${Icon} name=${open ? 'unlock' : 'lock'} size=${13} />${lock}</small>`}
     </span>
-    <span class="pl-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
+    ${empty && html`<i class="prc-dot" aria-hidden="true"></i>`}
+    <span class="trow-go" aria-hidden="true"><${Icon} name="chev" size=${18} /></span>
   </a>`;
 }
 
@@ -431,9 +433,8 @@ export function Team({ state, sub = null }) {
         <li><i>3</i><span><b>Spelvorm en wissels</b>tik ze verderop aan</span></li>
       </ol>
     </section>`}
-    <${PlayersTile} team=${team} state=${state} />
-
     <section class="card tlist">
+      <${PlayersTile} team=${team} state=${state} />
       <${Row} to="spelvorm" icon="field" title="Spelvorm" sum=${sums.spelvorm + (locked ? ' · vast tijdens de wedstrijd' : '')} />
       <${Row} to="wisselen" icon="swaparrows" title="Wisselen" sum=${sums.wisselen} />
       <${Row} to="opstelling" icon="shield" title="Opstelling en stand" sum=${sums.opstelling} />

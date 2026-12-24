@@ -406,3 +406,11 @@ html[data-style=soft] .islandwrap > .i-ring, html[data-style=soft] .islandwrap.h
 html[data-style=soft] .islandwrap .dr-clip, html[data-style=soft] .islandwrap.hot .dr-clip { background: var(--sf); }
 html[data-style=soft] .swapbtn.soon .i-pull i { animation-iteration-count: infinite !important; }
 html[data-style=soft] .pn-rows .pb-zone, html[data-style=soft] .pn-one .pb-zone { top: -3px; bottom: -3px; border-radius: 9px; }
+/* v0.47.9: Seizoen en Team: de kaart is bol, wat erin zit vlak */
+html[data-style=soft] .kpis { background: var(--sf); box-shadow: var(--sf-up); }
+html[data-style=soft] .kpis > div { background: none; box-shadow: none; }
+html[data-style=soft] .kpis > div + div { box-shadow: inset 1px 0 0 var(--line); }
+html[data-style=soft] .szn-card .mdate { background: var(--sf); color: var(--ink); box-shadow: var(--sf-flat); }
+html[data-style=soft] .szn-act { background: var(--sf); color: var(--blue-text); box-shadow: var(--sf-flat); }
+html[data-style=soft] .szn-act:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .trow-pl.todo .trow-ic { background: var(--sf); }

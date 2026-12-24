@@ -335,27 +335,33 @@ export function Seizoen({ state }) {
       <div><b class="num">${data.gf}–${data.ga}</b><span>doelpunten</span></div>
     </section>
 
-    <section class="card" style="gap:4px">
-      <span class="h2">Programma</span>
-      ${schedule.length > 0 && html`<div class="row" style="margin:4px 0 6px">
-        <button type="button" class=${'btn grow ' + (openTasks ? 'soft' : 'plain')} style="min-height:40px;font-size:14px" onClick=${() => setPlan(true)}><${Icon} name="team" size=${16} /> Taken verdelen${openTasks ? html` <span class="tp-badge">${openTasks}</span>` : ''}</button>
-        <button type="button" class="btn plain grow" style="min-height:40px;font-size:14px" onClick=${() => shareFile(`hockey-${team.name.replace(/[^A-Za-z0-9]+/g, '-')}-${season}.ics`, buildICS(team, schedule.slice().sort((a, b) => a.date.localeCompare(b.date))), 'text/calendar')}><${Icon} name="calendar" size=${16} /> Agenda</button>
-      </div>`}
+    <section class="card szn-card">
+      <div class="szn-head"><span class="h2">Programma</span>
+        ${schedule.length > 0 && html`<button type="button" class="szn-act" onClick=${() => shareFile(`hockey-${team.name.replace(/[^A-Za-z0-9]+/g, '-')}-${season}.ics`, buildICS(team, schedule.slice().sort((a, b) => a.date.localeCompare(b.date))), 'text/calendar')}><${Icon} name="calendar" size=${16} />Agenda</button>`}</div>
+      ${schedule.length > 0 && html`<button type="button" class="prc-row szn-tasks" onClick=${() => setPlan(true)} aria-label=${'Taken verdelen: ' + (openTasks ? openTasks + ' open' : 'alles verdeeld')}>
+        <span class="prc-ic" aria-hidden="true"><${Icon} name="team" size=${18} /></span>
+        <span class="prc-t"><small>Taken voor ouders</small><b>${openTasks ? `${openTasks} ${openTasks === 1 ? 'plek' : 'plekken'} open` : 'Alles verdeeld'}</b></span>
+        ${openTasks > 0 && html`<i class="prc-dot" aria-hidden="true"></i>`}
+        <span class="prc-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
+      </button>`}
       ${!upcoming.length && html`<span class="sub">Geen wedstrijden meer gepland.</span>`}
       ${(moreP ? upcoming : upcoming.slice(0, SHOW)).map(planRow)}
       ${upcoming.length > SHOW && html`<button type="button" class="morebtn" onClick=${() => setMoreP(!moreP)}>${moreP ? 'Minder tonen' : `Laat meer zien… (${upcoming.length - SHOW})`}</button>`}
-      <button type="button" class="addtile" onClick=${newEntry}><${Icon} name="plus" size=${20} /> Wedstrijd toevoegen</button>
+      <button type="button" class="prc-row szn-add" onClick=${newEntry}>
+        <span class="prc-ic" aria-hidden="true"><${Icon} name="plus" size=${18} /></span>
+        <span class="prc-t"><b>Wedstrijd toevoegen</b></span>
+      </button>
     </section>
 
-    <section class="card" style="gap:4px">
-      <span class="h2">Uitslagen</span>
+    <section class="card szn-card">
+      <div class="szn-head"><span class="h2">Uitslagen</span></div>
       ${!results.length && html`<span class="sub">Nog geen gespeelde wedstrijden dit seizoen.</span>`}
       ${(moreR ? results : results.slice(0, SHOW)).map(resultRow)}
       ${results.length > SHOW && html`<button type="button" class="morebtn" onClick=${() => setMoreR(!moreR)}>${moreR ? 'Minder tonen' : `Laat meer zien… (${results.length - SHOW})`}</button>`}
     </section>
 
-    <section class="card" style="gap:2px">
-      <div class="between"><span class="h2">Spelers</span>${results.length > 0 && html`<span class="small">gem. min · goals · keeper</span>`}</div>
+    <section class="card szn-card szn-pl">
+      <div class="szn-head"><span class="h2">Spelers</span>${results.length > 0 && html`<span class="small">gem. min · goals · keeper</span>`}</div>
       ${!results.length && html`<span class="sub">Na de eerste wedstrijd zie je hier per speler de speeltijd, posities, goals en keepbeurten.</span>`}
       ${results.length > 0 && players.map((p) => {
         const d = data.per[p.id] || { matches: 0, sec: 0, goals: 0, keeper: 0, lt: { A: 0, M: 0, V: 0 } };
