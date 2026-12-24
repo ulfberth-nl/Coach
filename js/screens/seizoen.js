@@ -3,13 +3,14 @@ import { update, activeTeam, uid, getState } from '../store.js';
 import { dayCandidates } from '../speeldag.js';
 import { DayCheckSheet } from './dagcheck.js';
 import * as M from '../match.js';
-import { Icon, Sheet, Seg, Confirm, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
+import { Icon, Sheet, Seg, Confirm, TabPane, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
 import { TeamChip } from '../teamswitch.js';
 import { todayISO, seasonOf, shiftSeason, seasonShort, seasonLabel, seasonStartDate } from '../season.js';
 import { SeasonCard, NewSeasonSheet, seasonTarget } from '../newseason.js';
 import { ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach, fillTasks, viewEntry, taskTally, duties, upcomingOf, openCount, hasNames, isCustom, slotsFor, wantOf, taskByKey, travelOf, isFollower, LUIK, groupOf, slotList, slotHolder, clearAbsent, putAt as slotPut } from '../taken.js';
 import { SlotPicker } from './slotpicker.js';
 import { TakenPlanner } from './takenplanner.js';
+import { MessageSettings } from './berichtvorm.js';
 
 export { todayISO, seasonOf };
 export { ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach };
@@ -57,31 +58,53 @@ export function nextScheduled(team, matches) {
     .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0] || null;
 }
 
+// Eigen vorm van de berichten (v0.47.11, wens Raymond: 'het standaard bericht handig kunnen tweaken'). Per team:
+// openings- en slotzin, welke onderdelen erin staan, en begin en einde van het takenoverzicht. {team} = de teamnaam.
+// Opgeslagen in team.msgCfg; wat gelijk is aan de standaard wordt niet bewaard.
+export const MSG_DEFAULT = {
+  open: '',
+  close: 'Succes {team}! 💪🧡💙',
+  ovOpen: 'Hoi allemaal! 👋 Hieronder de taken voor de komende wedstrijden. We hebben ze zo eerlijk mogelijk verdeeld.',
+  ovClose: '*Kun je niet?* Ruil zelf met een andere ouder en laat het de coach even weten. 🙏\nBedankt voor jullie hulp! 🧡💙'
+};
+export const MSG_PARTS = [['tijd', 'Aanvang en verzamelen'], ['plek', 'Waar je speelt'], ['zaalwacht', 'Zaalwacht'], ['keeper', 'Keeper'], ['coach', 'Backup coach'], ['afgemeld', 'Wie er afgemeld is'], ['taken', 'Taken']];
+export function msgCfgOf(team) {
+  const c = (team && team.msgCfg) || {};
+  const str = (k) => (typeof c[k] === 'string' ? c[k] : MSG_DEFAULT[k]);
+  const off = Array.isArray(c.off) ? c.off : [];
+  return { open: str('open'), close: str('close'), ovOpen: str('ovOpen'), ovClose: str('ovClose'), on: (k) => off.indexOf(k) === -1, perKind: c.perKind !== false };
+}
+const fillTeam = (s, team) => (s || '').replace(/\{team\}/g, team.name).trim();
+
 export function buildMessage(team, raw) {
+  const cfg = msgCfgOf(team);
   const e = viewEntry(team, raw);
   const games = gamesOf(team, raw);
   const names = (ids) => { const n = (ids || []).filter(Boolean).map((id) => firstName(team, id)); return n.length > 1 ? n.slice(0, -1).join(', ') + ' en ' + n[n.length - 1] : n[0] || ''; };
   // *tekst* is vet in WhatsApp
-  const lines = [games ? `*${team.name} · ${luikName(e, games)}*` : `*${vsLine(team, e)}*`, longDate(e.date)];
-  if (games) { if (e.meet) lines.push('Verzamelen ' + e.meet); }
+  const open = fillTeam(cfg.open, team);
+  const lines = [...(open ? [open, ''] : []), games ? `*${team.name} · ${luikName(e, games)}*` : `*${vsLine(team, e)}*`, longDate(e.date)];
+  if (!cfg.on('tijd')) { /* zonder tijden */ }
+  else if (games) { if (e.meet) lines.push('Verzamelen ' + e.meet); }
   else if (e.time || e.meet) lines.push(`${e.time ? 'Aanvang ' + e.time : ''}${e.time && e.meet ? ' · ' : ''}${e.meet ? (e.time ? 'verzamelen ' : 'Verzamelen ') + e.meet : ''}`);
-  lines.push(`📍 ${whereOf(e)}${e.field ? ' · ' + e.field : ''}`);
-  if (games) for (const g of games) lines.push(`🏑 ${g.time ? g.time + ' · ' : ''}${vsLine(team, g)}`);
+  if (cfg.on('plek')) lines.push(`📍 ${whereOf(e)}${e.field ? ' · ' + e.field : ''}`);
+  if (games) for (const g of games) lines.push(`🏑 ${g.time && cfg.on('tijd') ? g.time + ' · ' : ''}${vsLine(team, g)}`);
   // eigen mededeling van de coach (v0.45.0), als eigen alinea onder datum en plaats
   const note = (e.note || '').trim();
   if (note) lines.push('', note);
   const info = [];
-  if (e.zaalwacht) info.push('🏟️ Wij hebben zaalwacht');
-  if (e.keeperId) info.push(`🧤 Keeper: ${firstName(team, e.keeperId)}`);
-  if (e.backupCoach) info.push('📋 ' + coachLine(team, e, ' en '));
-  if ((e.absent || []).length) info.push(`🙋 Afgemeld: ${names(e.absent)}`);
+  if (e.zaalwacht && cfg.on('zaalwacht')) info.push('🏟️ Wij hebben zaalwacht');
+  if (e.keeperId && cfg.on('keeper')) info.push(`🧤 Keeper: ${firstName(team, e.keeperId)}`);
+  if (e.backupCoach && cfg.on('coach')) info.push('📋 ' + coachLine(team, e, ' en '));
+  if ((e.absent || []).length && cfg.on('afgemeld')) info.push(`🙋 Afgemeld: ${names(e.absent)}`);
   if (info.length) lines.push(...(note ? [''] : []), ...info);
-  const tasks = tasksOf(e).filter((t) => (e.tasks && e.tasks[t.key] || []).filter(Boolean).length);
+  const tasks = cfg.on('taken') ? tasksOf(e).filter((t) => (e.tasks && e.tasks[t.key] || []).filter(Boolean).length) : [];
   if (tasks.length) {
     lines.push('', '*Taken*');
     for (const t of tasks) lines.push(`${t.emoji} ${t.label}: ${names(e.tasks[t.key])}`);
   }
-  lines.push('', `Succes ${team.name}! 💪🧡💙`);
+  const close = fillTeam(cfg.close, team);
+  if (close) lines.push('', close);
   return lines.join('\n');
 }
 
@@ -91,8 +114,9 @@ export function buildTaskOverview(team, entries, season) {
   const short = (iso) => { const s = new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', ''); return s.charAt(0).toUpperCase() + s.slice(1); };
   const day = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }).replace('.', '');
   const slots = (e, key) => (e.tasks && e.tasks[key]) || [];
-  const out = [`*${team.name} · taken ${seasonLabel(season).replace('Seizoen ', 'seizoen ')}*`,
-    'Hoi allemaal! 👋 Hieronder de taken voor de komende wedstrijden. We hebben ze zo eerlijk mogelijk verdeeld.'];
+  const cfg = msgCfgOf(team);
+  const out = [`*${team.name} · taken ${seasonLabel(season).replace('Seizoen ', 'seizoen ')}*`];
+  if (fillTeam(cfg.ovOpen, team)) out.push(fillTeam(cfg.ovOpen, team));
   const per = {};
   for (const raw of entries.filter((x) => !isFollower(x))) {
     const e = viewEntry(team, raw);
@@ -115,11 +139,11 @@ export function buildTaskOverview(team, entries, season) {
     for (const [id, key] of duties(e)) { const m = per[id] || (per[id] = new Map()); const d = day(e.date); m.set(d, (m.get(d) || []).concat([key === 'coach' ? 'backup coach' : taskByKey(key).short])); }
   }
   const kids = Object.keys(per).filter((id) => team.players.some((p) => p.id === id)).sort((a, b) => firstName(team, a).localeCompare(firstName(team, b), 'nl'));
-  if (kids.length) {
+  if (kids.length && cfg.perKind) {
     out.push('', '*Per kind*');
     for (const id of kids) out.push(`${firstName(team, id)}: ${Array.from(per[id]).map(([d, l]) => d + ' ' + l.join(' + ')).join(' · ')}`);
   }
-  out.push('', '*Kun je niet?* Ruil zelf met een andere ouder en laat het de coach even weten. 🙏', 'Bedankt voor jullie hulp! 🧡💙');
+  if (fillTeam(cfg.ovClose, team)) out.push('', fillTeam(cfg.ovClose, team));
   return out.join('\n');
 }
 
@@ -587,6 +611,7 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
   const [tab, setTab] = useState(entry.showText ? 'bericht' : entry.openTab || 'wedstrijd');
   const [counts, setCounts] = useState(false);
   const [pick, setPick] = useState(null);
+  const [msgOpen, setMsgOpen] = useState(false);
   const tasks = e.tasks || {};
   const nameOf = (id) => { const p = team.players.find((x) => x.id === id); return p ? p.nick || p.name : '?'; };
   const load = taskTally(team, e.season || seasonOf(e.date), e.id);
@@ -647,7 +672,7 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
   const footer = html`<button type="button" class="btn plain" onClick=${onClose}>Annuleren</button><button type="button" class="btn primary grow" onClick=${() => save(true)}>Opslaan</button>`;
   const title = games ? cap(luikName(e, games)) : e.id ? 'Wedstrijd' : 'Nieuwe wedstrijd';
   const sub = [e.date ? shortDate(e.date) : '', games ? games.map((g) => g.opponent).filter(Boolean).join(', ') : e.opponent].filter(Boolean).join(' · ');
-  return html`<${Sheet} onClose=${() => (keep.current ? save(true) : onClose())} onDismiss=${dismiss} label="Wedstrijd" footer=${footer}>
+  return html`<${Sheet} tall onClose=${() => (keep.current ? save(true) : onClose())} onDismiss=${dismiss} label="Wedstrijd" footer=${footer}>
     <div class="col" style="gap:0">
       <span class="h2" style="font-size:22px">${title}</span>
       ${sub && html`<span class="small">${sub}</span>`}
@@ -659,6 +684,7 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
         ['ouders', attention ? html`Taken<span class="tabn warn">${attention}</span>` : 'Taken'],
         ['bericht', 'Bericht']]} />
     </div>
+    <${TabPane} k=${tab} order=${['wedstrijd', 'spelers', 'ouders', 'bericht']}>
 
     ${tab === 'wedstrijd' && html`
     <div class="col"><span class="label">Soort</span>
@@ -751,8 +777,11 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
     </div>
     <button type="button" class="btn plain block" onClick=${agenda}><${Icon} name="calendar" size=${18} /> In agenda zetten</button>
     ${showText && html`<textarea class="input" style="height:180px;padding:10px;font-size:14px;font-weight:600" readonly value=${buildMessage(team, e)} onFocus=${(ev) => ev.target.select()}></textarea>
-      <span class="small">Kopiëren lukte niet automatisch: houd de tekst vast en kies Kopieer.</span>`}`}
+      <span class="small">Kopiëren lukte niet automatisch: houd de tekst vast en kies Kopieer.</span>`}
+    <button type="button" class="link bv-open" onClick=${() => setMsgOpen(true)}><${Icon} name="edit" size=${16} /> Standaardbericht aanpassen</button>`}
+    </${TabPane}>
 
+    ${msgOpen && html`<${MessageSettings} team=${team} sample=${e} season=${e.season || seasonOf(e.date)} onClose=${() => setMsgOpen(false)} />`}
     ${pick && html`<${SlotPicker} team=${team} e=${e} slot=${pick} best=${pick.kind === 'coach' ? '' : suggest(pick.key, pick.i, slotHolder(e, pick))} onApply=${apply} onClose=${() => setPick(null)} />`}
     ${confirm && html`<${Confirm} title=${games ? 'Speeldag uit het programma halen?' : 'Wedstrijd uit het programma halen?'} text=${games ? 'Alle wedstrijden van deze dag gaan eruit.' : ''} yes="Verwijderen" danger
       onYes=${() => { update((d) => { const t = activeTeam(d); t.schedule = (t.schedule || []).filter((x) => x.id !== e.id && !(e.group && x.group === e.group)); }); toast('Verwijderd'); onClose(); }} onClose=${() => setConfirm(false)} />`}

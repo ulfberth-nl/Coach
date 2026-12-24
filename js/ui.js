@@ -327,7 +327,7 @@ export function Seg({ value, options, onChange, label, small }) {
 }
 
 // +/−: getal rolt mee, vasthouden herhaalt steeds sneller, aan de grens schudt het getal 'nee'
-export function Stepper({ value, min = 0, max = 99, step = 1, onChange, suffix = '', label }) {
+export function Stepper({ value, min = 0, max = 99, step = 1, onChange, suffix = '', label, zero = '', small = false }) {
   const v = useRef(value);
   v.current = value;
   const cb = useRef(onChange);
@@ -378,9 +378,9 @@ export function Stepper({ value, min = 0, max = 99, step = 1, onChange, suffix =
   const btn = (d, txt, aria, lim) => html`<button type="button" aria-label=${aria} class=${lim ? 'lim' : ''} aria-disabled=${lim ? 'true' : undefined}
     onPointerDown=${down(d)} onPointerUp=${() => clear(false)} onPointerLeave=${() => clear(false)} onPointerCancel=${() => clear(true)}
     onContextMenu=${(e) => e.preventDefault()} onClick=${click(d)}>${txt}</button>`;
-  return html`<div class="stepper" role="group" aria-label=${label} data-haptic="own">
+  return html`<div class=${'stepper' + (small ? ' sm' : '')} role="group" aria-label=${label} data-haptic="own">
     ${btn(-1, '−', 'Minder', value <= min)}
-    <span class=${'num st-val' + (shake ? (shake % 2 ? ' no-a' : ' no-b') : '')}><${Roll} text=${String(value)} dir=${dir.current} />${suffix ? html`<span class="st-suf">${suffix}</span>` : null}</span>
+    <span class=${'num st-val' + (zero && value === 0 ? ' st-zero' : '') + (shake ? (shake % 2 ? ' no-a' : ' no-b') : '')}><${Roll} text=${zero && value === 0 ? zero : String(value)} dir=${dir.current} />${suffix ? html`<span class="st-suf">${suffix}</span>` : null}</span>
     ${btn(1, '+', 'Meer', value >= max)}
   </div>`;
 }
@@ -388,6 +388,23 @@ export function Stepper({ value, min = 0, max = 99, step = 1, onChange, suffix =
 // Soepel open- en dichtklappen; dicht gaat sneller dan open
 export function Reveal({ open, children, cls = '' }) {
   return html`<div class=${'collapse' + (open ? ' open' : '') + (cls ? ' ' + cls : '')} inert=${!open} aria-hidden=${open ? undefined : 'true'}><div>${children}</div></div>`;
+}
+
+// Inhoud van een tabblad in een venster (v0.47.11, wens Raymond: 'het venster popt op en neer'). Het venster houdt
+// zijn hoogte (Sheet tall); de nieuwe inhoud glijdt een stukje in vanaf de kant van het tabblad en de oude verdwijnt
+// meteen, zodat er nooit twee lagen over elkaar staan. De scrollplek gaat terug naar boven.
+export function TabPane({ k, order, children }) {
+  const prev = useRef(k);
+  const dir = useRef('');
+  if (prev.current !== k) { dir.current = order.indexOf(k) > order.indexOf(prev.current) ? 'r' : 'l'; prev.current = k; }
+  const el = useRef(null);
+  useLayoutEffect(() => {
+    if (!dir.current || !el.current) return;
+    const sh = el.current.closest('.sheet');
+    const tabs = sh && sh.querySelector('.sheet-tabs');
+    if (sh && tabs && sh.scrollTop > tabs.offsetTop - 10) sh.scrollTop = tabs.offsetTop - 10;
+  }, [k]);
+  return html`<div ref=${el} class="tab-pane" key=${k} data-dir=${dir.current}>${children}</div>`;
 }
 
 // Venster buiten het scherm (eigen laag in <body>), zodat het scherm erachter naar achteren kan wijken.
@@ -413,7 +430,7 @@ function recede(on) {
 
 const NO_SHEET_DRAG = 'input, textarea, select, .kr, .seg, [data-pid], .tl, .scrubzone, .no-sheet-drag';
 
-export function Sheet({ onClose, children, label, x = false, footer = null, onDismiss = null }) {
+export function Sheet({ onClose, children, label, x = false, footer = null, onDismiss = null, tall = false }) {
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
   const back = useRef(null);
@@ -530,7 +547,7 @@ export function Sheet({ onClose, children, label, x = false, footer = null, onDi
     };
   }, []);
   return html`<${Portal}><div ref=${back} class=${'sheet-backdrop' + (closing ? ' closing' : '')} onClick=${(e) => { if (e.target === e.currentTarget) close(true); }}>
-    <div ref=${sheet} class=${'sheet' + (footer ? ' has-foot' : '')} role="dialog" aria-modal="true" aria-label=${label}>
+    <div ref=${sheet} class=${'sheet' + (footer ? ' has-foot' : '') + (tall ? ' tall' : '')} role="dialog" aria-modal="true" aria-label=${label}>
       <span class="handle"></span>
       ${x && html`<button type="button" class="sheet-x" aria-label="Sluiten" onClick=${() => close(true)}><${Icon} name="x" size=${20} /></button>`}
       ${children}

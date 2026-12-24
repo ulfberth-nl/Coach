@@ -4,7 +4,9 @@
 // Indeling (wens Raymond, v0.44.7), per soort wedstrijd:
 // - veld: teamtaken (fruit; invalcoach via Backup coach), thuis fluiten 0–3, uit fluiten 0–3;
 // - zaal: teamtaken, en alleen bij zaalwacht (thuis of uit maakt niet uit) fluiten 0–3, scorebord, gastheer/-vrouw;
-// - bardienst (beide, per wedstrijd aan te zetten; e.clubtaken): bar 1–2 en wedstrijdtafel 0–1, altijd andere ouders;
+// - bardienst (beide, per wedstrijd aan te zetten; e.clubtaken): 1–4 ouders. v0.47.11 (wens Raymond): bar en wedstrijdtafel
+//   zijn één taak; de club verdeelt wie er dienst heeft over bar en tafel. Oude wedstrijden met tafel tellen als bardienst;
+// - zaalwacht: wedstrijdbord en gastheer/-vrouw elk 0–2 (v0.47.11, was vast 1);
 // - rijden als je elders speelt (0–4): eerst de vaste coaches, de invalcoaches en de fluiters, dan eerlijk aangevuld.
 // Vaste coaches (team.taskCoaches = speler-ids) doen verder alleen fruit en rijden.
 // Waar je speelt (e.elders, voor rijden en veld thuis/uit) staat los van thuis- of uitteam in het schema (e.home):
@@ -16,15 +18,14 @@ import { seasonOf, todayISO } from './season.js';
 export const ALL_TASKS = [
   { key: 'fruit', label: 'Fruit', short: 'fruit', emoji: '🍎', max: 1 },
   { key: 'fluiten', label: 'Fluiten', short: 'fluiten', emoji: '🟨', max: 3 },
-  { key: 'scorebord', label: 'Scorebord', short: 'scorebord', emoji: '🔢', max: 1 },
-  { key: 'gastheer', label: 'Gastheer/-vrouw', short: 'gastheer/-vrouw', emoji: '🤝', max: 1 },
-  { key: 'bar', label: 'Bar', short: 'bar', emoji: '☕', max: 2 },
-  { key: 'tafel', label: 'Wedstrijdtafel', short: 'wedstrijdtafel', emoji: '📝', max: 1 },
+  { key: 'scorebord', label: 'Wedstrijdbord', short: 'wedstrijdbord', emoji: '🔢', max: 2 },
+  { key: 'gastheer', label: 'Gastheer/-vrouw', short: 'gastheer/-vrouw', emoji: '🤝', max: 2 },
+  { key: 'bar', label: 'Bardienst', short: 'bardienst', emoji: '☕', max: 4 },
   { key: 'rijden', label: 'Rijden', short: 'rijden', emoji: '🚗', max: 4 }
 ];
 export const taskByKey = (k) => ALL_TASKS.find((t) => t.key === k);
 export const ZAAL_TASKS = [taskByKey('scorebord'), taskByKey('gastheer')];
-export const CLUB_TASKS = [taskByKey('bar'), taskByKey('tafel')];
+export const CLUB_TASKS = [taskByKey('bar')];
 // wat een vaste coach mag doen
 export const COACH_OK = ['fruit', 'rijden'];
 
@@ -37,9 +38,20 @@ export const groupOf = (schedule, e) => (e.group ? (schedule || []).filter((x) =
 // soort wedstrijd: vastgelegd bij het maken (e.zaal), anders volgens het team
 export const isZaal = (team, e) => (e.zaal != null ? !!e.zaal : team.type === 'zaal');
 const namesIn = (e, key) => ((e.tasks || {})[key] || []).filter(Boolean);
+// oude wedstrijden (vóór v0.47.11): wedstrijdtafel hoort bij de bardienst; wie er stond blijft staan, ingevulde plekken eerst
+export function mergeTafel(tasks) {
+  if (!tasks || !Array.isArray(tasks.tafel)) return tasks;
+  const t = { ...tasks };
+  const all = (Array.isArray(t.bar) ? t.bar : []).concat(t.tafel);
+  t.bar = all.filter(Boolean).concat(all.filter((x) => !x)).slice(0, taskByKey('bar').max);
+  delete t.tafel;
+  return t;
+}
 // een wedstrijd met zijn soort en de clubtaken-vlag (oudere wedstrijden: bar met namen = clubtaken)
 export function norm(team, e) {
-  return { ...e, zaal: isZaal(team, e), clubtaken: e.clubtaken != null ? !!e.clubtaken : namesIn(e, 'bar').length > 0 };
+  const tasks = mergeTafel(e.tasks);
+  const x = tasks === e.tasks ? e : { ...e, tasks };
+  return { ...x, zaal: isZaal(team, e), clubtaken: e.clubtaken != null ? !!e.clubtaken : namesIn(x, 'bar').length > 0 };
 }
 // de taken van één wedstrijd (e zoals norm of viewEntry hem geeft)
 export function tasksOf(e) {
@@ -48,17 +60,17 @@ export function tasksOf(e) {
     if (t.key === 'fruit') return true;
     if (t.key === 'fluiten') return e.zaal ? !!e.zaalwacht : true;
     if (t.key === 'scorebord' || t.key === 'gastheer') return !!e.zaalwacht;
-    if (t.key === 'tafel' || t.key === 'bar') return !!e.clubtaken;
+    if (t.key === 'bar') return !!e.clubtaken;
     return travelOf(e); // rijden
   });
 }
 
-// Wat er standaard nodig is: één keer instellen in de takenplanner. Fluiten mag ook 0 (geen scheidsrechter), wedstrijdtafel 0
-// (de bar doet hem erbij), fruit 0 (v0.44.11: oudere jeugdteams doen geen fruit). Vast op 1: scorebord, gastheer/-vrouw.
+// Wat er standaard nodig is: één keer instellen bij Teamtaken → Aantallen. Fluiten mag ook 0 (geen scheidsrechter), fruit 0
+// (v0.44.11: oudere jeugdteams doen geen fruit). Bardienst 1–4, wedstrijdbord en gastheer/-vrouw 0–2 (v0.47.11).
 export const DEFAULT_NEEDS = {
   veld: { fruit: 1, fluitenThuis: 1, fluitenUit: 1, rijden: 0 },
   zaal: { fruit: 1, fluiten: 1, scorebord: 1, gastheer: 1, rijden: 0 },
-  club: { tafel: 1, bar: 1 }
+  club: { bar: 2 }
 };
 export function needsOf(team) {
   const n = team.taskNeeds || {};
@@ -66,7 +78,10 @@ export function needsOf(team) {
   const old = {};
   if (n.thuis && n.thuis.fluiten) old.fluitenThuis = n.thuis.fluiten;
   if (n.uit && n.uit.fluiten) old.fluitenUit = n.uit.fluiten;
-  return { veld: { ...DEFAULT_NEEDS.veld, ...old, ...(n.veld || {}) }, zaal: { ...DEFAULT_NEEDS.zaal, ...(n.zaal || {}) }, club: { ...DEFAULT_NEEDS.club, ...(n.club || {}) } };
+  // bar + wedstrijdtafel (vóór v0.47.11) samen als bardienst
+  const club = { ...(n.club || {}) };
+  if (club.tafel != null) { club.bar = (club.bar != null ? club.bar : 1) + (club.tafel || 0); delete club.tafel; }
+  return { veld: { ...DEFAULT_NEEDS.veld, ...old, ...(n.veld || {}) }, zaal: { ...DEFAULT_NEEDS.zaal, ...(n.zaal || {}) }, club: { ...DEFAULT_NEEDS.club, ...club } };
 }
 const blanks = (n, max) => Array.from({ length: Math.max(0, Math.min(max, n || 0)) }, () => '');
 // zaalwacht aan of uit; aan = fluiten, scorebord en gastheer/-vrouw krijgen plekken (als ze die nog niet hadden).
@@ -77,11 +92,11 @@ export function setZaalwacht(e, on, team = null) {
   if (on) for (const k of ['fluiten', 'scorebord', 'gastheer']) if (!(tasks[k] || []).length) tasks[k] = blanks(n[k], taskByKey(k).max);
   return { ...e, zaalwacht: !!on, tasks };
 }
-// clubtaken aan of uit (wedstrijdtafel en bardienst), net als zaalwacht
+// bardienst aan of uit, net als zaalwacht
 export function setClubtaken(e, on, team = null) {
   const n = team ? needsOf(team).club : DEFAULT_NEEDS.club;
-  const tasks = { ...(e.tasks || {}) };
-  if (on) for (const k of ['tafel', 'bar']) if (!(tasks[k] || []).length) tasks[k] = blanks(n[k], taskByKey(k).max);
+  const tasks = { ...(mergeTafel(e.tasks) || {}) };
+  if (on && !(tasks.bar || []).length) tasks.bar = blanks(n.bar, taskByKey('bar').max);
   return { ...e, clubtaken: !!on, tasks };
 }
 
@@ -108,14 +123,13 @@ export function wantOf(team, e) {
     fluiten: zaal ? k.fluiten : away ? k.fluitenUit : k.fluitenThuis,
     scorebord: zaal ? k.scorebord : 0,
     gastheer: zaal ? k.gastheer : 0,
-    tafel: N.club.tafel,
     bar: N.club.bar,
     rijden: away ? k.rijden : 0
   };
 }
 // de plekken van een wedstrijd: nog niemand ingevuld en niet zelf aangepast = volgens de standaard
 export function slotsFor(team, e) {
-  const tasks = { ...(e.tasks || {}) };
+  const tasks = { ...(mergeTafel(e.tasks) || {}) };
   if (!isCustom(e) && !hasNames(e)) {
     const want = wantOf(team, e);
     for (const t of ALL_TASKS) tasks[t.key] = blanks(want[t.key], t.max);
@@ -128,9 +142,12 @@ export const viewEntry = (team, e) => { const n = norm(team, e); return { ...n, 
 // wie doet mee: team.taskSkip[key] = ids die die taak niet doen; vaste coaches doen alleen fruit en rijden
 export const poolOf = (team) => team.players.filter((p) => !p.guest && p.active !== false).map((p) => p.id);
 export const coachKidsOf = (team) => (team.taskCoaches || []).filter((id) => team.players.some((p) => p.id === id));
+// Vaste coaches doen andere taken alleen als je ze daar zelf bij zet (team.taskCoachDo[key], v0.47.11, wens Raymond:
+// 'vader coacht en moeder gaat fluiten').
+export const coachDoes = (team, key, id) => COACH_OK.indexOf(key) !== -1 || ((team.taskCoachDo && team.taskCoachDo[key]) || []).indexOf(id) !== -1;
 export function skipOf(team, key) {
   const own = (team.taskSkip && team.taskSkip[key]) || [];
-  return COACH_OK.indexOf(key) !== -1 ? own : own.concat(coachKidsOf(team).filter((id) => own.indexOf(id) === -1));
+  return COACH_OK.indexOf(key) !== -1 ? own : own.concat(coachKidsOf(team).filter((id) => own.indexOf(id) === -1 && !coachDoes(team, key, id)));
 }
 
 const seasonOfEntry = (e) => e.season || seasonOf(e.date);
@@ -215,8 +232,9 @@ export function fillTasks(team, schedule, targets, season) {
         if (allowed[t.key]) rem[t.key] -= 1;
         const cands = free(t.key);
         if (!cands.length) return '';
-        const score = (id) => ((load[id] || 0) + reserve(id)) * 100 + near(id) + ((type[id] || {})[t.key] || 0) * 10 + jitter(x.id + id) * 5;
-        let pool2 = cands.filter((id) => coachKids.indexOf(id) === -1);
+        // een vaste coach die deze taak ook doet, telt alsof hij al anderhalve taak meer heeft (hij coacht al)
+        const score = (id) => ((load[id] || 0) + reserve(id)) * 100 + near(id) + ((type[id] || {})[t.key] || 0) * 10 + jitter(x.id + id) * 5 + (coachKids.indexOf(id) !== -1 ? 150 : 0);
+        let pool2 = cands.filter((id) => coachKids.indexOf(id) === -1 || (t.key !== 'fruit' && coachDoes(team, t.key, id)));
         if (t.key === 'fruit' && coachKids.length) {
           const k = fruitSeen + j + 1;
           const fr = (id) => (type[id] || {}).fruit || 0;
@@ -337,7 +355,7 @@ export function putAt(e, s, id) {
 }
 const sameSlot = (a, b) => a.kind === b.kind && a.key === b.key && a.i === b.i;
 // Wie kan deze plek doen? free = vrij die dag (bij rijden mag je ook al iets anders doen: `also`),
-// busy = doet al iets anders die dag (kiezen = ruilen), out = niet beschikbaar met reden.
+// busy = doet al iets anders die dag (ruilen, of erbij: twee taken), out = niet beschikbaar met reden (force = toch te kiezen).
 export function pickOptions(team, e, s) {
   const holder = slotHolder(e, s);
   const absent = e.absent || [];
@@ -349,7 +367,8 @@ export function pickOptions(team, e, s) {
   for (const id of poolOf(team)) {
     if (id === holder) continue;
     if (absent.indexOf(id) !== -1) { out.push({ id, why: 'afgemeld' }); continue; }
-    if (skip.indexOf(id) !== -1) { out.push({ id, why: coachKids.indexOf(id) !== -1 && COACH_OK.indexOf(s.key) === -1 ? 'vaste coach' : 'doet dit niet' }); continue; }
+    // niet ingedeeld voor deze taak: wel 'toch' te kiezen (bijvoorbeeld de moeder van een coachkind die fluit)
+    if (skip.indexOf(id) !== -1) { out.push({ id, why: coachKids.indexOf(id) !== -1 && COACH_OK.indexOf(s.key) === -1 ? 'vaste coach' : 'doet dit niet', force: true }); continue; }
     if (ride && (e.noDrive || []).indexOf(id) !== -1) { out.push({ id, why: 'rijdt deze keer niet' }); continue; }
     const mine = slots.filter((x) => x.id === id && !sameSlot(x, s));
     if (mine.some((x) => x.kind === s.kind && x.key === s.key)) { out.push({ id, why: ride ? 'rijdt al' : s.kind === 'coach' ? 'is al backup coach' : 'doet dit al' }); continue; }

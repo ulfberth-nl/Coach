@@ -1,13 +1,22 @@
 import { html, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam } from '../store.js';
-import { Icon, Sheet, Seg, Confirm, toast } from '../ui.js';
-import { ALL_TASKS, COACH_OK, LUIK, taskByKey, tasksOf, coachesOf, needsOf, viewEntry, upcomingOf, planSeason, taskTally, openCount, swapOptions, swapSlots, assignSlot, skipOf, coachKidsOf } from '../taken.js';
+import { Icon, Sheet, Seg, Confirm, Stepper, Reveal, TabPane, toast } from '../ui.js';
+import { ALL_TASKS, COACH_OK, LUIK, taskByKey, tasksOf, coachesOf, needsOf, viewEntry, upcomingOf, planSeason, taskTally, openCount, swapSlots, skipOf, coachKidsOf, coachDoes, putAt, slotHolder } from '../taken.js';
 import { buildTaskOverview, copyText, gamesOf, whereOf } from './seizoen.js';
+import { SlotPicker } from './slotpicker.js';
+import { MessageSettings } from './berichtvorm.js';
 
-// Takenplanner (wens Raymond, v0.44.6, indeling per soort wedstrijd v0.44.7): alle taken voor ouders van de komende
-// wedstrijden in één overzicht, in één keer eerlijk verdelen, ruilen in twee tikken en het overzicht voor de groepsapp.
+// Teamtaken (v0.44.6 takenplanner; v0.47.11 opnieuw ingedeeld, wens Raymond: 'de taken moeten mooier instelbaar zijn,
+// de kopjes zijn klein en het ziet er verwarrend uit; denk mee hoe we dit handig weergeven, instellen, automatisch
+// indelen en achteraf tweaken'). Drie tabbladen in een venster dat zijn hoogte houdt:
+// - Rooster: hoeveel er open staat met één knop Verdeel eerlijk, per wedstrijd een kaart met de namen als knopjes
+//   (tik = dezelfde kiezer als in het wedstrijdvenster, plus ruilen met een andere dag), en de verdeling per gezin;
+// - Aantallen: per soort wedstrijd wat er standaard nodig is, met −/+;
+// - Wie doet wat: vaste coaches en per taak wie meedoet.
 // Taken voor ouders is een vervelend stuk van het coachen: dit moet het makkelijk maken.
-export function TakenPlanner({ team, matches, season, onClose }) {
+const TABS = ['rooster', 'aantal', 'wie'];
+
+export function TakenPlanner({ team, matches, season, onClose, start = 'rooster' }) {
   const played = new Set(matches.filter((m) => m.teamId === team.id && m.finished && m.scheduleId).map((m) => m.scheduleId));
   const entries = upcomingOf(team, season, played).map((e) => viewEntry(team, e));
   const players = team.players.filter((p) => !p.guest && p.active !== false);
@@ -16,18 +25,20 @@ export function TakenPlanner({ team, matches, season, onClose }) {
   const needs = needsOf(team);
   const open = openCount(team, entries);
   const tally = taskTally(team, season);
-  const [needsOpen, setNeedsOpen] = useState(false);
-  const [kind, setKind] = useState(team.type === 'zaal' ? 'zaal' : 'veld');
-  const [whoOpen, setWhoOpen] = useState(false);
-  const [sel, setSel] = useState(null);
+  const [tab, setTab] = useState(start);
+  const [pick, setPick] = useState(null);
   const [fresh, setFresh] = useState(false);
   const [text, setText] = useState(null);
-  // welke taken spelen bij dit team (voor Wie doet wat): zaaltaken alleen als er zaal is
+  const [msg, setMsg] = useState(false);
+  const [who, setWho] = useState(null);
+  // welke soorten spelen bij dit team
   const zaalToo = team.type === 'zaal' || entries.some((e) => e.zaal);
-  // fruit (v0.44.11, wens Raymond): aan of uit per soort; oudere jeugdteams doen geen fruit meer
-  const fruitOn = (team.type === 'zaal' ? needsOf(team).zaal.fruit : needsOf(team).veld.fruit) > 0 || entries.some((e) => (e.tasks.fruit || []).length > 0);
+  const veldToo = team.type !== 'zaal' || entries.some((e) => !e.zaal);
+  // fruit (v0.44.11): aan of uit per soort; oudere jeugdteams doen geen fruit meer
+  const fruitOn = (zaalToo && needs.zaal.fruit > 0) || (veldToo && needs.veld.fruit > 0) || entries.some((e) => (e.tasks.fruit || []).length > 0);
   const known = ALL_TASKS.filter((t) => (zaalToo || (t.key !== 'scorebord' && t.key !== 'gastheer')) && (fruitOn || t.key !== 'fruit'));
 
+  // ---------- opslaan ----------
   const setNeed = (group, key, n) => update((d) => { const t = activeTeam(d); const cur = needsOf(t); cur[group][key] = n; t.taskNeeds = { veld: cur.veld, zaal: cur.zaal, club: cur.club }; });
   const toggleSkip = (key, id) => update((d) => {
     const t = activeTeam(d);
@@ -36,177 +47,197 @@ export function TakenPlanner({ team, matches, season, onClose }) {
     sk[key] = a.indexOf(id) !== -1 ? a.filter((x) => x !== id) : a.concat([id]);
     t.taskSkip = sk;
   });
+  // een vaste coach die deze taak toch doet (bijvoorbeeld de moeder die fluit)
+  const toggleCoachDo = (key, id) => update((d) => {
+    const t = activeTeam(d);
+    const cd = { ...(t.taskCoachDo || {}) };
+    const a = cd[key] || [];
+    cd[key] = a.indexOf(id) !== -1 ? a.filter((x) => x !== id) : a.concat([id]);
+    t.taskCoachDo = cd;
+  });
   const toggleCoach = (id) => update((d) => { const t = activeTeam(d); const a = t.taskCoaches || []; t.taskCoaches = a.indexOf(id) !== -1 ? a.filter((x) => x !== id) : a.concat([id]); });
+  // elke wijziging aan het rooster met Ongedaan
+  const withUndo = (fn, msgText) => {
+    let before = null;
+    update((d) => {
+      const t = activeTeam(d);
+      before = t.schedule;
+      const ids = new Set(entries.map((e) => e.id));
+      t.schedule = fn((t.schedule || []).map((x) => (ids.has(x.id) ? viewEntry(t, x) : x)), t);
+    });
+    toast(typeof msgText === 'function' ? msgText() : msgText, { label: 'Ongedaan', run: () => update((d) => { activeTeam(d).schedule = before; }) });
+  };
   const distribute = (again = false) => {
     let after = 0;
-    update((d) => {
-      const t = activeTeam(d);
-      t.schedule = planSeason(t, season, { played, fresh: again });
-      after = openCount(t, upcomingOf(t, season, played));
-    });
-    setSel(null);
-    const n = open - after;
-    toast((again ? 'Opnieuw verdeeld' : `${n} ${n === 1 ? 'taak' : 'taken'} verdeeld`) + (after ? ` · ${after} open: niemand meer vrij` : ''));
+    withUndo((sch, t) => {
+      const res = planSeason({ ...t, schedule: sch }, season, { played, fresh: again });
+      after = openCount({ ...t, schedule: res }, upcomingOf({ ...t, schedule: res }, season, played));
+      return res;
+    }, () => { const n = open - after; return (again ? 'Opnieuw verdeeld' : `${n} ${n === 1 ? 'taak' : 'taken'} verdeeld`) + (after ? ` · ${after} open: niemand meer vrij` : ''); });
   };
-  // ruilen of overnemen: de wedstrijden eerst zoals ze in de planner staan (met plekken), dan de wijziging
-  const change = (fn, msg) => {
-    update((d) => {
-      const t = activeTeam(d);
-      const ids = new Set(entries.map((e) => e.id));
-      t.schedule = fn((t.schedule || []).map((x) => (ids.has(x.id) ? viewEntry(t, x) : x)));
-    });
-    setSel(null);
-    toast(msg);
-  };
-  const copy = () => {
-    const msg = buildTaskOverview(team, entries, season);
-    copyText(msg, 'Overzicht gekopieerd · plak het in de groepsapp').then((ok) => { if (!ok) setText(msg); });
+  const share = async () => {
+    const t = buildTaskOverview(team, entries, season);
+    if (navigator.share) {
+      try { await navigator.share({ text: t }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    copyText(t, 'Overzicht gekopieerd · plak het in de groepsapp').then((ok) => { if (!ok) setText(t); });
   };
 
+  // ---------- helpers voor de weergave ----------
   const short = (iso) => { const s = new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', ''); return s.charAt(0).toUpperCase() + s.slice(1); };
-  const day = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }).replace('.', '');
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const counts = players.filter((p) => coachKids.indexOf(p.id) === -1).map((p) => tally[p.id] || 0);
+  const dateTile = (iso) => { const d = new Date(iso + 'T12:00:00'); return html`<span class="mdate tp-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString('nl-NL', { month: 'short' }).replace('.', '')}</span></span>`; };
+  let filled = 0, total = 0;
+  for (const e of entries) for (const t of tasksOf(e)) { const a = e.tasks[t.key] || []; total += a.length; filled += a.filter(Boolean).length; }
+  const R = 19, C = 2 * Math.PI * R, frac = total ? filled / total : 1;
+
+  // ---------- Rooster ----------
+  const pillsFor = (e, list, kind, key) => list.map((id, i) => {
+    const warn = id && (e.absent || []).indexOf(id) !== -1;
+    return html`<button type="button" key=${key + i} class=${'tp-pill' + (id ? '' : ' open') + (warn ? ' warn' : '')}
+      aria-label=${`${kind === 'coach' ? 'Backup coach' : taskByKey(key).label} ${short(e.date)}: ${id ? nameOf(id) : 'open'}`}
+      onClick=${() => setPick({ id: e.id, slot: { kind, key, i } })}>${id ? nameOf(id) : 'open'}${warn ? html`<small>afgemeld</small>` : ''}</button>`;
+  });
+  const matchCard = (e) => {
+    const games = gamesOf(team, e);
+    const rows = tasksOf(e).filter((t) => (e.tasks[t.key] || []).length);
+    const tags = [e.zaalwacht ? '🏟️ zaalwacht' : '', e.clubtaken ? '☕ bardienst' : '', (e.absent || []).length ? `🙋 afgemeld: ${e.absent.map(nameOf).join(', ')}` : '',
+      (e.noDrive || []).length && tasksOf(e).some((t) => t.key === 'rijden') ? `rijdt niet: ${e.noDrive.map(nameOf).join(', ')}` : ''].filter(Boolean);
+    return html`<section class="card tp-mcard" key=${e.id}>
+      <div class="tp-mh">${dateTile(e.date)}
+        <span class="tp-mt"><b>${games ? cap(LUIK[e.luik] || LUIK[games.length + 1] || 'speeldag') : e.opponent || 'Tegenstander'}</b>
+          <small>${[whereOf(e), games ? games.map((g) => `${g.time ? g.time + ' ' : ''}${g.opponent || 'Tegenstander'}`).join(' · ') : e.time].filter(Boolean).join(' · ')}</small></span>
+      </div>
+      ${tags.length > 0 && html`<div class="tp-tags">${tags.map((x) => html`<span key=${x}>${x}</span>`)}</div>`}
+      ${e.backupCoach && html`<div class="tp-trow"><span class="tp-ti" aria-hidden="true">📋</span><span class="tp-tl">Backup coach</span>
+        <span class="tp-pills">${pillsFor(e, e.coaches && e.coaches.length ? e.coaches : [''], 'coach', 'coach')}</span></div>`}
+      ${rows.map((t) => html`<div class="tp-trow" key=${t.key}><span class="tp-ti" aria-hidden="true">${t.emoji}</span><span class="tp-tl">${t.label}</span>
+        <span class="tp-pills">${pillsFor(e, e.tasks[t.key], 'task', t.key)}</span></div>`)}
+      ${!rows.length && !e.backupCoach && html`<span class="small tp-none">Geen taken bij deze wedstrijd.</span>`}
+    </section>`;
+  };
+  // verdeling per gezin dit seizoen (coaches apart: zij coachen al)
+  const fam = players.map((p) => ({ p, n: tally[p.id] || 0, coach: coachKids.indexOf(p.id) !== -1 })).sort((a, b) => b.n - a.n || (a.p.nick || a.p.name).localeCompare(b.p.nick || b.p.name, 'nl'));
+  const counts = fam.filter((x) => !x.coach).map((x) => x.n);
   const lo = counts.length ? Math.min(...counts) : 0, hi = counts.length ? Math.max(...counts) : 0;
-  const anyTally = players.some((p) => tally[p.id]);
-
-  // samenvatting en instellingen van Taken dit seizoen
-  const nf = (n) => (n > 1 ? n + ' fluiters' : n ? '1 fluiter' : 'geen fluiter');
-  const summary = (team.type === 'zaal'
-    ? `Zaal: ${needs.zaal.fruit ? 'fruit' : 'geen fruit'} · zaalwacht ${nf(needs.zaal.fluiten)}, scorebord, gastheer/-vrouw${needs.zaal.rijden ? ' · uit ' + needs.zaal.rijden + ' rijders' : ''}`
-    : `Veld: ${needs.veld.fruit ? 'fruit' : 'geen fruit'} · thuis ${nf(needs.veld.fluitenThuis)} · uit ${nf(needs.veld.fluitenUit)}${needs.veld.rijden ? ', ' + needs.veld.rijden + ' rijders' : ''}`)
-    + ` · bardienst: bar ${needs.club.bar}${needs.club.tafel ? ', wedstrijdtafel 1' : ' (doet de tafel)'}`;
-  const opts = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, from + i === 0 ? 'Geen' : String(from + i)]);
-  const row = (t, group, key, from, to) => {
-    const seg = html`<${Seg} small label=${t.label + ' ' + group + ' ' + key} value=${needs[group][key] || 0} onChange=${(v) => setNeed(group, key, v)} options=${opts(from, to)} />`;
-    // vier keuzes of meer (fluiten geen–3) passen niet naast het label op een klein scherm: dan eronder
-    return to - from + 1 > 3
-      ? html`<div class="col" style="gap:6px" key=${group + key}><span class="t" style="font-weight:700">${t.emoji} ${t.label}</span>${seg}</div>`
-      : html`<div class="between" key=${group + key}><span class="t" style="font-weight:700">${t.emoji} ${t.label}</span><div style="width:${(to - from + 1) * 52 + 12}px">${seg}</div></div>`;
-  };
-  const rideRow = (group) => html`<div class="col" style="gap:6px"><span class="t" style="font-weight:700">🚗 Rijden</span>
-    <${Seg} small label=${'Rijden bij uit ' + group} value=${needs[group].rijden || 0} onChange=${(v) => setNeed(group, 'rijden', v)} options=${opts(0, 4)} /></div>`;
-  const sec = (title, note) => html`<div class="col" style="gap:1px;margin-top:4px"><span class="label">${title}</span>${note && html`<span class="small">${note}</span>`}</div>`;
-  const fixed = (keys) => html`<span class="small">${keys.map((k) => taskByKey(k).emoji + ' ' + taskByKey(k).short).join(' · ')}: 1</span>`;
-
-  // keuzepaneel onder een plek: wie neemt het over, of met wie is er geruild
-  const panel = (e, t, i, from) => {
-    const s = { id: e.id, key: t.key, i };
-    const rows = players.filter((p) => p.id !== from)
-      .map((p) => ({ p, o: swapOptions(team, entries, s, p.id) }))
-      .filter((r) => r.o.take || r.o.swaps.length)
-      .sort((a, b) => (tally[a.p.id] || 0) - (tally[b.p.id] || 0));
-    return html`<div class="tp-panel">
-      <span class="small">${from ? html`Ruil van <b>${nameOf(from)}</b>: kies wie het overneemt, of de beurt die ${nameOf(from)} daarvoor terug doet.` : 'Wie doet het? Wie de minste taken heeft, staat bovenaan.'}</span>
-      ${rows.map(({ p, o }) => html`<div class="tp-cand" key=${p.id}>
-        <span class="tp-cname">${p.nick || p.name}<span class="small">${tally[p.id] || 0}×</span></span>
-        <span class="wrap">
-          ${o.take && html`<button type="button" class="chip tp-chip" onClick=${() => change((sch) => assignSlot(sch, s, p.id), from ? `${p.nick || p.name} neemt het over` : `${p.nick || p.name} ingedeeld`)}>${from ? 'Neemt over' : 'Kies'}</button>`}
-          ${o.swaps.map((b) => { const x = entries.find((y) => y.id === b.id); const tb = taskByKey(b.key); return html`<button type="button" class="chip tp-chip" aria-label=${'Ruilen met ' + tb.short + ' ' + day(x.date)} onClick=${() => change((sch) => swapSlots(sch, s, b), `Geruild: ${nameOf(from)} ↔ ${p.nick || p.name}`)}>↔ ${tb.emoji} ${b.id === e.id ? tb.short : day(x.date)}</button>`; })}
-        </span>
+  const top = Math.max(1, ...fam.map((x) => x.n));
+  const rooster = html`
+    <section class="card tp-hero">
+      <div class="tt-hero tp-hh">
+        <svg class=${'tt-ring' + (open ? '' : ' done')} viewBox="0 0 48 48" aria-hidden="true">
+          <circle class="tt-tr" cx="24" cy="24" r=${R} />
+          ${filled > 0 && html`<circle class="tt-fl" cx="24" cy="24" r=${R} style=${`stroke-dasharray:${(C * frac).toFixed(1)} ${C.toFixed(1)}`} />`}
+        </svg>
+        <span class="tt-num num" aria-hidden="true">${open ? open : '✓'}</span>
+        <span class="tt-t"><b>${entries.length ? (open ? `${open} ${open === 1 ? 'plek' : 'plekken'} open` : 'Alles verdeeld') : 'Geen wedstrijden'}</b>
+          <small>${entries.length ? `${entries.length} ${entries.length === 1 ? 'wedstrijd' : 'wedstrijden'} · ${filled} van ${total} ingevuld` : 'Zet eerst wedstrijden in het programma'}</small></span>
+      </div>
+      ${entries.length > 0 && (open
+        ? html`<button type="button" class="btn primary block" onClick=${() => distribute(false)}><${Icon} name="team" size=${18} /> Verdeel eerlijk</button>`
+        : html`<button type="button" class="btn plain block" onClick=${() => setFresh(true)}>Alles opnieuw verdelen</button>`)}
+      ${entries.length > 0 && html`<div class="row">
+        <button type="button" class="btn soft grow" onClick=${share}><${Icon} name="share" size=${18} /> Deel overzicht</button>
+        <button type="button" class="btn plain grow" onClick=${() => setMsg(true)}><${Icon} name="edit" size=${18} /> Bericht</button>
+      </div>`}
+      <span class="small tp-hint">${open ? 'Verdeel eerlijk vult de open plekken; wat al ingevuld is blijft staan.' : 'Tik op een naam om iemand anders te kiezen, te ruilen of er iemand bij te zetten.'}</span>
+      ${text && html`<textarea class="input" style="height:180px;padding:10px;font-size:14px;font-weight:600" readonly value=${text} onFocus=${(ev) => ev.target.select()}></textarea>
+        <span class="small">Kopiëren lukte niet automatisch: houd de tekst vast en kies Kopieer.</span>`}
+    </section>
+    ${entries.map(matchCard)}
+    ${fam.some((x) => x.n) && html`<section class="card tp-fair">
+      <div class="tp-sh"><b>Verdeling dit seizoen</b><small>${lo === hi ? `Iedereen ${hi} ${hi === 1 ? 'taak' : 'taken'}` : `${lo} tot ${hi} taken per gezin`}${coachKids.length ? ' · coaches apart' : ''}</small></div>
+      ${fam.map(({ p, n, coach }) => html`<div class="tp-frow" key=${p.id}>
+        <span class="tp-fn">${p.nick || p.name}${coach ? html`<small>coach</small>` : ''}</span>
+        <span class="pbar"><span style=${`width:${Math.max(n ? 6 : 0, (n / top) * 100)}%`}><i style="flex:1 1 0;background:var(--blue-2-line)"></i></span></span>
+        <span class="tp-fc num">${n}</span>
       </div>`)}
-      ${!rows.length && html`<span class="small">Niemand is vrij voor deze taak.</span>`}
-      <div class="row">
-        ${from && html`<button type="button" class="btn plain grow" style="min-height:40px" onClick=${() => change((sch) => assignSlot(sch, s, ''), 'Plek weer open')}>Maak leeg</button>`}
-        <button type="button" class="btn plain grow" style="min-height:40px" onClick=${() => setSel(null)}>Sluiten</button>
-      </div>
-    </div>`;
-  };
+    </section>`}`;
 
-  return html`<${Sheet} onClose=${onClose} label="Teamtaken">
-    <span class="h2" style="font-size:22px">Teamtaken</span>
-    <span class="sub">${entries.length
-      ? html`Op basis van de <b>${entries.length} ${entries.length === 1 ? 'wedstrijd' : 'wedstrijden'}</b> in je programma vanaf vandaag. Komt er een wedstrijd bij? Tik dan weer op <b>Verdeel onder teamleden</b>: wat al ingevuld is, blijft staan.`
-      : 'Er staan nog geen komende wedstrijden in je programma. Voeg ze eerst toe bij Programma; daarna verdeel je hier alle taken in één keer.'}</span>
+  // ---------- Aantallen ----------
+  const srow = (t, title, sub, group, key, min, max) => html`<div class="tp-srow" key=${group + key}>
+    <span class="tp-ti" aria-hidden="true">${t.emoji}</span>
+    <span class="tp-st"><b>${title}</b>${sub && html`<small>${sub}</small>`}</span>
+    <${Stepper} small value=${needs[group][key] || 0} min=${min} max=${max} zero="Geen" label=${title} onChange=${(v) => setNeed(group, key, v)} />
+  </div>`;
+  const aantal = html`
+    ${veldToo && html`<section class="card tp-set">
+      <div class="tp-sh"><b>Veld</b><small>Bij elke veldwedstrijd</small></div>
+      ${srow(taskByKey('fruit'), 'Fruit', 'Op Geen als jullie geen fruit meer doen', 'veld', 'fruit', 0, 1)}
+      ${srow(taskByKey('fluiten'), 'Fluiten thuis', 'Scheidsrechters bij thuiswedstrijden', 'veld', 'fluitenThuis', 0, 3)}
+      ${srow(taskByKey('fluiten'), 'Fluiten uit', 'Op Geen als de thuisclub fluit', 'veld', 'fluitenUit', 0, 3)}
+      ${srow(taskByKey('rijden'), 'Rijden', 'Bij uitwedstrijden', 'veld', 'rijden', 0, 4)}
+    </section>`}
+    ${zaalToo && html`<section class="card tp-set">
+      <div class="tp-sh"><b>Zaal</b><small>Bij elke zaalwedstrijd</small></div>
+      ${srow(taskByKey('fruit'), 'Fruit', 'Op Geen als jullie geen fruit meer doen', 'zaal', 'fruit', 0, 1)}
+      ${srow(taskByKey('rijden'), 'Rijden', 'Als je in een andere zaal speelt', 'zaal', 'rijden', 0, 4)}
+      <div class="tp-sub">Als jullie zaalwacht hebben</div>
+      ${srow(taskByKey('fluiten'), 'Fluiten', 'Thuis of uit maakt niet uit', 'zaal', 'fluiten', 0, 3)}
+      ${srow(taskByKey('scorebord'), 'Wedstrijdbord', '', 'zaal', 'scorebord', 0, 2)}
+      ${srow(taskByKey('gastheer'), 'Gastheer/-vrouw', '', 'zaal', 'gastheer', 0, 2)}
+    </section>`}
+    <section class="card tp-set">
+      <div class="tp-sh"><b>Bardienst</b><small>Als de club jullie indeelt; zet hem aan bij de wedstrijd</small></div>
+      ${srow(taskByKey('bar'), 'Bardienst', 'De club verdeelt ze over bar en wedstrijdtafel', 'club', 'bar', 1, 4)}
+    </section>
+    <span class="small tp-foot">Dit geldt voor wedstrijden waar nog niemand is ingevuld. Wijkt één wedstrijd af? Open hem en kies bij Taken → Aantallen. Een drie-, vier- of vijfluik telt als één dag.</span>`;
 
-    <div class="taskblock">
-      <button type="button" class="tp-fold" aria-expanded=${needsOpen ? 'true' : 'false'} onClick=${() => setNeedsOpen(!needsOpen)}>
-        <span class="col" style="gap:1px;text-align:left"><span class="t" style="font-weight:800">Taken dit seizoen</span>
-          <span class="small">${summary}</span></span>
-        <span class=${'tp-chev' + (needsOpen ? ' open' : '')}><${Icon} name="chev" size=${16} /></span>
-      </button>
-      ${needsOpen && html`<${Seg} label="Veld of zaal" value=${kind} onChange=${setKind} options=${[['veld', 'Veld'], ['zaal', 'Zaal']]} />
-        ${sec('Elke wedstrijd', 'Geen fruit meer (oudere jeugd)? Zet fruit op Geen. Invalcoach zet je per wedstrijd aan met Backup coach.')}
-        ${row(taskByKey('fruit'), kind, 'fruit', 0, 1)}
-        ${kind === 'veld' && html`
-          ${sec('Thuis')}
-          ${row(taskByKey('fluiten'), 'veld', 'fluitenThuis', 0, 3)}
-          ${sec('Uit')}
-          ${row(taskByKey('fluiten'), 'veld', 'fluitenUit', 0, 3)}
-          ${rideRow('veld')}`}
-        ${kind === 'zaal' && html`
-          ${sec('Zaalwacht · als die aan staat', 'Thuis of uit maakt niet uit.')}
-          ${row(taskByKey('fluiten'), 'zaal', 'fluiten', 0, 3)}
-          ${fixed(['scorebord', 'gastheer'])}
-          ${sec('Andere zaal')}
-          ${rideRow('zaal')}`}
-        ${sec('Bardienst · als je die bij de wedstrijd aanzet', 'Wedstrijdtafel op Geen: de bar doet de tafel erbij.')}
-        ${row(taskByKey('bar'), 'club', 'bar', 1, 2)}
-        ${row(taskByKey('tafel'), 'club', 'tafel', 0, 1)}
-        <span class="small">Fluiten op Geen: geen scheidsrechter nodig. Rijden: eerst de vaste coaches, de invalcoaches en de fluiters van die wedstrijd, dan andere ouders. Een drie-, vier- of vijfluik telt als één dag. Geldt voor wedstrijden waar nog niemand is ingevuld; afwijken kan per wedstrijd.</span>`}
+  // ---------- Wie doet wat ----------
+  const doesIt = (t, id) => (coachKids.indexOf(id) !== -1 && COACH_OK.indexOf(t.key) === -1 ? coachDoes(team, t.key, id) : skipOf(team, t.key).indexOf(id) === -1);
+  const toggleDo = (t, id) => (coachKids.indexOf(id) !== -1 && COACH_OK.indexOf(t.key) === -1 ? toggleCoachDo(t.key, id) : toggleSkip(t.key, id));
+  const wie = html`
+    <section class="card tp-set">
+      <div class="tp-sh"><b>Vaste coaches</b><small>Tik het kind van elke vaste coach. Zij rijden als eerste${fruitOn ? ' en doen fruit' : ''}; andere taken alleen als je ze daar hieronder bij zet.</small></div>
+      <div class="wrap tp-chips">${players.map((p) => html`<button type="button" class="chip" key=${p.id} aria-pressed=${coachKids.indexOf(p.id) !== -1 ? 'true' : 'false'} onClick=${() => toggleCoach(p.id)}>${p.nick || p.name}</button>`)}</div>
+    </section>
+    <section class="card tp-set">
+      <div class="tp-sh"><b>Per taak</b><small>Tik een taak open en tik iemand uit die het niet doet, bijvoorbeeld niet fluiten of geen auto. Verdeel eerlijk houdt daar rekening mee.</small></div>
+      ${known.map((t) => {
+        const yes = players.filter((p) => doesIt(t, p.id));
+        const no = players.filter((p) => !doesIt(t, p.id));
+        const isOpen = who === t.key;
+        return html`<div class="tp-wblock" key=${t.key}>
+          <button type="button" class="tp-wrow" aria-expanded=${isOpen ? 'true' : 'false'} onClick=${() => setWho(isOpen ? null : t.key)}>
+            <span class="tp-ti" aria-hidden="true">${t.emoji}</span>
+            <span class="tp-st"><b>${t.label}</b><small>${no.length ? `${yes.length} van ${players.length} · niet: ${no.map((p) => p.nick || p.name).join(', ')}` : 'Iedereen'}</small></span>
+            <span class=${'tp-chev' + (isOpen ? ' open' : '')} aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
+          </button>
+          <${Reveal} open=${isOpen}><div class="wrap tp-chips">${players.map((p) => {
+            const coach = coachKids.indexOf(p.id) !== -1 && COACH_OK.indexOf(t.key) === -1;
+            return html`<button type="button" class="chip" key=${p.id} aria-pressed=${doesIt(t, p.id) ? 'true' : 'false'} onClick=${() => toggleDo(t, p.id)}>${p.nick || p.name}${coach ? html` <small class="tp-ctag">coach</small>` : ''}</button>`;
+          })}</div></${Reveal}>
+        </div>`;
+      })}
+    </section>
+    <span class="small tp-foot">Rijden: eerst de vaste coaches, de invalcoaches en de fluiters van die wedstrijd (die gaan toch), dan andere ouders. Twee taken voor één gezin (bijvoorbeeld vader coacht, moeder fluit) zet je met de hand: tik op de plek en kies Erbij.</span>`;
+
+  // ---------- kiezer ----------
+  const pe = pick && entries.find((x) => x.id === pick.id);
+  const onPick = (ne, m) => { withUndo((sch) => sch.map((x) => (x.id === ne.id ? ne : x)), m); setPick(null); };
+  const onSwapDay = (b, pid, m) => { const s = { id: pick.id, key: pick.slot.key, i: pick.slot.i }; withUndo((sch) => swapSlots(sch, s, b), m); setPick(null); };
+  // aanrader: wie dit seizoen de minste taken heeft en vrij is (zoals Verdeel eerlijk zou kiezen)
+  const best = (() => {
+    if (!pe || pick.slot.kind === 'coach') return '';
+    const holder = slotHolder(pe, pick.slot);
+    const res = planSeason({ ...team, schedule: (team.schedule || []).map((x) => (x.id === pe.id ? putAt(pe, pick.slot, '') : x)) }, season, { played });
+    const after = res.find((x) => x.id === pe.id);
+    const id = after ? ((after.tasks || {})[pick.slot.key] || [])[pick.slot.i] : '';
+    return id && id !== holder ? id : '';
+  })();
+
+  return html`<${Sheet} tall onClose=${onClose} label="Teamtaken">
+    <div class="col" style="gap:2px">
+      <span class="h2" style="font-size:22px">Teamtaken</span>
+      <span class="small">Wie wat doet bij de komende wedstrijden: eerlijk verdeeld, makkelijk te ruilen.</span>
     </div>
-
-    <div class="taskblock">
-      <button type="button" class="tp-fold" aria-expanded=${whoOpen ? 'true' : 'false'} onClick=${() => setWhoOpen(!whoOpen)}>
-        <span class="col" style="gap:1px;text-align:left"><span class="t" style="font-weight:800">Wie doet wat</span>
-          <span class="small">${[coachKids.length ? `Vaste coaches: ${coachKids.map(nameOf).join(', ')}` : '', ...known.filter((t) => ((team.taskSkip || {})[t.key] || []).length).map((t) => `${t.label}: ${players.filter((p) => skipOf(team, t.key).indexOf(p.id) === -1).length} van ${players.length}`)].filter(Boolean).join(' · ') || 'Iedereen doet alles'}</span></span>
-        <span class=${'tp-chev' + (whoOpen ? ' open' : '')}><${Icon} name="chev" size=${16} /></span>
-      </button>
-      ${whoOpen && html`<div class="col" style="gap:6px">
-          <span class="label">📋 Vaste coaches</span>
-          <span class="small">Tik het kind van elke vaste coach. ${fruitOn ? 'Coaches rijden als eerste en doen verder alleen fruit.' : 'Coaches rijden als eerste en krijgen verder geen taken.'}</span>
-          <div class="wrap">${players.map((p) => html`<button type="button" class="chip" aria-pressed=${coachKids.indexOf(p.id) !== -1 ? 'true' : 'false'} onClick=${() => toggleCoach(p.id)}>${p.nick || p.name}</button>`)}</div>
-        </div>
-        <span class="small" style="margin-top:6px">Per taak: tik een naam uit als die ouder het niet doet, bijvoorbeeld niet fluiten of geen auto. Verdelen houdt daar rekening mee.</span>
-        ${known.map((t) => html`<div class="col" style="gap:6px" key=${t.key}>
-          <span class="label">${t.emoji} ${t.label}</span>
-          <div class="wrap">${players.map((p) => { const coach = coachKids.indexOf(p.id) !== -1 && COACH_OK.indexOf(t.key) === -1; return html`<button type="button" class="chip" disabled=${coach} aria-pressed=${skipOf(team, t.key).indexOf(p.id) === -1 ? 'true' : 'false'} onClick=${() => toggleSkip(t.key, p.id)}>${p.nick || p.name}${coach ? ' · coach' : ''}</button>`; })}</div>
-        </div>`)}`}
-    </div>
-
-    ${entries.length > 0 && html`<button type="button" class="btn primary block" disabled=${!open} onClick=${() => distribute(false)}><${Icon} name="team" size=${18} /> Verdeel onder teamleden</button>
-      <div class="between" style="margin-top:-4px">
-        <span class="small">${open ? `${open} ${open === 1 ? 'plek' : 'plekken'} nog open` : 'Alle taken zijn verdeeld'}</span>
-        ${!open && html`<button type="button" class="link" onClick=${() => setFresh(true)}>Opnieuw verdelen</button>`}
-      </div>
-      <button type="button" class="btn soft block" onClick=${copy}><${Icon} name="copy" size=${18} /> Kopieer voor WhatsApp</button>
-      <span class="small">In het bericht staat het overzicht per wedstrijd en per kind, en dat ouders bij verhindering zelf ruilen en het de coach laten weten. Is er geruild? Tik hieronder op de naam en kies met wie.</span>`}
-    ${text && html`<textarea class="input" style="height:180px;padding:10px;font-size:14px;font-weight:600" readonly value=${text} onFocus=${(ev) => ev.target.select()}></textarea>
-      <span class="small">Kopiëren lukte niet automatisch: houd de tekst vast en kies Kopieer.</span>`}
-
-    ${anyTally && html`<div class="col" style="gap:6px">
-      <span class="label">Dit seizoen: ${lo === hi ? `iedereen ${hi} ${hi === 1 ? 'taak' : 'taken'}` : `${lo} tot ${hi} taken per gezin`}${coachKids.length ? ' (coaches niet meegeteld)' : ''}</span>
-      <div class="wrap">${players.map((p) => html`<span class="tp-count">${p.nick || p.name}${coachKids.indexOf(p.id) !== -1 ? ' · coach' : ''} <b>${tally[p.id] || 0}</b></span>`)}</div>
-    </div>`}
-
-    ${entries.map((e) => {
-      const slots = tasksOf(e).flatMap((t) => (e.tasks[t.key] || []).map((id, i) => ({ t, i, id })));
-      const absent = e.absent || [];
-      const co = coachesOf(e);
-      const games = gamesOf(team, e);
-      const info = [games ? games.map((g) => `${g.time ? g.time + ' ' : ''}${g.opponent || 'Tegenstander'}`).join(' · ') : '', e.zaalwacht ? '🏟️ zaalwacht' : '', e.clubtaken ? '☕ bardienst' : '', e.backupCoach ? '📋 backup coach: ' + (co.length ? co.map(nameOf).join(', ') : 'gezocht') : '',
-        absent.length ? 'afgemeld: ' + absent.map(nameOf).join(', ') : '', (e.noDrive || []).length && tasksOf(e).some((t) => t.key === 'rijden') ? 'rijdt niet: ' + e.noDrive.map(nameOf).join(', ') : ''].filter(Boolean);
-      return html`<div class="tp-match" key=${e.id}>
-        <div class="tp-head"><b>${short(e.date)}${!games && e.time ? ' · ' + e.time : ''}</b><span class="tp-opp">${games ? cap(LUIK[e.luik] || LUIK[games.length + 1] || 'speeldag') : e.opponent || 'Tegenstander'}</span><span class="small">${whereOf(e).toLowerCase()}</span></div>
-        ${info.length > 0 && html`<span class="small">${info.join(' · ')}</span>`}
-        ${slots.map(({ t, i, id }) => {
-          const on = sel && sel.id === e.id && sel.key === t.key && sel.i === i;
-          const warn = id && absent.indexOf(id) !== -1;
-          return html`<div class="col" style="gap:6px" key=${t.key + i}>
-            <button type="button" class=${'tp-slot' + (on ? ' on' : '') + (id ? '' : ' open') + (warn ? ' warn' : '')} aria-expanded=${on ? 'true' : 'false'} onClick=${() => setSel(on ? null : { id: e.id, key: t.key, i })}>
-              <span class="tp-task">${t.emoji} ${cap(t.short)}</span>
-              <span class="tp-name">${id ? nameOf(id) : 'open'}${warn ? html` <span class="tp-tag">afgemeld</span>` : ''}</span>
-              <${Icon} name="swaparrows" size=${16} />
-            </button>
-            ${on && panel(e, t, i, id)}
-          </div>`;
-        })}
-        ${!slots.length && html`<span class="small">Geen taken bij deze wedstrijd.</span>`}
-      </div>`;
-    })}
-
-    <button type="button" class="btn plain block" onClick=${onClose}>Klaar</button>
-    ${fresh && html`<${Confirm} title="Alles opnieuw verdelen?" text="Alle namen bij de komende wedstrijden gaan eruit en worden opnieuw eerlijk verdeeld, ook geruilde taken. De backup coach blijft staan." yes="Opnieuw verdelen"
+    <div class="sheet-tabs"><${Seg} label="Onderdeel van Teamtaken" value=${tab} onChange=${setTab} options=${[['rooster', 'Rooster'], ['aantal', 'Aantallen'], ['wie', 'Wie doet wat']]} /></div>
+    <${TabPane} k=${tab} order=${TABS}>
+      ${tab === 'rooster' ? rooster : tab === 'aantal' ? aantal : wie}
+    </${TabPane}>
+    <button type="button" class="btn primary block tp-klaar" onClick=${onClose}>Klaar</button>
+    ${pe && html`<${SlotPicker} team=${team} e=${pe} slot=${pick.slot} best=${best} entries=${entries} onSwapDay=${onSwapDay} onApply=${onPick} onClose=${() => setPick(null)} />`}
+    ${msg && html`<${MessageSettings} team=${team} entries=${entries} season=${season} sample=${entries[0] || null} start="overzicht" onClose=${() => setMsg(false)} />`}
+    ${fresh && html`<${Confirm} title="Alles opnieuw verdelen?" text="Alle namen bij de komende wedstrijden gaan eruit en worden opnieuw eerlijk verdeeld, ook geruilde taken. De backup coach blijft staan. Je kunt het daarna ongedaan maken." yes="Opnieuw verdelen"
       onYes=${() => { setFresh(false); distribute(true); }} onClose=${() => setFresh(false)} />`}
   </${Sheet}>`;
 }

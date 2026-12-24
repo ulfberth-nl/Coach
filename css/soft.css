@@ -468,3 +468,15 @@ html[data-style=soft] .pb .pb-rest { width: 3px; margin-left: -1.5px; background
 /* Rooster: dezelfde glans, zonder gloed (de blokjes staan dicht op elkaar) */
 html[data-style=soft] .ro-s { box-shadow: inset 0 1px 0 var(--gl-hi); }
 html[data-style=soft] .route.novt .posbar span, html[data-style=soft] .route.novt .pbar > span { animation: none; }
+/* v0.47.11: Teamtaken en Bericht aanpassen in Zacht: groepen vlak met haarlijn (één laag diepte), tegels bol */
+html[data-style=soft] .sheet .tp-hero, html[data-style=soft] .sheet .tp-mcard, html[data-style=soft] .sheet .tp-set, html[data-style=soft] .sheet .tp-fair, html[data-style=soft] .sheet .bv-card { background: var(--sf); box-shadow: var(--sf-flat); }
+html[data-style=soft] .tp-ti { background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .tp-date { background: var(--sf); color: var(--ink); box-shadow: var(--sf-flat); }
+html[data-style=soft] .tp-pill { border: none; background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .tp-pill:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .tp-pill.open { background: var(--sf); box-shadow: inset 0 0 0 1.5px var(--orange); }
+html[data-style=soft] .pk-btn { border: none; background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .pk-btn:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .stepper.sm button { border: none; background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .stepper.sm button:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .bv-in { background: var(--sf); box-shadow: var(--sf-in-s); border-color: transparent; }

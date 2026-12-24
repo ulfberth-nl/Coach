@@ -303,6 +303,18 @@ export function cleanImport(s) {
     if (isObj(t.lines)) for (const k of Object.keys(t.lines)) clampN(t.lines, k, 0, 10, 1);
     if (isObj(t.rules)) { clampN(t.rules, 'maxBench', 0, 120, 10); clampN(t.rules, 'turnsPerPeriod', 0, 30, 0); clampN(t.rules, 'perMoment', 1, 12, 1); clampN(t.rules, 'minInterval', 0, 60, 2); clampN(t.rules, 'marge', 0, 60, 5); }
     if (isObj(t.taskNeeds)) for (const g of Object.values(t.taskNeeds)) if (isObj(g)) for (const k of Object.keys(g)) clampN(g, k, 0, 6, 0);
+    // eigen vorm van het bericht (v0.47.11): alleen korte tekst en een lijst onderdelen
+    if (t.msgCfg != null) {
+      if (!isObj(t.msgCfg)) delete t.msgCfg;
+      else {
+        for (const k of Object.keys(t.msgCfg)) if (['open', 'close', 'ovOpen', 'ovClose', 'off', 'perKind'].indexOf(k) === -1) delete t.msgCfg[k];
+        for (const k of ['open', 'close', 'ovOpen', 'ovClose']) { if (t.msgCfg[k] != null && typeof t.msgCfg[k] !== 'string') delete t.msgCfg[k]; capS(t.msgCfg, k, 500); }
+        if (t.msgCfg.off != null) t.msgCfg.off = Array.isArray(t.msgCfg.off) ? t.msgCfg.off.filter((x) => typeof x === 'string').slice(0, 20) : [];
+        if (t.msgCfg.perKind != null) t.msgCfg.perKind = !!t.msgCfg.perKind;
+      }
+    }
+    if (t.taskCoachDo != null && !isObj(t.taskCoachDo)) delete t.taskCoachDo;
+    if (isObj(t.taskCoachDo)) for (const k of Object.keys(t.taskCoachDo)) t.taskCoachDo[k] = Array.isArray(t.taskCoachDo[k]) ? t.taskCoachDo[k].filter((x) => typeof x === 'string').slice(0, 60) : [];
     if (t.schedule != null) {
       t.schedule = Array.isArray(t.schedule) ? t.schedule.filter((e) => isObj(e) && typeof e.date === 'string' && DATE.test(e.date)).slice(0, 600) : [];
       for (const e of t.schedule) {

@@ -1,6 +1,6 @@
 // Service worker: de app werkt ook zonder bereik langs het veld.
 // Verhoog VERSION bij elke nieuwe versie, dan halen telefoons de nieuwe bestanden op.
-const VERSION = 'coach-v0.47.10';
+const VERSION = 'coach-v0.47.11';
 const FILES = [
   './',
   'index.html',
@@ -47,6 +47,7 @@ const FILES = [
   'js/speeldag.js',
   'js/screens/dagcheck.js',
   'js/screens/slotpicker.js',
+  'js/screens/berichtvorm.js',
   'js/screens/team.js',
   'js/screens/spelers.js',
   'fonts/nunito-latin-500-normal.woff2',

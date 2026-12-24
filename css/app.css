@@ -3937,3 +3937,77 @@ html[data-theme=dark] { --glass-tint: rgba(18,26,44,.12); --glass-glow: rgba(170
 .tt-chip.gap { background: var(--orange-soft); box-shadow: inset 0 0 0 1px var(--orange-tint); }
 .tt-chip.gap b { color: var(--tx-orange-6); }
 .route.novt .tt-fl, .reduce .tt-fl { animation: none; }
+
+/* ===== v0.47.11: vensters met tabbladen houden hun hoogte; Teamtaken opnieuw ingedeeld; bericht aanpassen ===== */
+/* Raymond: 'het menu van de wedstrijd popt op en neer naarmate je door het menu gaat'. Eén hoogte, de inhoud glijdt. */
+.sheet.tall { height: 88dvh; }
+.sheet.tall > .sheet-foot { margin-top: auto; }
+.tab-pane { display: flex; flex-direction: column; gap: 12px; }
+.tab-pane[data-dir=r] { animation: paneR .3s var(--ease-out) both; }
+.tab-pane[data-dir=l] { animation: paneL .3s var(--ease-out) both; }
+@keyframes paneR { from { opacity: 0; transform: translateX(22px); } }
+@keyframes paneL { from { opacity: 0; transform: translateX(-22px); } }
+/* stepper in een regel */
+.stepper.sm { flex: none; gap: 4px; }
+.stepper.sm button { width: 36px; height: 36px; border-radius: 12px; font-size: 19px; }
+.stepper.sm .st-val { min-width: 46px; font-size: 16px; }
+.stepper .st-val.st-zero { color: var(--muted); font-size: 14px; }
+/* kiezer: ruilen of erbij */
+.pk-row.pk-two { cursor: default; }
+.pk-two .pk-name { flex: 1; }
+.pk-btn { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 38px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); color: var(--blue-text); font: inherit; font-size: 13.5px; font-weight: 800; }
+.pk-btn.plus { border-color: var(--blue-line); background: var(--blue-tint); }
+.pk-note { margin-top: -4px; }
+/* Teamtaken: groepen in het venster */
+.sheet .tp-hero, .sheet .tp-mcard, .sheet .tp-set, .sheet .tp-fair, .sheet .bv-card { gap: 0; padding: 0; border-radius: 20px; background: var(--bg); box-shadow: none; }
+.tp-hero { padding-bottom: 12px !important; }
+.tp-hero > .btn, .tp-hero > .row { margin: 0 12px 8px; width: auto; }
+.tp-hh { min-height: 76px; padding: 12px 12px 10px 14px; }
+.tp-hint { padding: 0 14px; }
+.tp-mh { display: flex; align-items: center; gap: 12px; padding: 12px 14px 8px; }
+.tp-date { flex: 0 0 40px; height: 40px; background: var(--blue-tint); color: var(--blue-text); }
+.tp-mt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tp-mt b { overflow: hidden; font-size: 16px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+.tp-mt small { overflow: hidden; font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.tp-tags { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0 14px 8px 66px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.tp-trow { display: grid; grid-template-columns: 32px minmax(76px, auto) minmax(0, 1fr); align-items: center; gap: 4px 10px; min-height: 52px; padding: 7px 12px 7px 14px; box-shadow: inset 0 1px 0 var(--line); }
+.tp-ti { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; background: var(--card); font-size: 16px; line-height: 1; }
+.tp-tl { font-size: 14px; font-weight: 800; }
+.tp-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.tp-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; max-width: 100%; padding: 0 13px; border: 1px solid var(--line-2); border-radius: 99px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 800; transition: scale .2s var(--spring-play); }
+.tp-pill:active { scale: .95; }
+.tp-pill.open { border: 1.5px dashed var(--orange); background: var(--orange-soft); color: var(--tx-orange-6); }
+.tp-pill.warn { border-color: var(--orange); }
+.tp-pill small { font-size: 10.5px; font-weight: 800; color: var(--tx-orange-6); }
+.tp-none { padding: 0 14px 12px; }
+.tp-sh { display: flex; flex-direction: column; gap: 3px; padding: 14px 14px 10px; }
+.tp-sh b { font-size: 17px; font-weight: 800; }
+.tp-sh small { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--muted); }
+.tp-srow, .tp-wrow { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px 8px 14px; box-shadow: inset 0 1px 0 var(--line); }
+.tp-wrow { border: none; background: none; color: inherit; font: inherit; text-align: left; }
+.tp-st { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tp-st b { font-size: 16px; font-weight: 800; }
+.tp-st small { font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--muted); }
+.tp-sub { padding: 12px 14px 4px; font-size: 13px; font-weight: 800; color: var(--blue-text); box-shadow: inset 0 1px 0 var(--line); }
+.tp-chips { gap: 6px; padding: 2px 14px 14px; }
+.tp-wblock .tp-chips { padding-left: 58px; }
+.tp-ctag { font-size: 10.5px; font-weight: 800; opacity: .7; }
+.tp-foot { padding: 0 6px; }
+.tp-fair { padding-bottom: 10px !important; }
+.tp-frow { display: grid; grid-template-columns: 96px minmax(0, 1fr) 26px; align-items: center; gap: 10px; min-height: 32px; padding: 0 14px; }
+.tp-fn { display: flex; align-items: baseline; gap: 5px; overflow: hidden; font-size: 14px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+.tp-fn small { font-size: 10.5px; font-weight: 800; color: var(--muted); }
+.tp-fc { text-align: right; font-size: 15px; font-weight: 900; }
+.tp-klaar, .bv-done { margin-top: 4px; }
+/* bericht aanpassen */
+.bv-card { padding: 4px 0 8px !important; }
+.bv-field { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 4px; }
+.bv-l { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 800; }
+.bv-std { min-height: 30px; font-size: 13px; }
+.bv-in { height: auto; min-height: 46px; padding: 10px 12px; resize: none; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; background: var(--card); }
+.sheet.tall > .tp-klaar, .sheet.tall > .bv-done { margin-top: auto; }
+.bv-tip { padding: 6px 14px 4px; }
+.bv-h { padding: 12px 14px 6px; font-size: 17px; font-weight: 800; }
+.bv-ph { padding: 4px 4px 0; }
+.bv-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 4px 14px; box-shadow: inset 0 1px 0 var(--line); font-size: 15px; font-weight: 700; }
+.bv-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
