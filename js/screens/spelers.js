@@ -277,7 +277,7 @@ function TeamCharts({ players }) {
         <span class="sp-pb"><i class="m" style=${`width:${(r.main / n) * 100}%;--c:${POS_COLORS[r.k]}`}></i><i class="o" style=${`width:${(r.also / n) * 100}%;--c:${POS_COLORS[r.k]}`}></i></span>
         <span class="sp-pn num">${r.main}${r.also ? html`<small>+${r.also}</small>` : ''}</span>
       </div>`)}
-      <div class="sp-legend"><span><i class="m"></i>beste plek</span><span><i class="o"></i>staat er ook graag</span></div>
+      <div class="sp-legend"><span><i class="m"></i>voorkeur</span><span><i class="o"></i>staat er ook graag</span></div>
     </div>
   </section>`;
 }
@@ -364,8 +364,8 @@ function LevelBars({ value, onChange }) {
 // (heetst); aan elkaar grenzende gebieden smelten subtiel samen'): geen vakken meer te zien, alleen de namen in het
 // veld gegraveerd. Elk gekozen vak is een zachte warmtevlek (radiaal verloop); alle vlekken samen gaan door één
 // filter dat de dichtheid kleurt als een warmtebeeld (blur → dichtheid naar kleur via een tabel). Waar buren elkaar
-// raken loopt de warmte in elkaar over. Tik = aan/uit; lang drukken = beste plek: de vlek warmt zichtbaar op terwijl
-// je drukt. Nog eens lang drukken op de beste plek: terug naar graag.
+// raken loopt de warmte in elkaar over. Tik = aan/uit; lang drukken = voorkeur (beste plek): de vlek warmt zichtbaar
+// op terwijl je drukt. Nog eens lang drukken op de voorkeur: terug naar graag.
 export { toggleZone, bestZone };
 const GRID = ['VL', 'VC', 'VR', 'ML', 'MC', 'MR', 'AL', 'AC', 'AR'];
 // v0.47.20 (Raymond: 'niet in verhouding, zet de lijnen en posities op de goede plaats'): een echt hockeyveld op schaal
@@ -374,49 +374,51 @@ const GRID = ['VL', 'VC', 'VR', 'ML', 'MC', 'MR', 'AL', 'AC', 'AR'];
 // helft van de tegenstander, midden net onder de middenlijn, achter voor de eigen 23, de laatste man in de strook
 // tussen stippellijn en cirkel, de keeper in de cirkel vlak voor het doel.
 const FM = 3, FW = 55, FL = 91.4, VW = FW + 2 * FM, VH = FL + 2 * FM;
+// v0.47.21 (Raymond: 'aanvallers verder naar voren, middenvelders opgeschoven'): elke linie midden in zijn eigen strook
+// tussen de lijnen. Vleugels voorin naast de cirkel, de midvoor in de cirkel, midden tussen 23 en middenlijn, achter
+// tussen middenlijn en eigen 23, laatste man tussen stippellijn en cirkel, keeper voor het doel.
 const ZG = {
-  VL: [10.5, 33, 17, 14], VC: [27.5, 33, 17, 14], VR: [44.5, 33, 17, 14],
-  ML: [10.5, 51.4, 17, 11], MC: [27.5, 51.4, 17, 11], MR: [44.5, 51.4, 17, 11],
-  AL: [10.5, 62.6, 17, 11], AC: [27.5, 62.6, 17, 11], AR: [44.5, 62.6, 17, 11],
+  VL: [9, 18.6, 17, 12], VC: [27.5, 9, 15, 11], VR: [46, 18.6, 17, 12],
+  ML: [10.5, 34.3, 17, 14], MC: [27.5, 34.3, 17, 14], MR: [44.5, 34.3, 17, 14],
+  AL: [10.5, 57.1, 17, 14], AC: [27.5, 57.1, 17, 14], AR: [44.5, 57.1, 17, 14],
   LM: [27.5, 74.6, 21, 6.4], K: [27.5, 86.9, 15, 8.2]
 };
+// Warmte per plek (v0.47.21, Raymond: 'meer uitlopend naar waar een positie allemaal komt'): een kern op de plek zelf
+// (het warmst, zo zie je welke plek het is) en uitlopers die zwakker zijn: [dx, dy, rx, ry, sterkte] in meters.
+const LOBES = {
+  VL: [[0, 0, 9.5, 7.5, 1], [9, 2.5, 9, 5.5, 0.66], [1, -8, 6.5, 6, 0.55], [0, 8, 6, 5.5, 0.35]], // naar het midden en omhoog
+  VC: [[0, 0, 9, 6.5, 1], [-8.5, 1, 8, 5, 0.62], [8.5, 1, 8, 5, 0.62], [0, 7, 7, 5, 0.4]], // in de cirkel, vooral opzij
+  ML: [[0, 0, 10, 8.5, 1], [0, -11, 7, 10, 0.68], [0, 10, 7, 8, 0.6], [8, 0, 7, 6, 0.4]], // mee op en weg langs de lijn
+  MC: [[0, 0, 13, 12, 1]], // ronde vlek op het middenveld
+  AL: [[0, 0, 10, 8.5, 1], [9, 0, 10, 6, 0.66], [-1, 10, 7, 8, 0.6]], // naar het midden en omlaag
+  AC: [[0, 0, 10, 8.5, 1], [-9.5, 0, 9, 6, 0.6], [9.5, 0, 9, 6, 0.6], [0, 7.5, 7, 5, 0.4]],
+  LM: [[0, 0, 9, 5, 1], [-12, 0, 11, 5, 0.68], [12, 0, 11, 5, 0.68]], // over de breedte
+  K: [[0, 0, 7, 5.5, 1], [-6, 0, 6, 4.5, 0.55], [6, 0, 6, 4.5, 0.55]]
+};
+const mirror = (l) => l.map(([dx, dy, rx, ry, k]) => [-dx, dy, rx, ry, k]);
+LOBES.VR = mirror(LOBES.VL); LOBES.MR = mirror(LOBES.ML); LOBES.AR = mirror(LOBES.AL);
 const pc = (v) => v.toFixed(2) + '%';
 const zStyle = (z) => { const [x, y, w, h] = ZG[z]; return `left:${pc(((x - w / 2 + FM) / VW) * 100)};top:${pc(((y - h / 2 + FM) / VH) * 100)};width:${pc((w / VW) * 100)};height:${pc((h / VH) * 100)}`; };
 const FIELD_LINES = html`<rect x="0" y="0" width="55" height="91.4" rx=".5" /><path d="M0 45.7H55" /><path d="M0 22.9H55" /><path d="M0 68.5H55" />
   <path d="M11.04 0A14.63 14.63 0 0 0 25.67 14.63H29.33A14.63 14.63 0 0 0 43.96 0" /><path class="dash" d="M6.04 0A19.63 19.63 0 0 0 25.67 19.63H29.33A19.63 19.63 0 0 0 48.96 0" />
   <path d="M11.04 91.4A14.63 14.63 0 0 1 25.67 76.77H29.33A14.63 14.63 0 0 1 43.96 91.4" /><path class="dash" d="M6.04 91.4A19.63 19.63 0 0 1 25.67 71.77H29.33A19.63 19.63 0 0 1 48.96 91.4" />
   <path d="M25.67 0V-1.3H29.33V0" /><path d="M25.67 91.4V92.7H29.33V91.4" />`;
-// kleurtabellen voor het warmtebeeld: op een licht veld van amber naar rood, op blauw of donker van paars naar goud
+// Kleurtabellen voor het warmtebeeld (v0.47.21, Raymond: 'voorkeur paars, dat is het warmst'): van amber via oranje
+// en rood naar paars. Graag komt uit op oranje, de voorkeur op paars. Op blauw of donker iets lichter, anders valt
+// paars weg. Plekken die niet gekozen zijn krijgen een koude vlek (eigen laag, zonder kleurtabel).
 const HEAT = {
-  light: { r: '.969 .957 .941 .898 .812', g: '.886 .8 .604 .376 .184', b: '.627 .416 .282 .243 .294', a: '0 .38 .58 .74 .86' },
-  deep: { r: '.294 .627 .886 .961 1', g: '.165 .212 .314 .557 .78', b: '.659 .561 .247 .227 .353', a: '0 .42 .66 .84 .94' }
+  light: { r: '.969 .965 .949 .91 .839 .627 .431', g: '.886 .824 .635 .408 .251 .243 .231', b: '.627 .478 .306 .247 .353 .745 .839', a: '0 .2 .44 .64 .78 .87 .93' },
+  deep: { r: '.294 .969 .961 .933 .878 .698 .769', g: '.165 .753 .604 .353 .251 .373 .549', b: '.659 .31 .235 .235 .561 1 1', a: '0 .2 .42 .62 .78 .9 .96' }
 };
 const HOLD_MS = 480;
 function PosField({ p, onToggle, onBest }) {
   const [pulse, setPulse] = useState(null);
-  const [geo, setGeo] = useState(null);
   const [charge, setCharge] = useState(null);
-  const field = useRef(null);
   const press = useRef(null);
   const zs = zonesOf(p);
   const root = document.documentElement;
   const pal = HEAT[root.dataset.style === 'soft' && root.dataset.theme !== 'dark' ? 'light' : 'deep'];
-  // middelpunt en maat van elk vak meten (voor de warmtevlekken), opnieuw bij een andere breedte
-  useLayoutEffect(() => {
-    const f = field.current;
-    if (!f) return;
-    const measure = () => {
-      const fr = f.getBoundingClientRect();
-      if (!fr.width) return;
-      const z = {};
-      for (const el of f.querySelectorAll('[data-z]')) { const r = el.getBoundingClientRect(); z[el.dataset.z] = { x: r.left - fr.left, y: r.top - fr.top, w: r.width, h: r.height }; }
-      setGeo({ w: fr.width, h: fr.height, z });
-    };
-    measure();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    if (ro) ro.observe(f);
-    return () => { if (ro) ro.disconnect(); clearPress(); };
-  }, []);
+  useEffect(() => () => clearPress(), []);
   const clearPress = () => { const pr = press.current; if (pr) { clearTimeout(pr.t1); clearTimeout(pr.t2); } };
   const bump = (z) => setPulse(z + ':' + Date.now());
   const down = (e, z) => {
@@ -428,45 +430,46 @@ function PosField({ p, onToggle, onBest }) {
   };
   const move = (e) => { const pr = press.current; if (pr && !pr.fired && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 10) { clearPress(); press.current = null; setCharge(null); } };
   const up = () => { const pr = press.current; if (pr) { clearTimeout(pr.t1); clearTimeout(pr.t2); } setCharge(null); };
-  const click = (z) => {
-    const pr = press.current; press.current = null;
-    if (pr && pr.fired) return;
-    onToggle(z); haptic('select'); bump(z);
-  };
-  const say = (z, st) => (st === 'main' ? (p.flex === false ? (z === 'K' ? 'vaste keeper' : 'altijd hier') : 'beste plek') : st === 'pref' ? (z === 'K' ? 'wil keepen' : 'graag') : '');
+  const click = (z) => { const pr = press.current; press.current = null; if (pr && pr.fired) return; onToggle(z); haptic('select'); bump(z); };
+  const say = (z, st) => (st === 'main' ? 'voorkeur' : st === 'pref' ? (z === 'K' ? 'wil keepen' : 'graag') : '');
+  // de namen schuiven nooit op: 'voorkeur' hangt los onder de naam, gewone keuzes krijgen alleen warmte
   const zone = (z) => {
     const st = zoneState(zs, z);
     const name = ZONE_INFO[z].name;
     return html`<button type="button" key=${z} data-z=${z} style=${zStyle(z)} class=${'pz no-hx pz-' + z.toLowerCase() + ' ' + st + (charge === z ? ' charge' : '') + (pulse && pulse.startsWith(z + ':') ? ' bump' : '')}
-      aria-pressed=${st === 'none' ? 'false' : 'true'} aria-label=${`${name}: ${say(z, st) || 'uit'}. Tik om ${st === 'none' ? 'aan' : 'uit'} te zetten, lang drukken voor ${st === 'main' ? 'graag' : 'beste plek'}`}
+      aria-pressed=${st === 'none' ? 'false' : 'true'} aria-label=${`${name}: ${say(z, st) || 'uit'}${st === 'main' && p.flex === false ? ', altijd hier' : ''}. Tik om ${st === 'none' ? 'aan' : 'uit'} te zetten, lang drukken voor ${st === 'main' ? 'graag' : 'voorkeur'}`}
       onPointerDown=${(e) => down(e, z)} onPointerMove=${move} onPointerUp=${up} onPointerLeave=${up} onPointerCancel=${up} onContextMenu=${(e) => e.preventDefault()} onClick=${() => click(z)}>
-      ${st === 'main' && html`<span class="pz-tok" aria-hidden="true">${ini(p)}${p.flex === false ? html`<${Icon} name="lock" size=${10} />` : ''}</span>`}
       <span class="pz-code" aria-hidden="true">${ZONE_INFO[z].code}</span>
-      ${st !== 'none' && z !== 'LM' && html`<small class="pz-st" aria-hidden="true">${say(z, st)}</small>`}
+      ${st === 'main' && html`<small class="pz-st" aria-hidden="true">voorkeur${p.flex === false ? html`<${Icon} name="lock" size=${10} />` : ''}</small>`}
     </button>`;
   };
+  const ALL = GRID.concat(['LM', 'K']);
+  const picked = ALL.filter((z) => zoneState(zs, z) !== 'none').length;
+  const grow = picked > 1 ? 1.2 : 1; // twee of meer plekken: de rand loopt verder uit
   return html`<div class="pf pz-wrap">
-    <div class="pz-field" ref=${field}>
+    <div class="pz-field">
       <svg class="pz-lines" viewBox=${`${-FM} ${-FM} ${VW} ${VH}`} preserveAspectRatio="none" aria-hidden="true">
-        <g class="pz-cut" transform="translate(0 .2)">${FIELD_LINES}</g>
-        <g class="pz-ln">${FIELD_LINES}<circle class="dot" cx="27.5" cy="45.7" r=".45" /></g>
-      </svg>
-      ${geo && html`<svg class="pz-heat" viewBox=${`0 0 ${geo.w} ${geo.h}`} aria-hidden="true">
         <defs>
           <radialGradient id="pz-g"><stop offset="0" stop-opacity="1" /><stop offset=".45" stop-opacity=".85" /><stop offset="1" stop-opacity="0" /></radialGradient>
+          <radialGradient id="pz-gc" class="pz-gc"><stop offset="0" stop-opacity="1" /><stop offset=".5" stop-opacity=".7" /><stop offset="1" stop-opacity="0" /></radialGradient>
+          <filter id="pz-coldf" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.4" /></filter>
           <filter id="pz-heatf" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="9" />
+            <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" />
             <feColorMatrix type="matrix" values="0 0 0 1 0  0 0 0 1 0  0 0 0 1 0  0 0 0 1 0" />
             <feComponentTransfer><feFuncR type="table" tableValues=${pal.r} /><feFuncG type="table" tableValues=${pal.g} /><feFuncB type="table" tableValues=${pal.b} /><feFuncA type="table" tableValues=${pal.a} /></feComponentTransfer>
           </filter>
         </defs>
-        <g filter="url(#pz-heatf)">${GRID.concat(['LM', 'K']).map((z) => { const r = geo.z[z]; if (!r) return null; const st = zoneState(zs, z);
-          const k = z === 'LM' ? [0.72, 1.25] : z === 'K' ? [0.72, 0.85] : [0.78, 0.8];
-          return html`<ellipse key=${z} class=${st + (charge === z ? ' charge' : '')} cx=${r.x + r.w / 2} cy=${r.y + r.h / 2} rx=${r.w * k[0]} ry=${r.h * k[1]} fill="url(#pz-g)" />`; })}</g>
-      </svg>`}
-      ${GRID.map(zone)}${zone('LM')}${zone('K')}
+        <g class="pz-cut" transform="translate(0 .24)">${FIELD_LINES}</g>
+        <g class="pz-ln">${FIELD_LINES}<circle class="dot" cx="27.5" cy="45.7" r=".45" /></g>
+        <g class="pz-cold" filter="url(#pz-coldf)">${ALL.map((z) => { const [x, y] = ZG[z]; const c = LOBES[z][0];
+          return html`<ellipse key=${z} class=${zoneState(zs, z) === 'none' && charge !== z ? 'on' : ''} cx=${x} cy=${y} rx=${c[2] * 0.85} ry=${c[3] * 0.85} fill="url(#pz-gc)" />`; })}</g>
+        <g class="pz-heat" filter="url(#pz-heatf)">${ALL.map((z) => { const [x, y] = ZG[z]; const st = zoneState(zs, z);
+          return html`<g key=${z} class=${'pz-hz ' + st + (charge === z ? ' charge' : '')}>${LOBES[z].map(([dx, dy, rx, ry, k], i) => { const g = i ? grow : 1;
+            return html`<ellipse key=${i} cx=${x + dx * g} cy=${y + dy * g} rx=${rx * g} ry=${ry * g} fill="url(#pz-g)" style=${'--k:' + k} />`; })}</g>`; })}</g>
+      </svg>
+      ${ALL.map(zone)}
     </div>
-    <div class="pf-key pz-key"><span><i class="w1"></i>tik: graag</span><span><i class="w2"></i>lang drukken: beste plek</span><span class="pz-up">↑ speelrichting</span></div>
+    <div class="pf-key pz-key"><span><i class="w0"></i>niet gekozen</span><span><i class="w1"></i>tik: graag</span><span><i class="w2"></i>lang drukken: voorkeur</span><span class="pz-up">↑ speelrichting</span></div>
   </div>`;
 }
 
@@ -503,7 +506,7 @@ function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
       <${LevelBars} value=${p.kracht} onChange=${(v) => set('kracht', v)} />
     </section>
     <section class="card pe-card">
-      <span class="pe-h">Posities<small>Tik waar ${p.nick || 'hij'} graag staat. Lang drukken is zijn beste plek.</small></span>
+      <span class="pe-h">Posities<small>Tik waar ${p.nick || 'hij'} graag staat. Lang drukken is zijn voorkeur.</small></span>
       <${PosField} p=${p} onToggle=${(z) => setP((q) => toggleZone(q, z))} onBest=${(z) => setP((q) => bestZone(q, z))} />
       <${Reveal} open=${!!main}><div class="pe-row">
         <span class="pe-rt"><b>Altijd op deze plek</b><small>${main && p.flex === false ? (main === 'K' ? 'Wordt bij het klaarzetten als keeper voorgesteld.' : 'Staat altijd ' + POS_NAMES[main].toLowerCase() + '.') : main ? 'Uit: krijgt voorrang op ' + POS_NAMES[main].toLowerCase() + ', maar de app mag schuiven voor de balans.' : ''}</small></span>
