@@ -4209,3 +4209,30 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
   .benchcard .benchpill { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; min-height: 40px; padding: 6px 12px; border-radius: 99px; font-size: 14px; }
   .benchcard .benchadd b { display: none; }
 }
+
+/* ===== v0.47.15: compacte bank met gespeeld + nog gepland (Raymond 24 dec avond) ===== */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.benchrow.benchcard { gap: 0; padding: 6px 8px 4px; }
+.bc-title { gap: 7px; font-size: 14px; }
+.bc-key { overflow: hidden; font-size: 11.5px; font-weight: 700; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.benchcard .benchlbl, .benchcard .benchadd { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; justify-content: center; border-radius: 99px; }
+.benchcard .scroll { padding: 10px 10px 10px; margin: -4px -4px -2px; gap: 6px; }
+.benchcard .benchpill { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; min-width: calc(33.3% - 6px); min-height: 46px; padding: 6px 10px 7px 13px; border-radius: 14px; font-size: 14.5px; font-weight: 800; }
+.benchcard .benchpill > .t { grid-column: 2; font-size: 11.5px; }
+.bt-plan { display: contents; }
+.bt-plan .t { grid-column: 2; grid-row: 1; font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.bt-plan .t em { font-style: normal; opacity: .7; }
+.bt-bar { position: relative; grid-column: 1 / -1; display: flex; gap: 1px; height: 6px; border-radius: 99px; background: var(--bg); overflow: visible; }
+.bt-bar i { height: 100%; border-radius: 99px; }
+.bt-bar i.p { background: var(--c, var(--blue-2-line)); }
+.bt-bar i.f { background: var(--cl, var(--ln-blue-4)); }
+.bt-bar b { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--pn-zone-ln); }
+.bt-plan.lv-short, .bt-plan.lv-low { --c: var(--pn-short); --cl: var(--pn-short-l); }
+.bt-plan.lv-up, .bt-plan.lv-extra { --c: var(--pn-up); --cl: var(--pn-up-l); }
+.bt-plan.lv-short .t, .bt-plan.lv-low .t { color: var(--tx-orange-5); }
+.bt-plan.lv-up .t, .bt-plan.lv-extra .t { color: var(--tx-indigo-7); }
+.benchcard .benchpill.hold { box-shadow: 0 0 0 2px var(--pn-zone-ln); }
+@media (max-height: 620px) {
+  .bc-key { display: none; }
+  .benchcard .benchpill { display: grid; min-width: calc(40% - 6px); min-height: 40px; border-radius: 12px; font-size: 13.5px; }
+}

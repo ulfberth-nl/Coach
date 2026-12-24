@@ -533,3 +533,10 @@ html[data-style=soft] .b-ic { background: var(--sf); box-shadow: var(--sf-up-xs)
 html[data-style=soft] .b-ic:active { box-shadow: var(--sf-in-s); }
 html[data-style=soft] .benchrow.benchcard { background: var(--sf); box-shadow: var(--sf-up); }
 html[data-style=soft] .bc-title small { background: var(--sf); box-shadow: var(--sf-in-s); }
+/* v0.47.15 (Raymond: 'de grafiek naast de wisselknop heeft nog 3d balkjes, trek dit strak zoals de rest, wel met goot'):
+   alle balken vlak; de goten blijven */
+html[data-style=soft] .pt-p, html[data-style=soft] .posbar span, html[data-style=soft] .pbar > span > i, html[data-style=soft] .pb .pb-s, html[data-style=soft] .ro-s { background-image: none !important; box-shadow: none; }
+html[data-style=soft] .pt-p b { text-shadow: none; }
+html[data-style=soft] .pt-legend i, html[data-style=soft] .legend i { background-image: none; box-shadow: none; }
+html[data-style=soft] .bt-bar { background: color-mix(in oklab, var(--sf-lo) 10%, transparent); box-shadow: var(--gl-in); height: 8px; padding: 1px; }
+html[data-style=soft] .benchcard .benchpill.hold { box-shadow: 0 0 0 2px var(--pn-zone-ln), var(--sf-up-s); }

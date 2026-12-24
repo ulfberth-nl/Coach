@@ -787,7 +787,13 @@ function LiveView({ match, team }) {
   const tick10 = Math.floor(T / 10);
   // v0.47.14: ook per speler het niveau (te weinig … extra), voor de kleur van de speeltijd op de bank
   const nowLive = useMemo(() => {
-    try { const x = liveData(match, team, T, d, !!pending); const lv = {}; for (const id of x.ids) lv[id] = playLevel(x, x.rows[id]); return { short: shortIds(x).length, lv }; } catch (e) { return { short: 0, lv: {} }; }
+    try {
+      const x = liveData(match, team, T, d, !!pending);
+      const lv = {};
+      for (const id of x.ids) lv[id] = playLevel(x, x.rows[id]);
+      const max = Math.max(1, x.band[1], ...x.ids.map((id) => x.rows[id].total));
+      return { short: shortIds(x).length, lv, rows: x.rows, avg: x.avg, max };
+    } catch (e) { return { short: 0, lv: {}, rows: {}, avg: 0, max: 1 }; }
   }, [match, team, pending, tick10]);
   const nowShort = nowLive.short;
   const openNext = () => {
@@ -1143,6 +1149,16 @@ function LiveView({ match, team }) {
     </button>
   </section>`;
 
+  // bank (v0.47.15, Raymond: 'interessanter is hoe lang hij al gespeeld heeft en hoe lang er nog gepland staat'):
+  // gespeeld + nog gepland, en een balkje met het eerlijke deel (streepje); kleur als hij er straks onder of boven zit
+  const benchPlan = (id) => {
+    const r = nowLive.rows[id];
+    if (!r) return html`<span class="t">${M.mins(d.state.played[id])} min</span>`;
+    const pc = (v) => ((v / nowLive.max) * 100).toFixed(1) + '%';
+    const lv = nowLive.lv[id] || 'ok';
+    return html`<span class=${'bt-plan lv-' + lv}><span class="t num">${M.mins(r.played)}<em>+${M.mins(r.future)}</em> min</span>
+      <span class="bt-bar" aria-hidden="true"><i class="p" style=${'width:' + pc(r.played)}></i><i class="f" style=${'width:' + pc(r.future)}></i><b style=${'left:' + pc(nowLive.avg)}></b></span></span>`;
+  };
   return html`<main class="matchscreen live">
     ${board}
     ${restLu ? restPanel : island}
@@ -1164,25 +1180,24 @@ function LiveView({ match, team }) {
         </div>`}
       </div>
       <div class="benchrow benchcard">
-        <div class="bc-head"><span class="bc-title">Bank<small>${d.state.bench.length}</small></span>
+        <div class="bc-head"><span class="bc-title">Bank<small>${d.state.bench.length}</small><span class="bc-key">gespeeld + nog gepland</span></span>
         <button type="button" class="benchlbl" aria-label=${'Speeltijd van alle spelers' + (nowShort ? `: ${nowShort} komt tekort` : ': iedereen op schema')} disabled=${!!goal}
           onClick=${() => { const sw = nowSwipe.current; nowSwipe.current = null; if (!sw || !sw.done) openNow(); }}
           onPointerDown=${(e) => { nowSwipe.current = { y: e.clientY, done: false }; }}
-          onPointerMove=${(e) => { const sw = nowSwipe.current; if (sw && !sw.done && sw.y - e.clientY > 18) { sw.done = true; openNow(); } }}><span class="bl-ic"><${Icon} name="chart" size=${15} /><i class=${'bl-dot' + (nowShort ? ' warn' : '')}></i></span><span>Speeltijd</span></button>
-        <button type="button" class="benchadd" aria-label="Laatkomer: speler die later kwam toevoegen" onClick=${() => setSheet({ type: 'join' })}><${Icon} name="plus" size=${16} /><b>Laatkomer</b></button></div>
+          onPointerMove=${(e) => { const sw = nowSwipe.current; if (sw && !sw.done && sw.y - e.clientY > 18) { sw.done = true; openNow(); } }}><span class="bl-ic"><${Icon} name="chart" size=${15} /><i class=${'bl-dot' + (nowShort ? ' warn' : '')}></i></span><span class="sr-only">Speeltijd</span></button>
+        <button type="button" class="benchadd" aria-label="Laatkomer: speler die later kwam toevoegen" onClick=${() => setSheet({ type: 'join' })}><${Icon} name="plus" size=${18} /><b class="sr-only">Laatkomer</b></button></div>
         <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? benchQ.find((id) => group.some((s) => s.in === id)) : null}>
           ${(restLu ? restLu.bench : hold.list).map((id, k, arr) => {
             // vaste ploegen: een naambordje voor elke ploeg op de bank (de volgende ploeg zit vooraan)
             const pi = pgOf(id);
             const tag = pi >= 0 && arr.slice(0, k).every((x) => pgOf(x) !== pi) ? html`<span class=${'benchtag p' + pi} key=${'tag' + pi} aria-hidden="true">${ploegName(pi)}</span>` : null;
-            if (!restLu && hold.held.indexOf(id) !== -1) { const hc = accent(id); return [tag, html`<span class=${'benchpill hold' + (hc ? ' acc' : '')} style=${hc ? '--acc:' + hc : ''} key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}<span class="t">klaarmaken</span></span>`]; }
+            if (!restLu && hold.held.indexOf(id) !== -1) { const hc = accent(id); return [tag, html`<span class=${'benchpill hold' + (hc ? ' acc' : '')} style=${hc ? '--acc:' + hc : ''} key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}${benchPlan(id)}</span>`]; }
             const dis = d.state.disabled[id];
-            const isNext = floating && group.some((s) => s.in === id);
             const ac = accent(id);
             const pill = html`<button type="button" key=${id} data-pid=${id} class=${'benchpill' + (dis ? ' off' : '') + (everDropped(id) ? ' dropped' : '') + (dropped(id) && !flyOn ? ' drop' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} onClick=${() => tapBench(id)}>
-              ${nick(id)}${jks.indexOf(id) !== -1 ? html`<span class="jk" aria-label="joker">J</span>` : ''}${M.guestMode(match, id) ? html`<${GuestMark} />` : ''}${d.goals[id] ? html`<span class="bgoal">${d.goals[id]}</span>` : ''}<span class=${'t' + (!dis && !isNext && nowLive.lv[id] ? ' lv-' + nowLive.lv[id] : '')}>${dis && !restLu ? (dis === 'wedstrijd' ? (M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar') : 'rust') : isNext ? 'klaarmaken' : M.guestMode(match, id) === 'half' && M.gameTime(match, team) >= M.halfAt(team) ? 'rust' : M.mins(d.state.played[id]) + ' min' + ({ short: ' · tekort', low: ' · tekort', up: ' · extra', extra: ' · extra' }[nowLive.lv[id]] || '')}</span>
+              ${nick(id)}${jks.indexOf(id) !== -1 ? html`<span class="jk" aria-label="joker">J</span>` : ''}${M.guestMode(match, id) ? html`<${GuestMark} />` : ''}${d.goals[id] ? html`<span class="bgoal">${d.goals[id]}</span>` : ''}${dis && !restLu ? html`<span class="t">${dis === 'wedstrijd' ? (M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar') : 'rust'}</span>` : M.guestMode(match, id) === 'half' && M.gameTime(match, team) >= M.halfAt(team) ? html`<span class="t">rust</span>` : benchPlan(id)}
             </button>`;
-            return [tag, isNext ? html`<${Neon} key=${'n' + id}>${pill}</${Neon}>` : pill];
+            return [tag, pill];
           })}
           ${!d.state.bench.length && html`<span class="small">Niemand</span>`}
         </${BenchScroll}>
