@@ -278,7 +278,6 @@ function PrepView({ state, match, team }) {
     viewTransition('start', () => mutateConcept((m) => M.startClock(m)));
   };
   return html`<main class="matchscreen with-dock">
-    <${Affiche} match=${match} team=${team} todo=${!setup.opponent} onClick=${() => setSheet('opp')} />
     <${PrepCard} match=${match} team=${team} think=${think} st=${gpSt} tooFew=${tooFew} onSheet=${setSheet} />
     ${tooFew
       ? html`<div class="card" style="flex:1 1 auto;justify-content:center;text-align:center"><span class="h2">Te weinig spelers</span><span class="sub">Je hebt ${F} veldspelers nodig${team.keeper ? ' plus een keeper' : ''}. Tik op <b>Spelers</b>.</span></div>`
@@ -308,7 +307,7 @@ function PrepView({ state, match, team }) {
           }} /></div>`}
     <div class="prepdock">
       <button type="button" class=${'btn primary startbtn' + (ready ? ' ready' : '')} disabled=${tooFew} onClick=${() => (emptyGp ? setSheet('gpleeg') : todo.length ? setSheet('confirm') : start())}>
-        <${Icon} name="play" size=${20} /><span class="sb-t"><b>Start</b><small>${ready ? 'klaar voor de aftrap' : todoShort.length ? 'nog: ' + todoShort.join(', ') : emptyGp ? 'nog: je game plan' : 'tik bij de aftrap'}</small></span>
+        <span class="sb-ic" aria-hidden="true"><${Icon} name="play" size=${18} /></span><span class="sb-t"><b>Start</b><small>${ready ? 'klaar voor de aftrap' : todoShort.length ? 'nog: ' + todoShort.join(', ') : emptyGp ? 'nog: je game plan' : 'tik bij de aftrap'}</small></span>
       </button>
       <a class="dockbtn" href="#/seizoen"><${Icon} name="chart" size=${20} /><span>Seizoen</span></a>
       <a class="dockbtn" href="#/team"><${Icon} name="team" size=${20} /><span>Team</span></a>
@@ -1332,7 +1331,17 @@ function PrepCard({ match, team, think, st, tooFew, onSheet }) {
   const run = !own && think && think.phase === 'run';
   const wMain = own ? 'Zelf plannen' + (gs.ok ? '' : ' · ' + gs.say) : 'Autopilot · ' + (run ? 'rekent…' : (CHIP[pk] || 'Eigen regels'));
   const pr = !tooFew ? playRange(match, team, st, own) : null;
+  // de wedstrijd zelf: tegen wie, wanneer (dezelfde gegevens als de kop tijdens de wedstrijd)
+  const oppTodo = !setup.opponent;
+  const when = `${dateLabel(match.date)}${match.time ? ' · ' + match.time : ''}${match.field ? ' · ' + match.field : ''}${match.home === false ? ' · uit' : ''}`;
   return html`<section class="prepcard" aria-label="Voorbereiden">
+    <button type="button" class=${'prc-row prc-match' + (oppTodo ? ' todo' : '')} onClick=${() => { haptic('select'); onSheet('opp'); }}
+      aria-label=${(match.opponent ? 'Wedstrijd tegen ' + match.opponent : 'Tegen wie speel je?') + ', ' + when + '. Tik om de wedstrijdgegevens te wijzigen'}>
+      <span class="prc-ic prc-team" aria-hidden="true"><${TeamBadge} team=${team} size=${30} /></span>
+      <span class="prc-t"><small>${team.demo && html`<span class="demo-tag">Demo</span>`}${when}</small><b>${match.opponent ? 'tegen ' + match.opponent : 'Tegen wie speel je?'}</b></span>
+      ${match.opponent ? html`<${OppBadge} name=${match.opponent} size=${30} />` : html`<i class="prc-dot" aria-hidden="true"></i>`}
+      <span class="prc-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
+    </button>
     <button type="button" class=${'prc-row prc-sq' + (sqOk ? ' ok' : ' todo')} onClick=${() => { haptic('select'); onSheet('players'); }}
       aria-label=${sqOk ? `Spelers: ${sqMain}. Tik om te wijzigen` : 'Spelers aanmelden: wie zijn er en wie keept er'}>
       <span class="prc-ic" aria-hidden="true"><${Icon} name=${sqOk ? 'check' : 'team'} size=${sqOk ? 16 : 18} /></span>

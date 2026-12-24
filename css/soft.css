@@ -394,3 +394,11 @@ html[data-style=soft] .prc-ic.busy svg, html[data-style=soft] .prc-pt.busy b { a
 html[data-style=soft] .field.pouring .lines, html[data-style=soft] .field.pouring .arc, html[data-style=soft] .field.pouring .spot { opacity: 0; }
 html[data-style=soft] .field.pouring { background: radial-gradient(circle var(--ws, 40px) at var(--wx, 50%) var(--wy, 40%), rgba(255,255,255,var(--wa, 0)), transparent), var(--field); }
 html[data-theme=dark][data-style=soft] .field.pouring { background: radial-gradient(circle var(--ws, 40px) at var(--wx, 50%) var(--wy, 40%), rgba(140,170,230,calc(var(--wa, 0) * .35)), transparent), var(--field); }
+
+/* v0.47.6: startknop in Zacht: hetzelfde verloop, bol in het vlak, hol bij indrukken; klaar = ademende speelknop en
+   een lichtstreep (de enige lus op dit scherm, het teken dat je kunt beginnen) */
+html[data-style=soft] .prepdock .startbtn { background: linear-gradient(155deg, #3E70E6 0%, #2649B7 46%, #182E82 100%); box-shadow: var(--sf-acc), inset 0 -3px 8px rgba(8,18,60,.28); }
+html[data-style=soft] .prepdock .startbtn:active { box-shadow: var(--sf-acc-in); }
+html[data-style=soft] .prepdock .startbtn.ready { animation: none; }
+html[data-style=soft] .startbtn.ready .sb-ic, html[data-style=soft] .startbtn.ready::before { animation-iteration-count: infinite !important; }
+html[data-style=soft] .prc-match .prc-team { box-shadow: none; background: none; }

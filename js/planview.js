@@ -370,11 +370,22 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
       const fly = own0 ? a.shot.cloneNode(true) : snapshot(b.el);
       const box = own0 ? { w: fw, h: fh } : { w: b.wd, h: b.ht };
       Object.assign(fly.style, { position: 'fixed', left: (own0 ? from.x : to.x) + 'px', top: (own0 ? from.y : to.y) + 'px', width: box.w + 'px', height: box.h + 'px', margin: '0', zIndex: '60', pointerEvents: 'none', translate: 'none', transform: 'none', opacity: '1', willChange: 'transform' });
-      const ring = shift ? '0 0 0 2px #7FA6FF' : out ? '0 0 0 2.5px #F59E0B' : '0 0 0 2.5px #22C55E';
+      // v0.47.6: rand en schaduw vliegen mee in plaats van er bij opstijgen in en bij landen uit te springen. De eigen
+      // schaduw van de pil blijft; daarboven groeit een zwevende schaduw (hoog = groot en zacht) en krimpt hij bij de
+      // landing weer tot niets, en de gekleurde rand komt en gaat zacht.
+      const rgb = shift ? '127,166,255' : out ? '245,158,11' : '34,197,94';
+      const rw = shift ? 2 : 2.5;
       // met stip is de kopie een omhulsel om de pil heen: de rand hoort dan op de pil zelf
       const face = own0 && a.badge ? fly.firstElementChild : fly;
       const own = face.style.boxShadow && face.style.boxShadow !== 'none' ? ', ' + face.style.boxShadow : '';
-      face.style.boxShadow = ring + ', 0 12px 26px -10px rgba(17,24,39,.55)' + own;
+      const sh = (ra, y, bl, la) => `0 0 0 ${rw}px rgba(${rgb},${ra}), 0 ${y}px ${bl}px -10px rgba(17,24,39,${la})${own}`;
+      const liftFrames = [
+        { boxShadow: sh(out ? 1 : 0, 0, 10, 0), offset: 0 },
+        { boxShadow: sh(1, 10, 20, 0.4), offset: 0.16 },
+        { boxShadow: sh(1, 16, 28, 0.5), offset: 0.5 },
+        { boxShadow: sh(0.9, 6, 14, 0.28), offset: 0.86 },
+        { boxShadow: sh(0, 0, 10, 0), offset: 1 },
+      ];
       document.body.appendChild(fly);
       // in het veld de hele plek verbergen (ook de tijd eronder), op de bank de pil
       hide(id, b.w);
@@ -444,6 +455,7 @@ export function useBenchFly(zoneRef, i, on, key, opts = {}) {
           anim = fly.animate(moveOnly(kf0), { ...timing, fill: 'both' });
           fadeAnim = fly.animate(fadeFrames(kf0), { ...timing, easing: 'linear', fill: 'both' });
         } else anim = fly.animate(kf0, { ...timing, fill: 'backwards' });
+        try { face.animate(liftFrames, { duration: FLY_MS, delay, easing: 'ease-in-out', fill: 'both' }); } catch (e) { /* oud toestel */ }
         // de stip gaat niet mee de bank op: hij vervaagt zodra de pil opstijgt
         if (own0 && a.badge && fly.lastElementChild !== face) fly.lastElementChild.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], { duration: FLY_MS * 0.4, delay, easing: 'ease-in', fill: 'both' });
         anim.onfinish = toBench ? settle : done;

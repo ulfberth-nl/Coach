@@ -67,7 +67,11 @@ export function pour(field) {
     for (const el of field.querySelectorAll('.lines, .arc')) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out', fill: 'backwards' });
     // de spelers ploppen erop: van achter naar voor, de keeper eerst
     const spots = [...field.querySelectorAll('.spot:not(.exitspot)')].sort((x, y) => y.getBoundingClientRect().top - x.getBoundingClientRect().top);
-    spots.forEach((el, k) => el.animate([{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1.08, offset: 0.7 }, { opacity: 1, scale: 1 }],
+    // met een schaduw die meekrimpt: van hoog (groot en zacht) naar geland (weg; de pil heeft zijn eigen schaduw)
+    spots.forEach((el, k) => el.animate([
+      { opacity: 0, scale: 0.4, filter: 'drop-shadow(0 12px 10px rgba(0,0,0,.22))' },
+      { opacity: 1, scale: 1.08, offset: 0.7, filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.1))' },
+      { opacity: 1, scale: 1, filter: 'drop-shadow(0 0 0 rgba(0,0,0,0))' }],
       { duration: 420, delay: 60 + k * 55, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' }));
   };
   const finish = () => {

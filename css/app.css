@@ -885,12 +885,15 @@ button.duo-side[aria-expanded="true"] .duo-chev { transform: rotate(-90deg); opa
 .spot.from-left .sp-in.entering { animation-name: enterSpotL; }
 .sp-in.entering .pill { animation: enterTint 1.9s ease var(--d, .3s) both; }
 .sp-in.entering .time { animation: fadeIn .4s ease calc(var(--d, .3s) + 1s) both; }
-@keyframes enterSpot { 0% { transform: translate(46%, -64%) rotate(6deg) scale(.84); opacity: .55; } 55% { transform: translate(0, 6%) rotate(-1deg) scale(1.06); opacity: 1; } 76% { transform: translate(0, -2%) scale(.97, 1.04); } 100% { transform: none; opacity: 1; } }
-@keyframes enterSpotL { 0% { transform: translate(-46%, -64%) rotate(-6deg) scale(.84); opacity: .55; } 55% { transform: translate(0, 6%) rotate(1deg) scale(1.06); opacity: 1; } 76% { transform: translate(0, -2%) scale(.97, 1.04); } 100% { transform: none; opacity: 1; } }
-@keyframes enterTint { 0%, 45% { background: var(--bg-green-1); color: var(--tx-green-5); box-shadow: 0 0 0 3px var(--ln-green-2), 0 6px 16px rgba(0,0,0,.3); } 100% { } }
+/* v0.47.6: de schaduw verandert mee met de hoogte (hoog = groter en zachter, geland = klein) via drop-shadow, en de
+   groene ring via outline; de eigen schaduw van de pil (box-shadow) blijft staan, zodat er niets in of uit bonkt */
+@keyframes enterSpot { 0% { transform: translate(46%, -64%) rotate(6deg) scale(.84); opacity: .55; filter: drop-shadow(0 12px 10px rgba(0,0,0,.24)); } 55% { transform: translate(0, 6%) rotate(-1deg) scale(1.06); opacity: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.12)); } 76% { transform: translate(0, -2%) scale(.97, 1.04); filter: drop-shadow(0 4px 4px rgba(0,0,0,.1)); } 100% { transform: none; opacity: 1; filter: drop-shadow(0 0 0 rgba(0,0,0,0)); } }
+@keyframes enterSpotL { 0% { transform: translate(-46%, -64%) rotate(-6deg) scale(.84); opacity: .55; filter: drop-shadow(0 12px 10px rgba(0,0,0,.24)); } 55% { transform: translate(0, 6%) rotate(1deg) scale(1.06); opacity: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.12)); } 76% { transform: translate(0, -2%) scale(.97, 1.04); filter: drop-shadow(0 4px 4px rgba(0,0,0,.1)); } 100% { transform: none; opacity: 1; filter: drop-shadow(0 0 0 rgba(0,0,0,0)); } }
+.sp-in.entering .pill { outline: 3px solid transparent; outline-offset: 0; }
+@keyframes enterTint { 0%, 45% { background: var(--bg-green-1); color: var(--tx-green-5); outline-color: var(--ln-green-2); } 100% { outline-color: rgba(74,222,128,0); } }
 .field .spot.exitspot { z-index: 0; pointer-events: none; animation: exitSpot 1.25s cubic-bezier(.55,0,.7,.4) var(--d, 0s) both; }
 .exitspot .pill { opacity: .95; }
-@keyframes exitSpot { 0% { transform: none; opacity: 1; } 20% { transform: translateY(-6px) scale(1.05); opacity: 1; } 100% { transform: translateY(95px) scale(.7); opacity: 0; } }
+@keyframes exitSpot { 0% { transform: none; opacity: 1; filter: drop-shadow(0 0 0 rgba(0,0,0,0)); } 20% { transform: translateY(-6px) scale(1.05); opacity: 1; filter: drop-shadow(0 8px 8px rgba(0,0,0,.2)); } 100% { transform: translateY(95px) scale(.7); opacity: 0; filter: drop-shadow(0 4px 6px rgba(0,0,0,0)); } }
 .benchrow .benchpill.dropped { animation: none; }
 .benchrow .benchpill.dropped.drop { animation: benchIn .8s var(--jelly) .95s both; }
 
@@ -1249,7 +1252,7 @@ html[data-vt="start"]::view-transition-old(tabbar) { animation: vtSink var(--t-o
 .field .spot.landing .sp-in { animation: landIn .55s var(--spring-play) .3s both; }
 @keyframes landIn { 0% { opacity: 0; scale: 1.02; } 22% { opacity: 1; scale: 1.06 .94; } 100% { opacity: 1; scale: 1; } }
 .field .spot.landing .pill { animation: landGlow 1.2s ease-out .3s both; }
-@keyframes landGlow { 0% { box-shadow: 0 0 0 0 var(--ln-white-2); } 100% { box-shadow: 0 0 0 16px rgba(255,255,255,0); } }
+@keyframes landGlow { 0% { outline: 2px solid var(--ln-white-2); outline-offset: 0; } 100% { outline: 2px solid rgba(255,255,255,0); outline-offset: 14px; } }
 .reduce .field .addslot, .reduce .field .lane, .reduce .field .spot .sp-in, .reduce .field.reform .spot { transition-duration: .01s !important; transition-delay: 0s !important; }
 /* v0.47.3: live veld meet zijn hoogte voor de ruimte boven de zwevers; die eerste plaatsing zonder overgang */
 .field.fitting .spot, .field.fitting .addslot, .field.fitting .lane { transition: none !important; }
@@ -2748,7 +2751,7 @@ html:has(.gp-imp.float) .gplan:not(.wide) { padding-bottom: calc(210px + var(--s
 @keyframes apxIn { from { scale: 0; opacity: 0; rotate: -60deg; } to { scale: 1; opacity: 1; rotate: 0deg; } }
 @keyframes apxTw { 0%, 100% { scale: 1; rotate: 0deg; } 50% { scale: 1.12; rotate: 18deg; } }
 .planview.eqrun .field .spot:not(.keeperspot) .sp-in > .pill { animation: eqHide .26s cubic-bezier(.5,0,.75,0) calc(var(--ci, 0) * 40ms) forwards; }
-@keyframes eqHide { to { scale: .3; opacity: 0; } }
+@keyframes eqHide { to { scale: .3; opacity: 0; filter: drop-shadow(0 8px 8px rgba(0,0,0,.18)); } }
 .planview.eqrun .field .exitspot, .planview.eqdone .field .exitspot { display: none; }
 .planview.eqdone .apx { scale: 1; opacity: 1; animation: apxOut .3s cubic-bezier(.5,0,.75,0) calc(.1s + var(--ci, 0) * 45ms) both; }
 .planview.eqdone .field .spot[data-line="M"] .apx { animation-delay: calc(.18s + var(--ci, 0) * 45ms); }
@@ -2757,7 +2760,7 @@ html:has(.gp-imp.float) .gplan:not(.wide) { padding-bottom: calc(210px + var(--s
 .planview.eqdone .field .spot:not(.keeperspot) .sp-in > .pill { animation: eqPop .5s var(--spring-play) calc(.16s + var(--ci, 0) * 45ms) both; }
 .planview.eqdone .field .spot[data-line="M"] .sp-in > .pill { animation-delay: calc(.24s + var(--ci, 0) * 45ms); }
 .planview.eqdone .field .spot[data-line="V"] .sp-in > .pill { animation-delay: calc(.32s + var(--ci, 0) * 45ms); }
-@keyframes eqPop { from { scale: .25; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes eqPop { from { scale: .25; opacity: 0; filter: drop-shadow(0 10px 9px rgba(0,0,0,.2)); } to { scale: 1; opacity: 1; filter: drop-shadow(0 0 0 rgba(0,0,0,0)); } }
 .reduce .ptv.wob i, .reduce .msw.thinking .msw-a svg { animation: none !important; }
 .reduce .msw.thinking .msw-fill { animation-duration: .01s !important; }
 @media (prefers-reduced-motion: reduce) { .ptv.wob i, .msw.thinking .msw-a svg { animation: none !important; } }
@@ -3735,3 +3738,29 @@ button.prc-row:active, .prc-main:active { background: var(--blue-tint); }
 .wsm-o.on .prof-radio { border-color: var(--blue-line); }
 .wsm-o.on .prof-radio::after { scale: 1; }
 .sb-t small { text-align: left; line-height: 1.15; }
+
+/* ===== v0.47.6: één eiland, en een startknop met karakter (Raymond 24 dec) ===== */
+.prc-match .prc-team { background: none; width: 36px; }
+.prc-match .prc-t small { display: flex; align-items: center; gap: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prc-match .prc-t small .demo-tag { font-size: 9.5px; }
+html[data-vt="start"] .prc-match { view-transition-name: affiche; }
+/* startknop: diep blauw verloop met licht van boven en een ronde speelknop. Klaar voor de aftrap: de speelknop wordt
+   wit, ademt rustig en er glijdt af en toe een lichtstreep over de knop. Niet klaar: stil. */
+.prepdock .startbtn { position: relative; overflow: hidden; isolation: isolate; justify-content: flex-start; gap: 12px; padding: 0 16px 0 10px;
+  background: linear-gradient(155deg, #3E70E6 0%, #2649B7 46%, #182E82 100%);
+  box-shadow: 0 12px 26px -14px rgba(24,46,130,.95), 0 2px 6px -2px rgba(24,46,130,.45), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 8px rgba(8,18,60,.3); }
+.startbtn .sb-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.24); transition: background .6s ease, color .6s ease; }
+.startbtn .sb-ic svg { margin-left: 2px; }
+.prepdock .startbtn.ready { animation: sbGlow 3.4s ease-in-out infinite; }
+:root { --sb-disc: #FFFFFF; --sb-play: #2649B7; --sb-halo: rgba(255,255,255,.5); } /* de knop is in licht en donker blauw */
+.startbtn.ready .sb-ic { color: var(--sb-play); background: var(--sb-disc); animation: sbBreath 3.4s ease-in-out infinite; }
+.startbtn::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; translate: -115% 0;
+  background: linear-gradient(105deg, transparent 32%, rgba(255,255,255,.2) 46%, rgba(255,255,255,.06) 56%, transparent 70%); }
+.startbtn.ready::before { animation: sbSheen 6.5s ease-in-out 1s infinite; }
+@keyframes sbSheen { 0% { translate: -115% 0; } 24%, 100% { translate: 115% 0; } }
+@keyframes sbBreath { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.24), 0 0 0 0 var(--sb-halo); } 55% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.24), 0 0 0 8px rgba(255,255,255,0); } }
+@keyframes sbGlow { 0%, 100% { box-shadow: 0 12px 26px -14px rgba(24,46,130,.95), 0 2px 6px -2px rgba(24,46,130,.45), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 8px rgba(8,18,60,.3); }
+  50% { box-shadow: 0 16px 32px -12px rgba(46,90,220,.95), 0 2px 6px -2px rgba(24,46,130,.45), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -3px 8px rgba(8,18,60,.3); } }
+.prepdock .startbtn:active { scale: .975; }
+.reduce .startbtn.ready, .reduce .startbtn.ready .sb-ic, .reduce .startbtn.ready::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .startbtn.ready, .startbtn.ready .sb-ic, .startbtn.ready::before { animation: none !important; } }
