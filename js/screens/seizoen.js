@@ -3,11 +3,11 @@ import { update, activeTeam, uid, getState } from '../store.js';
 import { dayCandidates } from '../speeldag.js';
 import { DayCheckSheet } from './dagcheck.js';
 import * as M from '../match.js';
-import { Icon, Sheet, Seg, Confirm, TabPane, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
+import { Icon, Sheet, Seg, Switch, Confirm, TabPane, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
 import { TeamChip } from '../teamswitch.js';
 import { todayISO, seasonOf, shiftSeason, seasonShort, seasonLabel, seasonStartDate } from '../season.js';
 import { SeasonCard, NewSeasonSheet, seasonTarget } from '../newseason.js';
-import { ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach, fillTasks, viewEntry, taskTally, duties, upcomingOf, openCount, hasNames, isCustom, slotsFor, wantOf, taskByKey, travelOf, isFollower, LUIK, groupOf, slotList, slotHolder, clearAbsent, putAt as slotPut } from '../taken.js';
+import { ALL_TASKS as ALL_TASKS_LIST, ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach, fillTasks, viewEntry, taskTally, duties, upcomingOf, openCount, hasNames, isCustom, slotsFor, wantOf, taskByKey, travelOf, isFollower, LUIK, groupOf, slotList, slotHolder, clearAbsent, putAt as slotPut } from '../taken.js';
 import { SlotPicker } from './slotpicker.js';
 import { TakenPlanner } from './takenplanner.js';
 import { MessageSettings } from './berichtvorm.js';
@@ -559,9 +559,11 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
     // andere dag: opnieuw vragen of het een speeldag is
     if (entry.date !== base.date) delete base.solo;
     let items = [];
+    let before = null;
     update((d) => {
       const t = activeTeam(d);
       t.schedule = t.schedule || [];
+      before = t.schedule.slice();
       const old = e.group ? t.schedule.filter((x) => x.group === e.group).map((x) => x.id) : [];
       if (base.games) {
         const gid = base.group || uid();
@@ -586,7 +588,10 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
       const it = m && !m.started && items.find((x) => x.id === m.scheduleId);
       if (it) Object.assign(m, { opponent: it.opponent, date: it.date, time: it.time, field: it.field, meet: it.meet, home: it.home });
     });
-    if (close) { toast('Opgeslagen'); onClose(); }
+    if (close) {
+      toast(entry.id ? 'Opgeslagen' : 'Toegevoegd aan het programma', { label: 'Ongedaan', run: () => { update((d) => { activeTeam(d).schedule = before; }); toast('Teruggezet'); } });
+      onClose();
+    }
     if (onSaved) onSaved(items[0]);
     const lead = { ...base, ...items[0] };
     return base.games ? { ...lead, games: items.map((g) => ({ id: g.id, opponent: g.opponent, time: g.time, home: g.home })) } : lead;
@@ -618,6 +623,8 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
   const own = tasksOf(e);
   const rows = own.filter((t) => (tasks[t.key] || []).length);
   const none = own.filter((t) => !(tasks[t.key] || []).length);
+  // bij Aantallen ook de taken die standaard uit staan (bidons, keepershulp), op hun vaste plek in de lijst
+  const countable = ALL_TASKS_LIST.filter((t) => own.indexOf(t) !== -1 || t.key === 'bidons' || t.key === 'keepershulp');
   // eerlijkste ouder voor één plek (de rest even als bezet; `without` telt niet mee), met hetzelfde rekenwerk als verdelen
   const suggest = (key, i, without = '') => {
     const t2 = {};
@@ -669,10 +676,11 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
     keep.current = true;
     return true;
   };
-  const footer = html`<button type="button" class="btn plain" onClick=${onClose}>Annuleren</button><button type="button" class="btn primary grow" onClick=${() => save(true)}>Opslaan</button>`;
   const title = games ? cap(luikName(e, games)) : e.id ? 'Wedstrijd' : 'Nieuwe wedstrijd';
   const sub = [e.date ? shortDate(e.date) : '', games ? games.map((g) => g.opponent).filter(Boolean).join(', ') : e.opponent].filter(Boolean).join(' · ');
-  return html`<${Sheet} tall onClose=${() => (keep.current ? save(true) : onClose())} onDismiss=${dismiss} label="Wedstrijd" footer=${footer}>
+  // v0.47.12 (wens Raymond): geen grote knoppen Opslaan en Annuleren meer. Wegtikken, omlaag vegen of Klaar bewaart
+  // wat er staat; een vergissing maak je ongedaan in de melding. Een lege nieuwe wedstrijd verdwijnt gewoon.
+  return html`<${Sheet} tall done="Klaar" onClose=${() => (keep.current ? save(true) : onClose())} onDismiss=${dismiss} label="Wedstrijd">
     <div class="col" style="gap:0">
       <span class="h2" style="font-size:22px">${title}</span>
       ${sub && html`<span class="small">${sub}</span>`}
@@ -740,15 +748,9 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
       <span class="ostat">${slots.length ? `${filled} van ${slots.length} ingevuld` : 'Nog geen taken'}${openSlots.length ? ` · ${openSlots.length} open` : ''}${warnSlots.length ? html` · <span class="owarn">${warnSlots.length} afgemeld</span>` : ''}</span>
       ${attention > 0 && html`<button type="button" class="btn soft ofill" onClick=${fillOpen}>Vul open plekken</button>`}
     </div>
-    <div class="wrap">
-      <button type="button" class="chip" aria-pressed=${e.backupCoach ? 'true' : 'false'} onClick=${toggleCoach}>📋 Backup coach</button>
-      ${(e.zaal || e.zaalwacht) && html`<button type="button" class="chip" aria-pressed=${e.zaalwacht ? 'true' : 'false'} onClick=${() => setE((x) => setZaalwacht(x, !x.zaalwacht, team))}>🏟️ Zaalwacht</button>`}
-      <button type="button" class="chip" aria-pressed=${e.clubtaken ? 'true' : 'false'} onClick=${() => setE((x) => setClubtaken(x, !x.clubtaken, team))}>☕ Bardienst</button>
-    </div>
-    <span class="small">Zet aan wat er deze keer bij komt: een backup coach als de coaches er niet zijn${e.zaal || e.zaalwacht ? ', zaalwacht' : ''}, bardienst als de club jullie heeft ingedeeld.</span>
     <div class="taskblock">
       ${counts
-        ? own.map((t) => { const seg = html`<${Seg} small label=${t.label} value=${(tasks[t.key] || []).length} onChange=${(v) => setCount(t.key, v)} options=${[[0, 'Geen']].concat(Array.from({ length: t.max }, (_, n) => [n + 1, String(n + 1)]))} />`;
+        ? countable.map((t) => { const seg = html`<${Seg} small label=${t.label} value=${(tasks[t.key] || []).length} onChange=${(v) => setCount(t.key, v)} options=${[[0, 'Geen']].concat(Array.from({ length: t.max }, (_, n) => [n + 1, String(n + 1)]))} />`;
             return t.max > 2
               ? html`<div class="col" style="gap:6px" key=${t.key}><span class="t" style="font-weight:800">${t.emoji} ${t.label}</span>${seg}</div>`
               : html`<div class="between" key=${t.key}><span class="t" style="font-weight:800">${t.emoji} ${t.label}</span><div style="width:${t.max > 1 ? 170 : 120}px">${seg}</div></div>`; })
@@ -758,13 +760,21 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
           ${warnSlots.map((x) => { const alt = x.kind === 'task' ? suggest(x.key, x.i, x.id) : ''; return html`<div class="twarn" key=${'w' + x.key + x.i}><span>${nameOf(x.id)} is afgemeld</span>${alt ? html`<button type="button" class="chip tp-chip" onClick=${() => apply(slotPut(e, x, alt), `${nameOf(alt)} vervangt ${nameOf(x.id)}`)}>Vervang door ${nameOf(alt)}</button>` : html`<button type="button" class="chip tp-chip" onClick=${() => setPick(x)}>Kies een ander</button>`}</div>`; })}
           ${travelOf(e) && noDrive.length > 0 && html`<div class="twarn" style="color:var(--muted)"><span>Rijdt deze keer niet:</span>
             <span class="wrap">${noDrive.map((id) => html`<button type="button" class="chip tp-chip" aria-label=${nameOf(id) + ' kan toch rijden'} onClick=${() => undoDrive(id)}>${nameOf(id)} ↺</button>`)}</span></div>`}
-          ${!rows.length && !e.backupCoach && html`<span class="small">Geen taken bij deze wedstrijd.</span>`}`}
+          ${!rows.length && !e.backupCoach && html`<span class="small">Nog geen taken bij deze wedstrijd. Zet hieronder iets aan of kies Aantallen.</span>`}`}
       <div class="between">
-        <span class="small">${counts ? 'Wijkt deze wedstrijd af van de standaard? Pas het hier aan.' : none.length ? 'Niet nodig: ' + none.map((t) => t.short).join(', ') : ''}</span>
+        <span class="small">${counts ? 'Wijkt deze wedstrijd af van de standaard? Pas het hier aan.' : rows.length ? 'Tik op een naam om iemand anders te kiezen, te ruilen of iemand erbij te zetten.' : ''}</span>
         <button type="button" class="link" onClick=${() => setCounts(!counts)}>${counts ? 'Klaar' : 'Aantallen'}</button>
       </div>
     </div>
-    ${!counts && slots.length > 0 && html`<span class="small" style="text-align:center">Tik op een naam om iemand anders te kiezen of te ruilen.</span>`}`}
+    <section class="card tk-extra">
+      <span class="tk-xh">Deze wedstrijd ook</span>
+      <div class="tk-xrow"><span class="tp-ti" aria-hidden="true">📋</span><span class="tp-st"><b>Backup coach</b><small>Als de vaste coaches er niet zijn</small></span>
+        <${Switch} on=${!!e.backupCoach} label="Backup coach" onChange=${toggleCoach} /></div>
+      ${(e.zaal || e.zaalwacht) && html`<div class="tk-xrow"><span class="tp-ti" aria-hidden="true">🏟️</span><span class="tp-st"><b>Zaalwacht</b><small>Dan komen fluiten, wedstrijdbord en gastheer/-vrouw erbij</small></span>
+        <${Switch} on=${!!e.zaalwacht} label="Zaalwacht" onChange=${() => setE((x) => setZaalwacht(x, !x.zaalwacht, team))} /></div>`}
+      <div class="tk-xrow"><span class="tp-ti" aria-hidden="true">☕</span><span class="tp-st"><b>Bardienst</b><small>Als de club jullie heeft ingedeeld</small></span>
+        <${Switch} on=${!!e.clubtaken} label="Bardienst" onChange=${() => setE((x) => setClubtaken(x, !x.clubtaken, team))} /></div>
+    </section>`}
 
     ${tab === 'bericht' && html`
     <div class="col"><label class="label" for="s-note">Eigen mededeling</label>

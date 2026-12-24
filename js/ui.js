@@ -430,7 +430,7 @@ function recede(on) {
 
 const NO_SHEET_DRAG = 'input, textarea, select, .kr, .seg, [data-pid], .tl, .scrubzone, .no-sheet-drag';
 
-export function Sheet({ onClose, children, label, x = false, footer = null, onDismiss = null, tall = false }) {
+export function Sheet({ onClose, children, label, x = false, footer = null, onDismiss = null, tall = false, done: doneText = '' }) {
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
   const back = useRef(null);
@@ -547,9 +547,10 @@ export function Sheet({ onClose, children, label, x = false, footer = null, onDi
     };
   }, []);
   return html`<${Portal}><div ref=${back} class=${'sheet-backdrop' + (closing ? ' closing' : '')} onClick=${(e) => { if (e.target === e.currentTarget) close(true); }}>
-    <div ref=${sheet} class=${'sheet' + (footer ? ' has-foot' : '') + (tall ? ' tall' : '')} role="dialog" aria-modal="true" aria-label=${label}>
+    <div ref=${sheet} class=${'sheet' + (footer ? ' has-foot' : '') + (tall ? ' tall' : '') + (doneText ? ' has-done' : '')} role="dialog" aria-modal="true" aria-label=${label}>
       <span class="handle"></span>
       ${x && html`<button type="button" class="sheet-x" aria-label="Sluiten" onClick=${() => close(true)}><${Icon} name="x" size=${20} /></button>`}
+      ${doneText && html`<button type="button" class="sheet-done" onClick=${() => close(true)}>${doneText}</button>`}
       ${children}
       ${footer && html`<div class="sheet-foot">${typeof footer === 'function' ? footer(close) : footer}</div>`}
     </div>

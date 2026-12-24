@@ -17,6 +17,9 @@ import { seasonOf, todayISO } from './season.js';
 
 export const ALL_TASKS = [
   { key: 'fruit', label: 'Fruit', short: 'fruit', emoji: '🍎', max: 1 },
+  // v0.47.12 (wens Raymond): bidons vullen en keepershulp (helpt de keeper met aankleden), standaard uit
+  { key: 'bidons', label: 'Bidons', short: 'bidons', emoji: '💧', max: 2 },
+  { key: 'keepershulp', label: 'Keepershulp', short: 'keepershulp', emoji: '🥅', max: 1 },
   { key: 'fluiten', label: 'Fluiten', short: 'fluiten', emoji: '🟨', max: 3 },
   { key: 'scorebord', label: 'Wedstrijdbord', short: 'wedstrijdbord', emoji: '🔢', max: 2 },
   { key: 'gastheer', label: 'Gastheer/-vrouw', short: 'gastheer/-vrouw', emoji: '🤝', max: 2 },
@@ -58,6 +61,8 @@ export function tasksOf(e) {
   if (isFollower(e)) return [];
   return ALL_TASKS.filter((t) => {
     if (t.key === 'fruit') return true;
+    // bidons en keepershulp (v0.47.12) staan er alleen als er plekken voor zijn
+    if (t.key === 'bidons' || t.key === 'keepershulp') return ((e.tasks || {})[t.key] || []).length > 0;
     if (t.key === 'fluiten') return e.zaal ? !!e.zaalwacht : true;
     if (t.key === 'scorebord' || t.key === 'gastheer') return !!e.zaalwacht;
     if (t.key === 'bar') return !!e.clubtaken;
@@ -68,8 +73,8 @@ export function tasksOf(e) {
 // Wat er standaard nodig is: één keer instellen bij Teamtaken → Aantallen. Fluiten mag ook 0 (geen scheidsrechter), fruit 0
 // (v0.44.11: oudere jeugdteams doen geen fruit). Bardienst 1–4, wedstrijdbord en gastheer/-vrouw 0–2 (v0.47.11).
 export const DEFAULT_NEEDS = {
-  veld: { fruit: 1, fluitenThuis: 1, fluitenUit: 1, rijden: 0 },
-  zaal: { fruit: 1, fluiten: 1, scorebord: 1, gastheer: 1, rijden: 0 },
+  veld: { fruit: 1, bidons: 0, keepershulp: 0, fluitenThuis: 1, fluitenUit: 1, rijden: 0 },
+  zaal: { fruit: 1, bidons: 0, keepershulp: 0, fluiten: 1, scorebord: 1, gastheer: 1, rijden: 0 },
   club: { bar: 2 }
 };
 export function needsOf(team) {
@@ -120,6 +125,8 @@ export function wantOf(team, e) {
   const away = travelOf(e);
   return {
     fruit: k.fruit,
+    bidons: k.bidons,
+    keepershulp: k.keepershulp,
     fluiten: zaal ? k.fluiten : away ? k.fluitenUit : k.fluitenThuis,
     scorebord: zaal ? k.scorebord : 0,
     gastheer: zaal ? k.gastheer : 0,

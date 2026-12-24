@@ -40,7 +40,7 @@ export function MessageSettings({ team, sample = null, entries = [], season, sta
   </label>`;
   const prev = tab === 'wedstrijd' ? (sample ? buildMessage(team, sample) : '') : buildTaskOverview(team, entries, season);
 
-  return html`<${Sheet} tall onClose=${onClose} label="Bericht aanpassen">
+  return html`<${Sheet} tall done="Klaar" onClose=${onClose} label="Bericht aanpassen">
     <div class="col" style="gap:2px">
       <span class="h2" style="font-size:22px">Bericht aanpassen</span>
       <span class="small">Voor alle wedstrijden van ${team.name}. Datum, tegenstander en namen vult de app zelf in.</span>
@@ -67,6 +67,5 @@ export function MessageSettings({ team, sample = null, entries = [], season, sta
       ${prev && html`<span class="bv-h bv-ph">Voorbeeld</span><div class="msgprev" aria-label="Voorbeeld van het bericht">${wa(prev)}</div>`}
       ${own(tab === 'wedstrijd' ? ['open', 'close', 'off'] : ['ovOpen', 'ovClose', 'perKind']) && html`<button type="button" class="btn plain block" onClick=${() => reset(tab === 'wedstrijd' ? ['open', 'close', 'off'] : ['ovOpen', 'ovClose', 'perKind'])}>Alles terug naar de standaard</button>`}
     </${TabPane}>
-    <button type="button" class="btn primary block bv-done" onClick=${onClose}>Klaar</button>
   </${Sheet}>`;
 }

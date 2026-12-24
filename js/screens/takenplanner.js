@@ -36,7 +36,8 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
   const veldToo = team.type !== 'zaal' || entries.some((e) => !e.zaal);
   // fruit (v0.44.11): aan of uit per soort; oudere jeugdteams doen geen fruit meer
   const fruitOn = (zaalToo && needs.zaal.fruit > 0) || (veldToo && needs.veld.fruit > 0) || entries.some((e) => (e.tasks.fruit || []).length > 0);
-  const known = ALL_TASKS.filter((t) => (zaalToo || (t.key !== 'scorebord' && t.key !== 'gastheer')) && (fruitOn || t.key !== 'fruit'));
+  const optOn = (k) => (veldToo && needs.veld[k] > 0) || (zaalToo && needs.zaal[k] > 0) || entries.some((e) => (e.tasks[k] || []).length > 0);
+  const known = ALL_TASKS.filter((t) => (zaalToo || (t.key !== 'scorebord' && t.key !== 'gastheer')) && (fruitOn || t.key !== 'fruit') && ((t.key !== 'bidons' && t.key !== 'keepershulp') || optOn(t.key)));
 
   // ---------- opslaan ----------
   const setNeed = (group, key, n) => update((d) => { const t = activeTeam(d); const cur = needsOf(t); cur[group][key] = n; t.taskNeeds = { veld: cur.veld, zaal: cur.zaal, club: cur.club }; });
@@ -163,6 +164,8 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
     ${veldToo && html`<section class="card tp-set">
       <div class="tp-sh"><b>Veld</b><small>Bij elke veldwedstrijd</small></div>
       ${srow(taskByKey('fruit'), 'Fruit', 'Op Geen als jullie geen fruit meer doen', 'veld', 'fruit', 0, 1)}
+      ${srow(taskByKey('bidons'), 'Bidons', 'Bidons vullen en meenemen', 'veld', 'bidons', 0, 2)}
+      ${srow(taskByKey('keepershulp'), 'Keepershulp', 'Helpt de keeper met aankleden', 'veld', 'keepershulp', 0, 1)}
       ${srow(taskByKey('fluiten'), 'Fluiten thuis', 'Scheidsrechters bij thuiswedstrijden', 'veld', 'fluitenThuis', 0, 3)}
       ${srow(taskByKey('fluiten'), 'Fluiten uit', 'Op Geen als de thuisclub fluit', 'veld', 'fluitenUit', 0, 3)}
       ${srow(taskByKey('rijden'), 'Rijden', 'Bij uitwedstrijden', 'veld', 'rijden', 0, 4)}
@@ -170,6 +173,8 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
     ${zaalToo && html`<section class="card tp-set">
       <div class="tp-sh"><b>Zaal</b><small>Bij elke zaalwedstrijd</small></div>
       ${srow(taskByKey('fruit'), 'Fruit', 'Op Geen als jullie geen fruit meer doen', 'zaal', 'fruit', 0, 1)}
+      ${srow(taskByKey('bidons'), 'Bidons', 'Bidons vullen en meenemen', 'zaal', 'bidons', 0, 2)}
+      ${srow(taskByKey('keepershulp'), 'Keepershulp', 'Helpt de keeper met aankleden', 'zaal', 'keepershulp', 0, 1)}
       ${srow(taskByKey('rijden'), 'Rijden', 'Als je in een andere zaal speelt', 'zaal', 'rijden', 0, 4)}
       <div class="tp-sub">Als jullie zaalwacht hebben</div>
       ${srow(taskByKey('fluiten'), 'Fluiten', 'Thuis of uit maakt niet uit', 'zaal', 'fluiten', 0, 3)}
@@ -225,7 +230,7 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
     return id && id !== holder ? id : '';
   })();
 
-  return html`<${Sheet} tall onClose=${onClose} label="Teamtaken">
+  return html`<${Sheet} tall done="Klaar" onClose=${onClose} label="Teamtaken">
     <div class="col" style="gap:2px">
       <span class="h2" style="font-size:22px">Teamtaken</span>
       <span class="small">Wie wat doet bij de komende wedstrijden: eerlijk verdeeld, makkelijk te ruilen.</span>
@@ -234,7 +239,6 @@ export function TakenPlanner({ team, matches, season, onClose, start = 'rooster'
     <${TabPane} k=${tab} order=${TABS}>
       ${tab === 'rooster' ? rooster : tab === 'aantal' ? aantal : wie}
     </${TabPane}>
-    <button type="button" class="btn primary block tp-klaar" onClick=${onClose}>Klaar</button>
     ${pe && html`<${SlotPicker} team=${team} e=${pe} slot=${pick.slot} best=${best} entries=${entries} onSwapDay=${onSwapDay} onApply=${onPick} onClose=${() => setPick(null)} />`}
     ${msg && html`<${MessageSettings} team=${team} entries=${entries} season=${season} sample=${entries[0] || null} start="overzicht" onClose=${() => setMsg(false)} />`}
     ${fresh && html`<${Confirm} title="Alles opnieuw verdelen?" text="Alle namen bij de komende wedstrijden gaan eruit en worden opnieuw eerlijk verdeeld, ook geruilde taken. De backup coach blijft staan. Je kunt het daarna ongedaan maken." yes="Opnieuw verdelen"

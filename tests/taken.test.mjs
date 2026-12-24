@@ -17,7 +17,7 @@ assert.deepEqual(viewEntry(veld, entry('a')).tasks.fluiten, ['']);
 assert.deepEqual(keys(viewEntry(veld, entry('a', { home: false }))), ['fruit', 'fluiten', 'rijden']);
 assert.deepEqual(viewEntry(veld, entry('a', { home: false })).tasks.rijden, [], 'rijden staat standaard uit');
 const veld3 = { ...veld, taskNeeds: { veld: { fluitenUit: 2, rijden: 3 } } };
-assert.deepEqual(viewEntry(veld3, entry('a', { home: false })).tasks, { fruit: [''], fluiten: ['', ''], scorebord: [], gastheer: [], bar: ['', ''], rijden: ['', '', ''] });
+assert.deepEqual(viewEntry(veld3, entry('a', { home: false })).tasks, { fruit: [''], bidons: [], keepershulp: [], fluiten: ['', ''], scorebord: [], gastheer: [], bar: ['', ''], rijden: ['', '', ''] });
 // zaal zonder zaalwacht: alleen fruit; met zaalwacht fluiten, scorebord, gastheer/-vrouw (thuis of uit maakt niet uit)
 assert.deepEqual(keys(viewEntry(zaal, entry('a'))), ['fruit']);
 let e = setZaalwacht(viewEntry(zaal, entry('a')), true, zaal);
@@ -183,5 +183,17 @@ console.log('Takentest geslaagd');
   const ov = buildTaskOverview({ ...veld, msgCfg: { ovOpen: '', perKind: false } }, [both], '2026-2027');
   assert.ok(!/Hoi allemaal|\*Per kind\*/.test(ov), 'overzicht zonder inleiding en per kind');
   assert.equal(msgCfgOf({ msgCfg: { close: '' } }).close, '', 'lege slotzin = geen slotzin');
+}
+// v0.47.12: bidons en keepershulp, standaard uit; aan = taak bij elke wedstrijd
+{
+  const bk = { ...veld, taskNeeds: { veld: { bidons: 2, keepershulp: 1 } } };
+  assert.deepEqual(keys(viewEntry(veld, entry('k'))), ['fruit', 'fluiten'], 'standaard uit');
+  const v = viewEntry(bk, entry('k'));
+  assert.deepEqual(keys(v), ['fruit', 'bidons', 'keepershulp', 'fluiten']);
+  assert.deepEqual([v.tasks.bidons, v.tasks.keepershulp], [['', ''], ['']]);
+  const fv = fairTasks(bk, [], v);
+  const all = tasksOf(fv).flatMap((t) => fv.tasks[t.key]);
+  assert.ok(all.every(Boolean) && new Set(all).size === all.length, 'verdeeld, iedereen één taak');
+  assert.match(buildMessage(bk, fv), /💧 Bidons: .+\n🥅 Keepershulp: /);
 }
 console.log('Taken v0.47.11 geslaagd');

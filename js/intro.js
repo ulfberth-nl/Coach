@@ -8,12 +8,15 @@
 //     hun plek. Ook als de opstelling opnieuw ontstaat (Autopilot is klaar met rekenen), dan zonder glas.
 //
 // Beide met WAAPI, dus ze stoppen netjes als het scherm weggaat. Bij Minder beweging roept niemand ze aan.
+// v0.47.12 (Raymond: 'het stottert nog steeds'): alleen transform en opacity (geen blur onder het glas, geen schaduw-
+// filter op de spelers): die lopen op de grafische kaart, ook als de telefoon druk is met het scherm opbouwen. En als er
+// nog een schermovergang loopt, wachten ze tot die klaar is (delay), zodat er nooit twee zware dingen tegelijk spelen.
 
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 const WIPE = 'cubic-bezier(.3,.15,.25,1)';
 const TAN = Math.tan((14 * Math.PI) / 180);
 
-export function glassIn(field, { dur = 760 } = {}) {
+export function glassIn(field, { dur = 760, delay = 0 } = {}) {
   if (!field || typeof field.animate !== 'function') return () => {};
   const W = field.clientWidth, H = field.clientHeight;
   if (!W || !H) return () => {};
@@ -32,7 +35,7 @@ export function glassIn(field, { dur = 760 } = {}) {
   // a = waar de schuine lijn de bovenkant raakt: van 0 (alles bedekt) tot W + s (niets meer bedekt)
   const plate = (a) => `translateX(${(a - s / 2).toFixed(1)}px) skewX(-14deg)`;
   const at = (a) => `translateX(${(a - s / 2 - ew / 2).toFixed(1)}px) skewX(-14deg)`;
-  const opt = { duration: dur, easing: WIPE, fill: 'both' };
+  const opt = { duration: dur, delay, easing: WIPE, fill: 'both' };
   const a = veil.animate([{ transform: plate(0) }, { transform: plate(W + s) }], opt);
   const b = edge.animate([{ transform: at(0), opacity: 0.6 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.8 }, { transform: at(W + s), opacity: 0 }], opt);
   const end = () => { veil.remove(); edge.remove(); };
@@ -61,11 +64,11 @@ export function walkOn(zone, { delay = 40, dur = 780, step = 75 } = {}) {
     const dx = sx - cx, dy = by - cy;
     const lift = Math.min(42, 18 + Math.abs(dy) * 0.12);
     return el.animate([
-      { opacity: 0, transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(.82)`, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.1))' },
+      { opacity: 0, transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(.82)` },
       { opacity: 1, offset: 0.14 },
-      { transform: `translate(${(dx * 0.38).toFixed(1)}px, ${(dy * 0.38 - lift).toFixed(1)}px) scale(1.08)`, filter: 'drop-shadow(0 14px 9px rgba(0,0,0,.22))', offset: 0.62 },
-      { transform: 'translate(0, 2px) scale(1.03, .96)', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,.12))', offset: 0.86 },
-      { opacity: 1, transform: 'none', filter: 'drop-shadow(0 0 0 rgba(0,0,0,0))' },
+      { transform: `translate(${(dx * 0.38).toFixed(1)}px, ${(dy * 0.38 - lift).toFixed(1)}px) scale(1.08)`, offset: 0.62 },
+      { transform: 'translate(0, 2px) scale(1.03, .96)', offset: 0.86 },
+      { opacity: 1, transform: 'none' },
     ], { duration: dur, delay: delay + k * step, easing: EASE, fill: 'backwards' });
   });
   return () => anims.forEach((x) => { try { x.cancel(); } catch (e) { /* al klaar */ } });

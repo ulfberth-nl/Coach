@@ -480,3 +480,20 @@ html[data-style=soft] .pk-btn:active { box-shadow: var(--sf-in-s); }
 html[data-style=soft] .stepper.sm button { border: none; background: var(--sf); box-shadow: var(--sf-up-xs); }
 html[data-style=soft] .stepper.sm button:active { box-shadow: var(--sf-in-s); }
 html[data-style=soft] .bv-in { background: var(--sf); box-shadow: var(--sf-in-s); border-color: transparent; }
+/* v0.47.12 */
+html[data-style=soft] .sheet-done { background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .sheet-done:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .sheet .tk-extra { background: var(--sf); box-shadow: var(--sf-flat); }
+/* Raymond: 'de 3d effecten in het grafiekje in seizoen vind ik niet mooi': daar vlakke balken in een vlakke goot */
+html[data-style=soft] .pbar { padding: 0; height: 10px; background: color-mix(in oklab, var(--sf-lo) 30%, transparent); box-shadow: none; }
+html[data-style=soft] .pbar > span { box-shadow: none; }
+html[data-style=soft] .pbar > span > i { background-image: none !important; box-shadow: none; }
+/* eerlijk deel als baan achter de rijen: de goot laat hem doorschijnen, de diepte blijft zichtbaar */
+html[data-style=soft] .pn-band { opacity: 1; background: linear-gradient(180deg, transparent 0, color-mix(in oklab, var(--pn-zone-ln) 16%, transparent) 26px, color-mix(in oklab, var(--pn-zone-ln) 16%, transparent) calc(100% - 26px), transparent 100%); }
+html[data-style=soft] .pn-rows .pb::before { background: color-mix(in oklab, var(--sf-lo) 8%, transparent); }
+html[data-style=soft] .pt-band { box-shadow: none; background: linear-gradient(180deg, transparent 0, color-mix(in oklab, var(--sfl-K) 15%, transparent) 26px, color-mix(in oklab, var(--sfl-K) 15%, transparent) calc(100% - 26px), transparent 100%); }
+html[data-style=soft] .pt-track::before { background: color-mix(in oklab, var(--sf-lo) 8%, transparent); }
+/* de goot tekent zijn diepte met doorzichtige schaduw en licht, zodat hij ook óp de groene baan zichtbaar blijft */
+html[data-style=soft] { --gl-in: inset 2px 2px 5px rgba(30,45,70,.17), inset -2px -2px 5px rgba(255,255,255,.8); }
+html[data-theme=dark][data-style=soft] { --gl-in: inset 2px 2px 5px rgba(0,0,0,.5), inset -2px -2px 5px rgba(255,255,255,.06); }
+html[data-style=soft] .pn-rows .pb::before, html[data-style=soft] .pt-track::before { box-shadow: var(--gl-in); }

@@ -273,8 +273,10 @@ function PrepView({ state, match, team }) {
     const f = document.querySelector('.matchscreen .grow-field .fieldbox > .field');
     if (!f) return undefined;
     const zone = f.closest('.scrubzone');
-    const stopA = glassIn(f);
-    const stopB = zone ? walkOn(zone, { delay: 120, dur: 640, step: 48 }) : () => {};
+    // loopt er nog een schermovergang (tabblad of terug), dan pas daarna beginnen; het glas ligt er al
+    const wait = document.documentElement.dataset.vt ? 330 : 0;
+    const stopA = glassIn(f, { delay: wait });
+    const stopB = zone ? walkOn(zone, { delay: wait + 120, dur: 640, step: 48 }) : () => {};
     return () => { stopA(); stopB(); };
   }, []);
   // aftrap: het veld en het affiche gaan vloeiend over in het live-scherm, het scorebord valt erin

@@ -351,7 +351,8 @@ export function PlayNowSheet({ match, team, x, pending = false, onPick = null, o
       <span><b>${hero.t}</b><span>${hero.s}</span></span>
     </div>`}
     <div class="pn-scale" aria-hidden="true"><span></span><span class="pn-zl"><span style=${`left:${((x.band[0] + x.band[1]) / 2 / max) * 100}%`}>eerlijk deel</span></span><span></span></div>
-    <div class="pn-rows">
+    <div class="pn-rows" style=${`--a:${x.band[0] / max};--w:${(x.band[1] - x.band[0]) / max}`}>
+      <span class="pn-band" aria-hidden="true"></span>
       ${ids.map((id, k) => {
         const r = x.rows[id];
         const t = tag(id, r);
@@ -361,7 +362,7 @@ export function PlayNowSheet({ match, team, x, pending = false, onPick = null, o
           onClick=${() => onPick && onPick(id)}
           aria-label=${`${nick(id)}${r.inField ? ', in het veld' : ''}: ${M.mins(r.played)} minuten gespeeld, ${moreTxt(r)}${lab ? ', ' + lab : ''}`}>
           <span class="pn-n"><span class="pn-nm">${r.inField ? html`<i class="pn-dot"></i>` : ''}${nick(id)}</span>${lab ? html`<small class=${t ? 'pn-tg' : r.soon && l === 'ok' ? 'pn-soon' : ''}>${lab}</small>` : ''}</span>
-          <${PillBar} x=${x} id=${id} max=${max} />
+          <${PillBar} x=${x} id=${id} max=${max} zone=${false} />
           <span class="pn-m num"><span>${M.mins(r.played)} min</span><small>${moreTxt(r)}</small></span>
         </button>`;
       })}
