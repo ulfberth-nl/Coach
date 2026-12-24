@@ -31,17 +31,21 @@ export function zonesOf(p) {
   return { zmain, zprefs, derived: true };
 }
 
-// Tikken: leeg → graag → beste plek → leeg. Er is één beste plek; de vorige wordt 'graag'. De linies volgen.
-export function nextZone(p, z) {
-  let { zmain, zprefs } = zonesOf(p);
-  const st = zmain === z ? 'main' : zprefs.indexOf(z) !== -1 ? 'pref' : 'none';
-  let flex = p.flex;
-  if (st === 'none') zprefs = zprefs.concat([z]);
-  else if (st === 'pref') {
-    if (zmain && zmain !== z && zprefs.indexOf(zmain) === -1) zprefs = zprefs.concat([zmain]);
-    zmain = z;
-  } else { zmain = null; zprefs = zprefs.filter((x) => x !== z); flex = true; }
-  return { ...p, zmain, zprefs, main: zmain ? zLine(zmain) : null, prefs: uniq(zprefs.map(zLine)), flex };
+// v0.47.17 (Raymond: 'als je iets anders aantikt wil je hem vaker uit tikken dan voorkeur maken'):
+// tikken zet een vak aan of uit; de beste plek kies je apart (ster in het vak, of vasthouden). De linies volgen.
+const withLines = (p, zmain, zprefs, flex) => ({ ...p, zmain, zprefs, main: zmain ? zLine(zmain) : null, prefs: uniq(zprefs.map(zLine)), flex });
+export function toggleZone(p, z) {
+  const { zmain, zprefs } = zonesOf(p);
+  if (zmain === z || zprefs.indexOf(z) !== -1) return withLines(p, zmain === z ? null : zmain, zprefs.filter((x) => x !== z), zmain === z ? true : p.flex);
+  return withLines(p, zmain, zprefs.concat([z]), p.flex);
+}
+// Beste plek: dit vak (staat het nog uit, dan gaat het meteen aan). Nog eens op de beste plek: terug naar graag.
+export function bestZone(p, z) {
+  const { zmain, zprefs } = zonesOf(p);
+  const prefs = zprefs.indexOf(z) === -1 ? zprefs.concat([z]) : zprefs;
+  if (zmain === z) return withLines(p, null, prefs, true);
+  const keep = zmain && prefs.indexOf(zmain) === -1 ? prefs.concat([zmain]) : prefs;
+  return withLines(p, z, keep, p.flex);
 }
 
 export const zoneState = (zs, z) => (zs.zmain === z ? 'main' : zs.zprefs.indexOf(z) !== -1 ? 'pref' : 'none');

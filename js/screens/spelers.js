@@ -6,7 +6,7 @@ import { seasonOf, todayISO } from '../season.js';
 import { haptic } from '../motion.js';
 import { KEY_KRACHT } from '../planner.js';
 import { GuestForm } from '../guests.js';
-import { ZONE_INFO, zonesOf, nextZone, zoneState, zLine, zoneLine } from '../zones.js';
+import { ZONE_INFO, zonesOf, toggleZone, bestZone, zoneState, zLine, zoneLine } from '../zones.js';
 
 let unlockedUntil = 0;
 // tot wanneer het spelersdeel open staat (voor de status op de Team-pagina)
@@ -358,36 +358,74 @@ function LevelBars({ value, onChange }) {
 }
 
 // Positiekaart (v0.47.16, keuze Raymond 'B · zones'): een getekend veld met vakken. Voor, midden en achter elk links,
-// centraal en rechts, daarachter de laatste man en de keeper in de cirkel. Tik een vak: graag; nog eens: beste plek
-// (er is er één, de vorige wordt 'graag'); nog eens: leeg. De kant telt mee bij de plek binnen de linie.
-export { nextZone };
+// centraal en rechts, daarachter de laatste man en de keeper in de cirkel. De kant telt mee bij de plek in de linie.
+// v0.47.17 (Raymond): tikken zet een vak aan of uit; de beste plek kies je met de ster in het vak of door vast te
+// houden. Gekozen vakken zijn vlekken die naast elkaar in elkaar overvloeien als druppels tot één plas (een
+// 'gooey'-filter per linie over afgeronde vlakken die opzwellen en krimpen); het veld blijft door de vlekken zichtbaar.
+export { toggleZone, bestZone };
 const GRID = ['VL', 'VC', 'VR', 'ML', 'MC', 'MR', 'AL', 'AC', 'AR'];
-function PosField({ p, onTap }) {
+const GOO = [['V', ['VL', 'VC', 'VR']], ['M', ['ML', 'MC', 'MR']], ['A', ['AL', 'AC', 'AR', 'LM']], ['K', ['K']]];
+function PosField({ p, onToggle, onBest }) {
   const [pulse, setPulse] = useState(null);
+  const [geo, setGeo] = useState(null);
+  const field = useRef(null);
+  const press = useRef(null);
   const zs = zonesOf(p);
-  const tap = (z) => { onTap(z); haptic('select'); setPulse(z + ':' + Date.now()); };
+  // plek van elk vak meten (voor de vlekken eronder), opnieuw bij een andere breedte
+  useLayoutEffect(() => {
+    const f = field.current;
+    if (!f) return;
+    const measure = () => {
+      const fr = f.getBoundingClientRect();
+      if (!fr.width) return;
+      const z = {};
+      for (const el of f.querySelectorAll('[data-z]')) { const r = el.getBoundingClientRect(); z[el.dataset.z] = { x: r.left - fr.left, y: r.top - fr.top, w: r.width, h: r.height }; }
+      setGeo({ w: fr.width, h: fr.height, z });
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(f);
+    return () => ro && ro.disconnect();
+  }, []);
+  const bump = (z) => setPulse(z + ':' + Date.now());
+  const toggle = (z) => { onToggle(z); haptic('select'); bump(z); };
+  const best = (z) => { onBest(z); haptic('success'); bump(z); };
+  // vasthouden = beste plek (een tik zet aan/uit)
+  const down = (z) => { clearTimeout(press.current && press.current.t); press.current = { z, fired: false, t: setTimeout(() => { press.current.fired = true; best(z); }, 480) }; };
+  const up = () => { if (press.current) clearTimeout(press.current.t); };
+  const click = (z) => { const pr = press.current; press.current = null; if (pr && pr.z === z && pr.fired) return; toggle(z); };
   const say = (z, st) => (st === 'main' ? (p.flex === false ? (z === 'K' ? 'vaste keeper' : 'altijd hier') : 'beste plek') : st === 'pref' ? (z === 'K' ? 'wil keepen' : 'graag') : '');
   const zone = (z) => {
     const st = zoneState(zs, z);
-    return html`<button type="button" key=${z} class=${'pz no-hx pz-' + z.toLowerCase() + ' ' + st + (pulse && pulse.startsWith(z + ':') ? ' bump' : '')}
-      style=${'--c:' + POS_COLORS[zLine(z)]} aria-pressed=${st === 'none' ? 'false' : 'true'}
-      aria-label=${`${ZONE_INFO[z].name}: ${say(z, st) || 'geen voorkeur'}. Tik om te wijzigen`} onClick=${() => tap(z)}>
-      ${st === 'main' && html`<span class="pz-tok" aria-hidden="true">${ini(p)}${p.flex === false ? html`<${Icon} name="lock" size=${10} />` : ''}</span>`}
-      ${(st !== 'main' || z === 'LM') && html`<span class="pz-code" aria-hidden="true">${ZONE_INFO[z].code}</span>`}
-      ${st !== 'none' && z !== 'LM' && html`<small class="pz-st" aria-hidden="true">${say(z, st)}</small>`}
-      ${st === 'pref' && html`<span class="pz-ck" aria-hidden="true"><${Icon} name="check" size=${10} /></span>`}
-    </button>`;
+    const name = ZONE_INFO[z].name;
+    return html`<div key=${z} data-z=${z} class=${'pz pz-' + z.toLowerCase() + ' ' + st + (pulse && pulse.startsWith(z + ':') ? ' bump' : '')} style=${'--c:' + POS_COLORS[zLine(z)]}>
+      <button type="button" class="pz-hit no-hx" aria-pressed=${st === 'none' ? 'false' : 'true'}
+        aria-label=${`${name}: ${say(z, st) || 'uit'}. Tik om ${st === 'none' ? 'aan' : 'uit'} te zetten, vasthouden voor beste plek`}
+        onPointerDown=${() => down(z)} onPointerUp=${up} onPointerLeave=${up} onPointerCancel=${up} onContextMenu=${(e) => e.preventDefault()} onClick=${() => click(z)}>
+        ${st === 'main' && html`<span class="pz-tok" aria-hidden="true">${ini(p)}${p.flex === false ? html`<${Icon} name="lock" size=${10} />` : ''}</span>`}
+        ${(st !== 'main' || z === 'LM') && html`<span class="pz-code" aria-hidden="true">${ZONE_INFO[z].code}</span>`}
+        ${st !== 'none' && z !== 'LM' && html`<small class="pz-st" aria-hidden="true">${say(z, st)}</small>`}
+      </button>
+      ${st !== 'none' && html`<button type="button" class=${'pz-star no-hx' + (st === 'main' ? ' on' : '')} aria-label=${st === 'main' ? `${name} is de beste plek. Tik om terug te zetten naar graag` : `${name} de beste plek maken`} onClick=${() => best(z)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z" /></svg></button>`}
+    </div>`;
   };
+  const pad = 2;
   return html`<div class="pf pz-wrap">
-    <div class="pz-field">
+    <div class="pz-field" ref=${field}>
       <svg class="pz-lines" viewBox="0 0 300 372" preserveAspectRatio="none" aria-hidden="true">
         <g class="pz-cut"><rect x="6" y="6" width="288" height="360" rx="16" /><path d="M6 140 H294" /><path d="M58 6 A66 66 0 0 0 124 72 H176 A66 66 0 0 0 242 6" /><path class="dash" d="M40 6 A84 84 0 0 0 124 90 H176 A84 84 0 0 0 260 6" /><path d="M58 366 A66 66 0 0 1 124 300 H176 A66 66 0 0 1 242 366" /><path class="dash" d="M40 366 A84 84 0 0 1 124 282 H176 A84 84 0 0 1 260 366" /></g>
         <g class="pz-ln"><rect x="6" y="6" width="288" height="360" rx="16" /><path d="M6 140 H294" /><path d="M58 6 A66 66 0 0 0 124 72 H176 A66 66 0 0 0 242 6" /><path class="dash" d="M40 6 A84 84 0 0 0 124 90 H176 A84 84 0 0 0 260 6" /><path d="M58 366 A66 66 0 0 1 124 300 H176 A66 66 0 0 1 242 366" /><path class="dash" d="M40 366 A84 84 0 0 1 124 282 H176 A84 84 0 0 1 260 366" /></g>
       </svg>
+      ${geo && html`<svg class="pz-goo" viewBox=${`0 0 ${geo.w} ${geo.h}`} aria-hidden="true">
+        <defs><filter id="pz-goo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b" /><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" /></filter></defs>
+        ${GOO.map(([l, zz]) => html`<g key=${l} class=${'pz-blob l' + l} filter="url(#pz-goo)">${zz.map((z) => { const r = geo.z[z]; if (!r) return null; const st = zoneState(zs, z);
+          return html`<rect key=${z} class=${st === 'none' ? '' : 'on'} x=${r.x - pad} y=${r.y - pad} width=${r.w + pad * 2} height=${r.h + pad * 2} rx=${z === 'K' ? 30 : 16} />`; })}</g>`)}
+      </svg>`}
       <div class="pz-grid">${GRID.map(zone)}</div>
       ${zone('LM')}${zone('K')}
     </div>
-    <div class="pf-key"><span><i class="pr"></i>1× tik: graag</span><span><i class="mn"></i>2×: beste plek</span><span><i></i>3×: leeg</span><span class="pz-up">↑ speelrichting</span></div>
+    <div class="pf-key pz-key"><span><i class="pr"></i>tik: aan of uit</span><span><svg class="pz-kstar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z" /></svg>of vasthouden: beste plek</span><span class="pz-up">↑ speelrichting</span></div>
   </div>`;
 }
 
@@ -424,8 +462,8 @@ function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
       <${LevelBars} value=${p.kracht} onChange=${(v) => set('kracht', v)} />
     </section>
     <section class="card pe-card">
-      <span class="pe-h">Posities<small>Tik de vakken waar ${p.nick || 'hij'} graag staat; nog eens tikken is zijn beste plek</small></span>
-      <${PosField} p=${p} onTap=${(z) => setP((q) => nextZone(q, z))} />
+      <span class="pe-h">Posities<small>Tik de vakken waar ${p.nick || 'hij'} graag staat. Zijn beste plek kies je met de ster.</small></span>
+      <${PosField} p=${p} onToggle=${(z) => setP((q) => toggleZone(q, z))} onBest=${(z) => setP((q) => bestZone(q, z))} />
       <${Reveal} open=${!!main}><div class="pe-row">
         <span class="pe-rt"><b>Altijd op deze plek</b><small>${main && p.flex === false ? (main === 'K' ? 'Wordt bij het klaarzetten als keeper voorgesteld.' : 'Staat altijd ' + POS_NAMES[main].toLowerCase() + '.') : main ? 'Uit: krijgt voorrang op ' + POS_NAMES[main].toLowerCase() + ', maar de app mag schuiven voor de balans.' : ''}</small></span>
         <${Switch} label="Altijd op deze plek" on=${p.flex === false} onChange=${(v) => set('flex', !v)} />

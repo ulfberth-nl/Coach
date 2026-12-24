@@ -137,12 +137,12 @@ export function Rooster({ match, team, cards: given, onKid = null }) {
     });
     return out;
   };
-  const breakName = (q) => (P === 4 ? (q === 1 ? 'rust' : 'pauze') : P === 2 ? 'rust' : 'pauze');
+  // v0.47.17: per helft (of kwart) een eigen goot; de rust is de ruimte ertussen, met de helft erboven
   // zelfde opbouw als de speeltijd: naam, een balk van pillen (per stuk op dezelfde plek), minuten rechts.
   // De pillen groeien van links naar rechts in beeld, rij voor rij. Lange stukken in het veld tonen hun minuten.
   return html`<div class="rooster ro2">
     <div class=${'ro-rows' + (P > 1 ? ' has-br' : '')} style=${'--np:' + P}>
-      ${P > 1 && html`<span class="ro-breaks" aria-hidden="true">${Array.from({ length: P }, (_, q) => html`<span key=${q}>${q < P - 1 && html`<b>${breakName(q)}</b>`}</span>`)}</span>`}
+      ${P > 1 && html`<div class="ro-head" aria-hidden="true"><span></span><span class="ro-hp">${Array.from({ length: P }, (_, q) => html`<b key=${q}>${P === 2 ? (q === 0 ? '1e helft' : '2e helft') : (q + 1) + 'e'}</b>`)}</span><span></span></div>`}
       ${order.map((id, k) => html`<button type="button" class="ro-row" key=${id} style=${'--i:' + k} onClick=${onKid ? () => onKid(id) : null} disabled=${!onKid}>
         <span class="ro-n">${nick(id)}</span>
         <span class="ro-bar">${(() => { const segs = segsOf(id); return Array.from({ length: P }, (_, q) => html`<span class="ro-per" key=${q}>${segs.map((s, j) => (Math.floor(s.t / L) !== q ? null

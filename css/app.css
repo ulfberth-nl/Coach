@@ -4237,43 +4237,68 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
   .benchcard .benchpill { display: grid; min-width: calc(40% - 6px); min-height: 40px; border-radius: 12px; font-size: 13.5px; }
 }
 
-/* ===== v0.47.16: posities als vakken op een getekend veld (keuze Raymond 'B · zones') ===== */
-:root { --pz-ln: rgba(255,255,255,.46); --pz-cut: transparent; --pz-wash: rgba(255,255,255,.08); --pz-tx: rgba(255,255,255,.74); --pz-ink: #fff; --pz-ring: rgba(255,255,255,.92); --pz-drop: rgba(8,18,48,.35); }
+/* ===== v0.47.16/17: posities als vakken op een getekend veld (keuze Raymond 'B · zones'), vlekken die samenvloeien ===== */
+:root { --pz-ln: rgba(255,255,255,.5); --pz-cut: transparent; --pz-edge: rgba(255,255,255,.26); --pz-tx: rgba(255,255,255,.78); --pz-ink: #fff; --pz-ring: rgba(255,255,255,.92); --pz-drop: rgba(8,18,48,.35); --pz-blob: .86; --pz-star: rgba(255,255,255,.9); --pz-bA: #4F95E8; }
 .pz-wrap { padding: 2px 14px 12px; gap: 10px; }
-.pz-field { position: relative; width: 100%; max-width: 360px; aspect-ratio: 300 / 372; margin: 0 auto; border-radius: 20px; background: var(--field); overflow: hidden; isolation: isolate; }
-.pz-lines { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+.pz-field { position: relative; width: 100%; max-width: 360px; aspect-ratio: 300 / 372; margin: 0 auto; border-radius: 20px; background: var(--pz-field, var(--field)); overflow: hidden; isolation: isolate; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.pz-lines, .pz-goo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pz-lines { z-index: 0; }
 .pz-lines g { fill: none; stroke-width: 1.5; }
 .pz-lines path, .pz-lines rect { vector-effect: non-scaling-stroke; }
 .pz-ln { stroke: var(--pz-ln); }
 .pz-cut { stroke: var(--pz-cut); transform: translateY(1.2px); }
 .pz-lines .dash { stroke-dasharray: 4 6; }
-.pz-lines .dot { fill: var(--pz-ln); stroke: none; }
-.pz-grid { position: absolute; z-index: 1; left: 4.5%; right: 4.5%; top: 4.5%; height: 63.5%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 7px 6px; }
-.pz { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 4px; border: none; border-radius: 15px; background: var(--pz-wash); color: var(--pz-tx); font: inherit; text-align: center; -webkit-tap-highlight-color: transparent; transition: background-color .28s ease, box-shadow .28s ease, color .2s ease; }
-.pz::before { content: ''; position: absolute; top: 8px; left: 8px; width: 6px; height: 6px; border-radius: 99px; background: var(--c); }
+/* vlekken: per linie één laag met het 'gooey'-filter; een vak zwelt op of krimpt, buren smelten samen */
+.pz-goo { z-index: 1; overflow: visible; }
+.pz-blob { opacity: var(--pz-blob); }
+.pz-blob.lV { fill: var(--pz-bV, var(--pos-V)); } .pz-blob.lM { fill: var(--pz-bM, var(--pos-M)); } .pz-blob.lA { fill: var(--pz-bA, var(--pos-A)); } .pz-blob.lK { fill: var(--pz-bK, var(--pos-K)); }
+.pz-blob rect { transform-box: fill-box; transform-origin: center; scale: .12; opacity: 0; transition: scale .55s var(--spring-play), opacity .22s ease; }
+.pz-blob rect.on { scale: 1; opacity: 1; }
+.pz-grid { position: absolute; z-index: 2; left: 4.5%; right: 4.5%; top: 4.5%; height: 63.5%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 7px 6px; }
+.pz { position: relative; z-index: 2; min-width: 0; border-radius: 15px; color: var(--pz-tx); transition: color .2s ease; }
+.pz.none { box-shadow: inset 0 0 0 1.5px var(--pz-edge); }
+.pz-hit { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; padding: 4px; border: none; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: center; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; }
+.pz-hit::before { content: ''; position: absolute; top: 8px; left: 8px; width: 6px; height: 6px; border-radius: 99px; background: var(--c); transition: opacity .2s ease; }
+.pz:not(.none) .pz-hit::before { opacity: 0; }
 .pz-code { font-size: 15px; font-weight: 900; letter-spacing: .02em; line-height: 1.1; white-space: nowrap; }
 .pz-st { font-size: 10.5px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
-.pz.pref { background: color-mix(in oklab, var(--c) 34%, transparent); color: var(--pz-ink); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c) 82%, var(--knob)); }
-.pz.main { background: var(--c); color: var(--knob); box-shadow: inset 0 0 0 2px var(--pz-ring), 0 10px 18px -10px var(--pz-drop); }
-.pz.pref::before, .pz.main::before { display: none; }
-.pz-ck { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 99px; background: var(--c); color: var(--knob); }
+.pz.pref { color: var(--pz-ink); }
+.pz.main { color: var(--knob); }
+.pz.main .pz-hit { background: var(--c); box-shadow: inset 0 0 0 2px var(--pz-ring), 0 10px 18px -10px var(--pz-drop); }
 .pz-tok { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 900; box-shadow: 0 4px 10px -4px var(--pz-drop); animation: pzTok .42s var(--spring-play) both; }
 .pz-tok svg { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; padding: 2.5px; border-radius: 99px; background: var(--ink); color: var(--knob); }
-.pz-lm { position: absolute; left: 30%; right: 30%; top: 70.2%; height: 9%; flex-direction: row; gap: 7px; border-radius: 13px; }
+/* ster: beste plek kiezen; groot raakvlak in de hoek */
+.pz-star { position: absolute; z-index: 3; top: 0; right: 0; display: grid; place-items: center; width: 36px; height: 34px; padding: 0; border: none; background: none; -webkit-tap-highlight-color: transparent; animation: pzTok .35s var(--spring-play) both; }
+.pz-star svg { width: 18px; height: 18px; fill: none; stroke: var(--pz-star); stroke-width: 2; stroke-linejoin: round; transition: fill .2s ease, stroke .2s ease, scale .3s var(--spring-play); }
+.pz-star.on svg { fill: var(--knob); stroke: var(--knob); scale: 1.08; }
+.pz-lm { position: absolute; left: 30%; right: 30%; top: 70.2%; height: 9%; border-radius: 13px; }
 .pz-k { position: absolute; left: 32.5%; right: 32.5%; top: 81.6%; height: 14.6%; border-radius: 48px 48px 13px 13px; }
+.pz-lm .pz-hit { flex-direction: row; gap: 7px; padding-right: 26px; padding-left: 8px; }
+.pz-lm.none .pz-hit { padding-right: 4px; }
 .pz-lm .pz-code, .pz-k .pz-code { font-size: 12.5px; }
-.pz-lm::before { top: 50%; margin-top: -3px; }
-.pz-k::before { top: 12px; left: 50%; margin-left: -3px; }
+.pz-lm .pz-hit::before { top: 50%; margin-top: -3px; }
+.pz-k .pz-hit::before { top: 12px; left: 50%; margin-left: -3px; }
 .pz-lm .pz-tok { width: 24px; height: 24px; font-size: 12px; }
 .pz-k .pz-tok { width: 28px; height: 28px; font-size: 13px; }
-.pz-lm .pz-ck { top: 50%; margin-top: -8.5px; right: 7px; }
-.pz-k .pz-ck { top: 9px; right: 12px; }
-.pz.bump { animation: pfBump .35s var(--spring-play); }
+.pz-lm .pz-star { top: 50%; margin-top: -17px; width: 32px; }
+.pz-k .pz-star { top: 2px; right: 6px; }
+.pz.bump .pz-hit { animation: pfBump .35s var(--spring-play); }
+.pz-key { align-items: center; }
+.pz-kstar { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linejoin: round; }
 .pz-up { margin-left: auto; }
 @keyframes pzTok { from { scale: .4; opacity: 0; } }
-.reduce .pz-tok, .reduce .pz.bump { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .pz-tok, .pz.bump { animation: none !important; } }
-:root { --pz-pref: rgba(255,255,255,.15); }
-.pz.pref { background: var(--pz-pref); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c) 62%, var(--knob)); }
-.pz-lm.pref, .pz-lm.main { padding-right: 30px; }
-.pz-lm.main { padding-left: 6px; padding-right: 10px; }
+.reduce .pz-tok, .reduce .pz-star, .reduce .pz.bump .pz-hit { animation: none !important; }
+.reduce .pz-blob rect { transition: none; }
+@media (prefers-reduced-motion: reduce) { .pz-tok, .pz-star, .pz.bump .pz-hit { animation: none !important; } .pz-blob rect { transition: none; } }
+
+/* ===== v0.47.17: rooster per speler met goot per helft (Raymond: 'de rust staat er super lelijk in') ===== */
+:root { --ro-trough: var(--bg-blue-6); }
+html[data-theme=dark] { --ro-trough: #263049; }
+.ro-rows.has-br { padding-top: 0; }
+.ro-head { display: grid; grid-template-columns: var(--nw) 1fr var(--mw); gap: 8px; margin-bottom: -1px; }
+.ro-hp { display: flex; gap: 10px; min-width: 0; }
+.ro-hp b { flex: 1 1 0; min-width: 0; overflow: hidden; text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.ro2 .ro-bar { gap: 10px; height: 24px; }
+.ro2 .ro-per { gap: 2px; padding: 3px; border-radius: 99px; background: var(--ro-trough); }
+.ro2 .ro-s { border-radius: 99px; min-width: 6px; }
+.ro2 .ro-s.off, html[data-theme=dark] .ro2 .ro-s.off { background: transparent; box-shadow: none; }

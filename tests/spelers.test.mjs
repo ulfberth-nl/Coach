@@ -1,19 +1,21 @@
 // Run: node tests/spelers.test.mjs  (posities als vakken op het veld, v0.47.16)
 import assert from 'node:assert/strict';
-import { nextZone, zonesOf, sideFit, zoneLine } from '../js/zones.js';
+import { toggleZone, bestZone, zonesOf, sideFit, zoneLine } from '../js/zones.js';
 import { makeSlots, reslot, sideShifts, playersMap } from '../js/match.js';
 import { POS_NAMES } from '../js/ui.js';
 
-// tikken: leeg → graag → beste plek → leeg; de linies volgen
+// tikken zet aan en uit; de beste plek kies je apart (v0.47.17)
 let p = { main: null, flex: true, prefs: [] };
-p = nextZone(p, 'MR'); assert.deepEqual([p.zmain, p.zprefs, p.main, p.prefs], [null, ['MR'], null, ['M']], '1× tik: graag');
-p = nextZone(p, 'MR'); assert.deepEqual([p.zmain, p.main], ['MR', 'M'], '2× tik: beste plek');
-p = nextZone(p, 'VL'); p = nextZone(p, 'VL'); assert.deepEqual([p.zmain, p.main], ['VL', 'V'], 'nieuwe beste plek');
-assert.ok(p.zprefs.includes('MR') && p.prefs.includes('M'), 'de vorige beste plek blijft graag');
-p = { ...p, flex: false };
-p = nextZone(p, 'VL'); assert.deepEqual([p.zmain, p.main, p.flex, p.prefs], [null, null, true, ['M']], '3× tik: leeg, vergrendeling eraf');
-p = nextZone(nextZone({ main: null, prefs: [] }, 'LM'), 'LM'); assert.deepEqual([p.main, p.prefs], ['A', ['A']], 'laatste man telt als achter');
-p = nextZone(nextZone({ main: 'A', prefs: ['A'] }, 'K'), 'K'); assert.deepEqual([p.main, p.prefs.includes('A'), p.zprefs.includes('AL')], ['K', true, true], 'vaste keeper, achter blijft graag');
+p = toggleZone(p, 'MR'); assert.deepEqual([p.zmain, p.zprefs, p.main, p.prefs], [null, ['MR'], null, ['M']], 'tik: aan (graag)');
+p = toggleZone(p, 'MR'); assert.deepEqual([p.zmain, p.zprefs, p.prefs], [null, [], []], 'nog eens tikken: uit');
+p = toggleZone(toggleZone(p, 'MR'), 'VL');
+p = bestZone(p, 'MR'); assert.deepEqual([p.zmain, p.main], ['MR', 'M'], 'ster: beste plek');
+p = bestZone(p, 'VC'); assert.deepEqual([p.zmain, p.main, p.zprefs.includes('MR'), p.zprefs.includes('VC')], ['VC', 'V', true, true], 'ster op een leeg vak: aan en beste plek, de vorige blijft graag');
+p = bestZone(p, 'VC'); assert.deepEqual([p.zmain, p.main, p.zprefs.includes('VC')], [null, null, true], 'ster op de beste plek: terug naar graag');
+p = { ...bestZone(p, 'VL'), flex: false };
+p = toggleZone(p, 'VL'); assert.deepEqual([p.zmain, p.main, p.flex, p.zprefs.includes('VL')], [null, null, true, false], 'beste plek uittikken: weg, vergrendeling eraf');
+p = bestZone({ main: null, prefs: [] }, 'LM'); assert.deepEqual([p.main, p.prefs], ['A', ['A']], 'laatste man telt als achter');
+p = bestZone({ main: 'A', prefs: ['A'] }, 'K'); assert.deepEqual([p.main, p.prefs.includes('A'), p.zprefs.includes('AL')], ['K', true, true], 'vaste keeper, achter blijft graag');
 
 // oude spelers: linie wordt de hele linie (graag) en het midden (beste plek), pas bewaard na een tik
 const old = { main: 'M', prefs: ['M', 'V'], flex: true };
