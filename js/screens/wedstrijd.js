@@ -1134,7 +1134,7 @@ function LiveView({ match, team }) {
           onTap=${tapField} onKeeper=${goal === 'scorer' ? (id) => scoreFor(id) : () => setSheet({ type: 'keeper' })}
           picking=${goal === 'scorer'} hot=${cele && cele.us ? cele.id : null} hotKey=${cele ? cele.key : 0}
           sub=${(id) => M.fmt(d.state.played[id])} swaps=${swaps}
-          ghosts=${ghosts} animate=${!flyOn} accent=${accent} badges=${d.goals} cheer=${cheer} />
+          ghosts=${ghosts} animate=${!flyOn} accent=${accent} badges=${d.goals} cheer=${cheer} room=${!restLu} />
         ${!goal && !pending && html`<${FocusRail} stand=${shownStand} auto=${team.rules.autoStand && match.standMode !== 'manual'} canAuto=${!!team.rules.autoStand}
           onSet=${(v) => mutate((m, t) => M.setStand(m, t, 'manual', v))} onAuto=${(on) => mutate((m, t) => M.setStand(m, t, on ? 'auto' : 'manual', stand))} />`}
         ${act && html`<div class=${'actpill' + (act.top ? ' top' : '') + (act.out || act.outs ? ' wide' : '') + (act.label ? ' labeled' : '')} key=${'a' + act.key} role="status">

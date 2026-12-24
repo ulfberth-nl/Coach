@@ -1251,6 +1251,8 @@ html[data-vt="start"]::view-transition-old(tabbar) { animation: vtSink var(--t-o
 .field .spot.landing .pill { animation: landGlow 1.2s ease-out .3s both; }
 @keyframes landGlow { 0% { box-shadow: 0 0 0 0 var(--ln-white-2); } 100% { box-shadow: 0 0 0 16px rgba(255,255,255,0); } }
 .reduce .field .addslot, .reduce .field .lane, .reduce .field .spot .sp-in, .reduce .field.reform .spot { transition-duration: .01s !important; transition-delay: 0s !important; }
+/* v0.47.3: live veld meet zijn hoogte voor de ruimte boven de zwevers; die eerste plaatsing zonder overgang */
+.field.fitting .spot, .field.fitting .addslot, .field.fitting .lane { transition: none !important; }
 .reduce .field .spot.landing .sp-in, .reduce .field .spot.landing .pill, .reduce .field .addslot.drop-target { animation-duration: .01s !important; animation-delay: 0s !important; }
 
 /* ================= focusbalk: binnen het veld, soepel slepen ================= */

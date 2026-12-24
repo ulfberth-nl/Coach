@@ -601,12 +601,42 @@ const LANE_NAMES = { V: 'voor', M: 'midden', A: 'achter' };
 const SW_DOWN = html`<svg viewBox="0 0 12 12" width="11" height="11"><path d="M6 2v7.5M2.6 6.2L6 9.6l3.4-3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
 const SW_MOVE = html`<svg viewBox="0 0 12 12" width="11" height="11"><path d="M2.5 10V7.2a3.2 3.2 0 0 1 3.2-3.2H9.6M7.2 1.6L9.6 4 7.2 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
 const SW_UP = html`<svg viewBox="0 0 12 12" width="11" height="11"><path d="M6 10V2.5M2.6 5.8L6 2.4l3.4 3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
-export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty = null, emptyHot = false, neon = [], marked = [], dashed = [], muted = [], selected = null, sub, below, height = 330, compact = false, picking = false, hot = null, hotKey = 0, ghosts = null, animate = false, accent = null, badges = null, cheer = null, formable = false, keeperDrag = false, deco = null, swaps = null }) {
+// Live: waar de linies komen (START/END in %) bij een veld van fh px hoog. De voorste linie zakt tot zijn
+// middelpunt 74 px onder de rand staat (dan hangt de zwever onder de rand), de achterste zakt even ver mee
+// maar houdt ruim lucht boven de keeper (99 px van de onderkant). Wordt de afstand tussen de linies kleiner
+// dan 60 px, dan zakt de voorste minder; nooit hoger dan de gewone stand.
+export function roomSpan(n, fh, START = 5, END = 78) {
+  if (!(fh > 0) || n < 2) return [START, END];
+  const band0 = ((END - START) / n) * fh / 100;
+  const old0 = START * fh / 100 + band0 / 2, old1 = END * fh / 100 - band0 / 2;
+  let c0 = Math.max(old0, 74);
+  const c1 = Math.max(old1, Math.min(old1 + (c0 - old0), fh - 99));
+  if ((c1 - c0) / (n - 1) < 60) c0 = Math.max(old0, c1 - 60 * (n - 1));
+  const b = (c1 - c0) / (n - 1);
+  return [((c0 - b / 2) / fh) * 100, ((c1 + b / 2) / fh) * 100];
+}
+export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty = null, emptyHot = false, neon = [], marked = [], dashed = [], muted = [], selected = null, sub, below, height = 330, compact = false, picking = false, hot = null, hotKey = 0, ghosts = null, animate = false, accent = null, badges = null, cheer = null, formable = false, keeperDrag = false, deco = null, swaps = null, room = false }) {
   // bij slepen (formable) blijft ook een lege linie zichtbaar, zodat je er iemand naartoe kunt slepen
   lines = { V: lines.V || 0, M: lines.M || 0, A: lines.A || 0 };
   const rows = ['V', 'M', 'A'].filter((l) => lines[l] > 0 || formable);
   // linies gelijk verdeeld tussen de bovenrand en de keeper (middelpunten in %)
-  const START = 5, END = 78;
+  let START = 5, END = 78;
+  // room (live): ruimte boven de voorste linie voor de zwevende wissel, die schuin boven de pil hangt.
+  // Daarvoor is de echte hoogte van het veld nodig; de hele opstelling zakt mee (ook de achterste linie,
+  // zolang er lucht boven de keeper blijft). Te kort veld (iPhone SE 1e generatie): zoals het was.
+  const boxRef = useRef(null);
+  const [fh, setFh] = useState(0);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!room || !el) return undefined;
+    const upd = () => setFh(Math.round(el.clientHeight));
+    upd();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(upd);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [room]);
+  if (room) [START, END] = roomSpan(rows.length, fh, START, END);
   const tops = rows.map((_, r) => `${START + ((r + 0.5) * (END - START)) / rows.length}%`);
   const where = (k) => { const l = k[0], i = +k.slice(1), r = rows.indexOf(l); return r === -1 ? null : { left: `${((i + 1) / (lines[l] + 1)) * 100}%`, top: tops[r] }; };
   // wissel: wie eruit gaat zakt weg richting bank, wie erin komt stapt vanaf zijn zweefplek in; doorschuivers glijden
@@ -693,7 +723,10 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
   const cheerCls = cheer ? ' cheer-' + cheer.line + (cheer.n % 2 ? ' ca' : ' cb') : '';
   const reform = now - mem.current.reform < 1400;
   const band = (END - START) / rows.length;
-  return html`<div class=${'field sz-' + size + (picking ? ' picking' : '') + cheerCls + (reform ? ' reform' : '')} style=${`height:${typeof height === 'number' ? height + 'px' : height}`}>
+  // de eerste meting verschuift niets zichtbaar: zonder overgang op zijn plek
+  if (room && fh > 0 && !mem.current.fitAt) mem.current.fitAt = now;
+  const fitting = room && (!fh || now - mem.current.fitAt < 250);
+  return html`<div ref=${boxRef} class=${'field sz-' + size + (picking ? ' picking' : '') + cheerCls + (reform ? ' reform' : '') + (fitting ? ' fitting' : '')} style=${`height:${typeof height === 'number' ? height + 'px' : height}`}>
     <span class="lines"></span>
     <span class="arc top"></span>
     <span class="arc bottom"></span>
