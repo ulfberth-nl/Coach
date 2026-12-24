@@ -4239,7 +4239,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 
 /* ===== v0.47.16–21: posities op een veld op schaal: gegraveerde namen, warmtebeeld met uitlopers (Raymond 24–25 dec) ===== */
 :root { --pz-ln: rgba(255,255,255,.72); --pz-cut: transparent; --pz-eng: rgba(255,255,255,.5); --pz-eng-hi: rgba(255,255,255,.18); --pz-eng-sh: rgba(6,16,48,.45); --pz-ink: #fff;
-  --pz-cold: #9BE7F7; --pz-cold-a: .22; --pz-w1: #F59A3C; --pz-w2: #C48CFF; --pz-pill: #9B5CF0; --pz-pill-tx: #fff; }
+  --pz-w1: #F59A3C; --pz-w2: #C48CFF; --pz-pill: #9B5CF0; --pz-pill-tx: #fff; }
 .pz-wrap { padding: 2px 14px 12px; gap: 10px; }
 .pz-field { position: relative; width: 100%; max-width: 340px; aspect-ratio: 61 / 97.4; margin: 0 auto; border-radius: 20px; background: var(--pz-field, var(--field)); overflow: hidden; isolation: isolate; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .pz-lines { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -4248,13 +4248,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 .pz-cut { stroke: var(--pz-cut); stroke-width: .34; }
 .pz-lines .dash { stroke-dasharray: .8 1.1; }
 .pz-lines .dot { fill: var(--pz-ln); stroke: none; }
-/* koude vlek op wat niet gekozen is; warmte (kern + uitlopers) op wat wel gekozen is */
-.pz-cold { opacity: var(--pz-cold-a); }
-.pz-gc stop { stop-color: var(--pz-cold); }
-.pz-cold ellipse { fill-opacity: 0; transition: fill-opacity .45s ease; }
-.pz-cold ellipse.on { fill-opacity: 1; }
 .pz-hz { --lv: 0; transform-box: fill-box; transform-origin: center; scale: .35; transition: scale .6s var(--spring-play); }
-.pz-hz.pref { --lv: .5; scale: 1; }
+.pz-hz.pref { --lv: .55; scale: 1; }
 .pz-hz.main, .pz-hz.charge { --lv: 1; scale: 1.05; }
 .pz-hz ellipse { fill-opacity: calc(var(--k) * var(--lv)); transition: fill-opacity .4s ease; }
 .pz-hz.charge { transition: scale .37s linear; }
@@ -4271,14 +4266,13 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 .pz.bump .pz-code { animation: pfBump .35s var(--spring-play); }
 .pz-key { align-items: center; }
 .pz-key i { width: 16px; height: 10px; border-radius: 99px; box-shadow: none; }
-.pz-key i.w0 { background: var(--pz-cold); opacity: .7; }
 .pz-key i.w1 { background: var(--pz-w1); }
 .pz-key i.w2 { background: var(--pz-w2); }
 .pz-up { margin-left: auto; }
 @keyframes pzTok { from { scale: .5; opacity: 0; } }
 .reduce .pz-st, .reduce .pz.bump .pz-code { animation: none !important; }
-.reduce .pz-hz, .reduce .pz-hz ellipse, .reduce .pz-cold ellipse { transition: none; }
-@media (prefers-reduced-motion: reduce) { .pz-st, .pz.bump .pz-code { animation: none !important; } .pz-hz, .pz-hz ellipse, .pz-cold ellipse { transition: none; } }
+.reduce .pz-hz, .reduce .pz-hz ellipse { transition: none; }
+@media (prefers-reduced-motion: reduce) { .pz-st, .pz.bump .pz-code { animation: none !important; } .pz-hz, .pz-hz ellipse { transition: none; } }
 
 /* ===== v0.47.17: rooster per speler met goot per helft (Raymond: 'de rust staat er super lelijk in') ===== */
 :root { --ro-trough: var(--bg-blue-6); }

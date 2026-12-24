@@ -389,7 +389,7 @@ const LOBES = {
   VL: [[0, 0, 9.5, 7.5, 1], [9, 2.5, 9, 5.5, 0.66], [1, -8, 6.5, 6, 0.55], [0, 8, 6, 5.5, 0.35]], // naar het midden en omhoog
   VC: [[0, 0, 9, 6.5, 1], [-8.5, 1, 8, 5, 0.62], [8.5, 1, 8, 5, 0.62], [0, 7, 7, 5, 0.4]], // in de cirkel, vooral opzij
   ML: [[0, 0, 10, 8.5, 1], [0, -11, 7, 10, 0.68], [0, 10, 7, 8, 0.6], [8, 0, 7, 6, 0.4]], // mee op en weg langs de lijn
-  MC: [[0, 0, 13, 12, 1]], // ronde vlek op het middenveld
+  MC: [[0, 0, 11, 10, 1], [0, -11, 8, 8, 0.62], [0, 11, 8, 8, 0.62], [-11, 0, 9, 7, 0.6], [11, 0, 9, 7, 0.6]], // rond, uitlopend naar alle kanten
   AL: [[0, 0, 10, 8.5, 1], [9, 0, 10, 6, 0.66], [-1, 10, 7, 8, 0.6]], // naar het midden en omlaag
   AC: [[0, 0, 10, 8.5, 1], [-9.5, 0, 9, 6, 0.6], [9.5, 0, 9, 6, 0.6], [0, 7.5, 7, 5, 0.4]],
   LM: [[0, 0, 9, 5, 1], [-12, 0, 11, 5, 0.68], [12, 0, 11, 5, 0.68]], // over de breedte
@@ -403,12 +403,13 @@ const FIELD_LINES = html`<rect x="0" y="0" width="55" height="91.4" rx=".5" /><p
   <path d="M11.04 0A14.63 14.63 0 0 0 25.67 14.63H29.33A14.63 14.63 0 0 0 43.96 0" /><path class="dash" d="M6.04 0A19.63 19.63 0 0 0 25.67 19.63H29.33A19.63 19.63 0 0 0 48.96 0" />
   <path d="M11.04 91.4A14.63 14.63 0 0 1 25.67 76.77H29.33A14.63 14.63 0 0 1 43.96 91.4" /><path class="dash" d="M6.04 91.4A19.63 19.63 0 0 1 25.67 71.77H29.33A19.63 19.63 0 0 1 48.96 91.4" />
   <path d="M25.67 0V-1.3H29.33V0" /><path d="M25.67 91.4V92.7H29.33V91.4" />`;
-// Kleurtabellen voor het warmtebeeld (v0.47.21, Raymond: 'voorkeur paars, dat is het warmst'): van amber via oranje
-// en rood naar paars. Graag komt uit op oranje, de voorkeur op paars. Op blauw of donker iets lichter, anders valt
-// paars weg. Plekken die niet gekozen zijn krijgen een koude vlek (eigen laag, zonder kleurtabel).
+// Kleurtabellen voor het warmtebeeld (v0.47.21, Raymond: 'voorkeur paars, dat is het warmst'; v0.47.22: 'de randen
+// richting de posities die niet gekozen zijn koeler laten uitlopen'): van koel blauw aan de buitenrand via amber, oranje
+// en rood naar paars. Waar twee gekozen plekken elkaar raken blijft het warm (daar tellen ze op); naar een plek die niet
+// gekozen is zakt de warmte weg en loopt hij koel uit. Niet gekozen plekken zelf krijgen geen kleur.
 const HEAT = {
-  light: { r: '.969 .965 .949 .91 .839 .627 .431', g: '.886 .824 .635 .408 .251 .243 .231', b: '.627 .478 .306 .247 .353 .745 .839', a: '0 .2 .44 .64 .78 .87 .93' },
-  deep: { r: '.294 .969 .961 .933 .878 .698 .769', g: '.165 .753 .604 .353 .251 .373 .549', b: '.659 .31 .235 .235 .561 1 1', a: '0 .2 .42 .62 .78 .9 .96' }
+  light: { r: '.498 .498 .965 .953 .918 .839 .588 .431', g: '.651 .651 .839 .667 .439 .243 .227 .231', b: '.863 .863 .51 .329 .259 .408 .769 .839', a: '0 .18 .34 .52 .66 .78 .88 .94' },
+  deep: { r: '.373 .373 .969 .969 .941 .894 .729 .808', g: '.745 .745 .808 .647 .412 .243 .431 .612', b: '.941 .941 .431 .275 .235 .549 1 1', a: '0 .2 .34 .52 .68 .82 .92 .97' }
 };
 const HOLD_MS = 480;
 function PosField({ p, onToggle, onBest }) {
@@ -451,8 +452,6 @@ function PosField({ p, onToggle, onBest }) {
       <svg class="pz-lines" viewBox=${`${-FM} ${-FM} ${VW} ${VH}`} preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <radialGradient id="pz-g"><stop offset="0" stop-opacity="1" /><stop offset=".45" stop-opacity=".85" /><stop offset="1" stop-opacity="0" /></radialGradient>
-          <radialGradient id="pz-gc" class="pz-gc"><stop offset="0" stop-opacity="1" /><stop offset=".5" stop-opacity=".7" /><stop offset="1" stop-opacity="0" /></radialGradient>
-          <filter id="pz-coldf" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.4" /></filter>
           <filter id="pz-heatf" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
             <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" />
             <feColorMatrix type="matrix" values="0 0 0 1 0  0 0 0 1 0  0 0 0 1 0  0 0 0 1 0" />
@@ -461,15 +460,13 @@ function PosField({ p, onToggle, onBest }) {
         </defs>
         <g class="pz-cut" transform="translate(0 .24)">${FIELD_LINES}</g>
         <g class="pz-ln">${FIELD_LINES}<circle class="dot" cx="27.5" cy="45.7" r=".45" /></g>
-        <g class="pz-cold" filter="url(#pz-coldf)">${ALL.map((z) => { const [x, y] = ZG[z]; const c = LOBES[z][0];
-          return html`<ellipse key=${z} class=${zoneState(zs, z) === 'none' && charge !== z ? 'on' : ''} cx=${x} cy=${y} rx=${c[2] * 0.85} ry=${c[3] * 0.85} fill="url(#pz-gc)" />`; })}</g>
         <g class="pz-heat" filter="url(#pz-heatf)">${ALL.map((z) => { const [x, y] = ZG[z]; const st = zoneState(zs, z);
           return html`<g key=${z} class=${'pz-hz ' + st + (charge === z ? ' charge' : '')}>${LOBES[z].map(([dx, dy, rx, ry, k], i) => { const g = i ? grow : 1;
             return html`<ellipse key=${i} cx=${x + dx * g} cy=${y + dy * g} rx=${rx * g} ry=${ry * g} fill="url(#pz-g)" style=${'--k:' + k} />`; })}</g>`; })}</g>
       </svg>
       ${ALL.map(zone)}
     </div>
-    <div class="pf-key pz-key"><span><i class="w0"></i>niet gekozen</span><span><i class="w1"></i>tik: graag</span><span><i class="w2"></i>lang drukken: voorkeur</span><span class="pz-up">↑ speelrichting</span></div>
+    <div class="pf-key pz-key"><span><i class="w1"></i>tik: graag</span><span><i class="w2"></i>lang drukken: voorkeur</span><span class="pz-up">↑ speelrichting</span></div>
   </div>`;
 }
 

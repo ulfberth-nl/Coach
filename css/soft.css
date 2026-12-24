@@ -542,9 +542,9 @@ html[data-style=soft] .bt-bar { background: color-mix(in oklab, var(--sf-lo) 10%
 html[data-style=soft] .benchcard .benchpill.hold { box-shadow: 0 0 0 2px var(--pn-zone-ln), var(--sf-up-s); }
 /* v0.47.16–21: positieveld in Zacht: dieper veld, scherp gegraveerde lijnen en namen, koud blauw, warm tot paars */
 html[data-style=soft] { --pz-field: color-mix(in oklab, var(--field) 78%, var(--fld-lo)); --pz-ln: rgba(78,92,116,.58); --pz-cut: rgba(255,255,255,1); --pz-eng: rgba(58,70,90,.5); --pz-eng-hi: rgba(255,255,255,1); --pz-eng-sh: rgba(30,40,60,.22); --pz-ink: var(--fld-ink);
-  --pz-cold: #7FA6DC; --pz-cold-a: .34; --pz-w1: #F2A24E; --pz-w2: #6E3BD6; --pz-pill: #6E3BD6; }
+  --pz-w1: #F2A24E; --pz-w2: #6E3BD6; --pz-pill: #6E3BD6; }
 html[data-theme=dark][data-style=soft] { --pz-field: color-mix(in oklab, var(--field) 70%, var(--fld-hi)); --pz-ln: rgba(0,0,0,.72); --pz-cut: rgba(255,255,255,.08); --pz-eng: rgba(180,190,205,.34); --pz-eng-hi: rgba(255,255,255,.07); --pz-eng-sh: rgba(0,0,0,.75); --pz-ink: #fff;
-  --pz-cold: #4E83D0; --pz-cold-a: .38; --pz-w1: #F59A3C; --pz-w2: #C48CFF; --pz-pill: #8E52F0; }
+  --pz-w1: #F59A3C; --pz-w2: #C48CFF; --pz-pill: #8E52F0; }
 html[data-style=soft] .pz-field { box-shadow: var(--sf-in-s); }
 /* v0.47.17: rooster in Zacht met dezelfde goot als de speeltijd */
 html[data-style=soft] .ro2 .ro-per { background: color-mix(in oklab, var(--sf-lo) 8%, transparent); box-shadow: var(--gl-in); }
