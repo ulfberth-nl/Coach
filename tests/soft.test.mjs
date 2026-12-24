@@ -38,7 +38,7 @@ function run(prefs) {
   vm.runInNewContext(rd('js/theme.js'), ctx);
   return { attrs, win };
 }
-assert.equal(run({}).attrs['data-style'], undefined, 'standaard: de vertrouwde stijl');
+assert.equal(run({}).attrs['data-style'], 'soft', 'standaard: Zacht (v0.47.14)');
 assert.equal(run({ style: 'strak' }).attrs['data-style'], undefined);
 assert.equal(run({ style: 'zacht' }).attrs['data-style'], 'soft', 'Zacht zet data-style');
 assert.equal(run({ style: 'zacht', theme: 'dark' }).attrs['data-theme'], 'dark', 'Zacht werkt ook in donker');

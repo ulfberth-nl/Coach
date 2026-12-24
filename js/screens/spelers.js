@@ -361,78 +361,41 @@ function LevelBars({ value, onChange }) {
   </div>`;
 }
 
-// Positiekaart: een stukje veld met voor, midden, achter en het doel. Sleep de speler naar zijn beste plek
-// (dominante rol), tik de vakken waar hij ook graag staat. Naar het bankje = geen vaste plek. Tik het doel = wil graag keepen.
-function PosField({ p, onMain, onTogglePref }) {
-  const ref = useRef(null);
-  const tok = useRef(null);
-  const st = useRef(null);
-  const [over, setOver] = useState(null);
+// Positiekaart (v0.47.14, keuze Raymond B 'tikken op het veld'): een stukje veld met voor, midden, achter en het doel.
+// Tik een vak: staat er graag; nog eens: beste plek (er is er één, de vorige beste wordt 'graag'); nog eens: leeg.
+// Bij het doel: graag = wil graag keepen, beste plek = vaste keeper.
+const cycleOf = (p, k) => (p.main === k ? 'main' : (p.prefs || []).indexOf(k) !== -1 ? 'pref' : 'none');
+export function nextPos(p, k) {
   const prefs = p.prefs || [];
-  // iPhone: tijdens slepen nooit de pagina laten meeschuiven
-  useEffect(() => {
-    const el = ref.current;
-    const block = (e) => { if (st.current && st.current.on) e.preventDefault(); };
-    el.addEventListener('touchmove', block, { passive: false });
-    return () => el.removeEventListener('touchmove', block);
-  }, []);
-  const zoneAt = (x, y) => {
-    const t = tok.current;
-    if (t) t.style.pointerEvents = 'none';
-    const el = document.elementFromPoint(x, y);
-    if (t) t.style.pointerEvents = '';
-    const z = el && el.closest && el.closest('[data-zone]');
-    return z ? z.dataset.zone : null;
+  const st = cycleOf(p, k);
+  if (st === 'none') return { ...p, prefs: prefs.concat([k]) };
+  if (st === 'pref') {
+    // beste plek: de vorige beste blijft 'graag'
+    const keep = p.main && p.main !== k && prefs.indexOf(p.main) === -1 ? prefs.concat([p.main]) : prefs;
+    return { ...p, main: k, prefs: keep };
+  }
+  return { ...p, main: null, flex: true, prefs: prefs.filter((x) => x !== k) };
+}
+function PosField({ p, onTap }) {
+  const [pulse, setPulse] = useState(null);
+  const tap = (k) => { onTap(k); haptic('select'); setPulse(k + ':' + Date.now()); };
+  const label = (k) => {
+    const st = cycleOf(p, k);
+    if (st === 'main') return p.flex === false ? (k === 'K' ? 'vaste keeper' : 'altijd hier') : 'beste plek';
+    if (st === 'pref') return k === 'K' ? 'wil graag keepen' : 'staat er graag';
+    return 'tik';
   };
-  const down = (e) => {
-    if (e.button > 0) return;
-    e.stopPropagation();
-    st.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, z: null };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* oud toestel */ }
+  const zone = (k, name) => {
+    const st = cycleOf(p, k);
+    return html`<button type="button" key=${k} class=${'pf-z no-hx ' + k.toLowerCase() + (st === 'main' ? ' main' : st === 'pref' ? ' pref' : '') + (pulse && pulse.startsWith(k + ':') ? ' bump' : '')}
+      style=${`--c:${POS_COLORS[k]}`} aria-label=${`${name}: ${label(k)}. Tik om te wijzigen`} onClick=${() => tap(k)}>
+      <span class="pf-l"><b>${name}</b><small>${label(k)}</small></span>
+      ${st === 'main' ? html`<span class="pf-tok" aria-hidden="true">${ini(p)}${p.flex === false ? html`<${Icon} name="lock" size=${11} />` : ''}</span>` : st === 'pref' ? html`<span class="pf-mark" aria-hidden="true"><${Icon} name="check" size=${14} /></span>` : ''}
+    </button>`;
   };
-  const move = (e) => {
-    const s = st.current;
-    if (!s || e.pointerId !== s.id) return;
-    const dx = e.clientX - s.x, dy = e.clientY - s.y;
-    if (!s.on) { if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return; s.on = true; tok.current.classList.add('drag'); }
-    tok.current.style.translate = `${dx}px ${dy}px`;
-    const z = zoneAt(e.clientX, e.clientY);
-    if (z !== s.z) { s.z = z; setOver(z); if (z != null) haptic('select'); }
-  };
-  const up = () => {
-    const s = st.current;
-    st.current = null;
-    const t = tok.current;
-    if (!s || !t) return;
-    t.classList.remove('drag');
-    setOver(null);
-    if (!s.on) { t.style.translate = ''; return; }
-    // het fiche veert vanaf waar je losliet naar zijn nieuwe plek
-    const from = t.getBoundingClientRect();
-    t.style.translate = '';
-    const z = s.z;
-    const next = z == null ? (p.main || null) : z === 'bank' ? null : z;
-    if (next !== (p.main || null)) onMain(next);
-    requestAnimationFrame(() => {
-      const to = t.getBoundingClientRect();
-      try { t.animate([{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.3,1.35,.5,1)' }); } catch (x) { /* oud toestel */ }
-    });
-  };
-  // no-hx: geen onzichtbare iPhone-tikschakelaar over de vakken, die zou het slepen van het fiche onderscheppen
-  const zoneCls = (k) => 'pf-z no-hx ' + k.toLowerCase() + (p.main === k ? ' main' : prefs.indexOf(k) !== -1 ? ' pref' : '') + (over === k ? ' over' : '');
-  const state = (k) => (p.main === k ? (p.flex === false ? 'altijd hier' : 'beste plek') : prefs.indexOf(k) !== -1 ? (k === 'K' ? 'wil graag keepen' : 'staat hier ook graag') : (k === 'K' ? 'tik als hij graag keept' : 'tik als hij hier graag staat'));
-  const token = html`<span ref=${tok} class="pf-tok" style=${p.main ? `--c:${POS_COLORS[p.main]}` : ''} role="button" tabindex="0" aria-label=${'Sleep ' + (p.nick || p.name || 'de speler') + ' naar zijn beste plek'}
-    onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>${ini(p)}${p.flex === false && p.main ? html`<${Icon} name="lock" size=${11} />` : ''}</span>`;
-  return html`<div class="pf" ref=${ref}>
-    <div class="pf-field">
-      ${LINES.map(([k, label]) => html`<button type="button" key=${k} class=${zoneCls(k)} data-zone=${k} style=${`--c:${POS_COLORS[k]}`} aria-pressed=${prefs.indexOf(k) !== -1 || p.main === k ? 'true' : 'false'} onClick=${() => { if (p.main !== k) { onTogglePref(k); haptic('select'); } }}>
-        <span class="pf-l"><b>${label}</b><small>${state(k)}</small></span>${p.main === k ? token : ''}
-      </button>`)}
-      <button type="button" class=${zoneCls('K')} data-zone="K" style=${`--c:${POS_COLORS.K}`} aria-pressed=${prefs.indexOf('K') !== -1 || p.main === 'K' ? 'true' : 'false'} onClick=${() => { if (p.main !== 'K') { onTogglePref('K'); haptic('select'); } }}>
-        <span class="pf-l"><b>Keeper</b><small>${state('K')}</small></span>${p.main === 'K' ? token : ''}
-      </button>
-    </div>
-    <div class=${'pf-bank' + (over === 'bank' ? ' over' : '')} data-zone="bank">${!p.main ? token : ''}<span>${p.main ? 'Sleep hierheen: geen vaste plek' : 'Geen vaste plek. Sleep hem naar zijn beste plek.'}</span></div>
+  return html`<div class="pf">
+    <div class="pf-field">${LINES.map(([k, name]) => zone(k, name))}${zone('K', 'Keeper')}</div>
+    <div class="pf-key"><span><i class="pr"></i>1× tik: staat er graag</span><span><i class="mn"></i>2×: beste plek</span><span><i></i>3×: leeg</span></div>
   </div>`;
 }
 
@@ -442,9 +405,6 @@ function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
   const nickDefault = (p.name || '').trim().split(/\s+/)[0].slice(0, 8);
   const problem = () => (!p.name.trim() ? 'Vul een naam in' : !(p.prefs || []).filter((x) => x !== 'K').length && !(p.main && p.main !== 'K') ? 'Kies minstens één veldpositie' : null);
   const clean = () => ({ ...p, name: p.name.trim(), nick: (p.nick || '').trim().slice(0, 8) || nickDefault });
-  // beste plek wijzigen: een plek die ook 'graag' was blijft dat; geen beste plek = de vergrendeling eraf
-  const setMain = (m) => setP((q) => ({ ...q, main: m, flex: m ? q.flex : true }));
-  const togglePref = (k) => setP((q) => { const a = q.prefs || []; return { ...q, prefs: a.indexOf(k) !== -1 ? a.filter((x) => x !== k) : a.concat([k]) }; });
   // wegtikken, omlaag vegen of Klaar: bewaren (met Ongedaan in de melding). Een lege nieuwe speler verdwijnt gewoon;
   // klopt er nog iets niet, dan blijft het venster staan met de reden.
   const dirty = JSON.stringify(p) !== JSON.stringify(player);
@@ -472,8 +432,8 @@ function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
       <${LevelBars} value=${p.kracht} onChange=${(v) => set('kracht', v)} />
     </section>
     <section class="card pe-card">
-      <span class="pe-h">Posities<small>Sleep ${p.nick || 'de speler'} naar zijn beste plek, tik waar hij ook graag staat</small></span>
-      <${PosField} p=${p} onMain=${setMain} onTogglePref=${togglePref} />
+      <span class="pe-h">Posities<small>Tik op het veld waar ${p.nick || 'hij'} graag staat; nog eens tikken is zijn beste plek</small></span>
+      <${PosField} p=${p} onTap=${(k) => setP((q) => nextPos(q, k))} />
       <${Reveal} open=${!!main}><div class="pe-row">
         <span class="pe-rt"><b>Altijd op deze plek</b><small>${main && p.flex === false ? (main === 'K' ? 'Wordt bij het klaarzetten als keeper voorgesteld.' : 'Staat altijd ' + POS_NAMES[main].toLowerCase() + '.') : main ? 'Uit: krijgt voorrang op ' + POS_NAMES[main].toLowerCase() + ', maar de app mag schuiven voor de balans.' : ''}</small></span>
         <${Switch} label="Altijd op deze plek" on=${p.flex === false} onChange=${(v) => set('flex', !v)} />

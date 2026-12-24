@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.13';
+export const APP_VERSION = '0.47.14';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -531,12 +531,12 @@ export function Instellingen({ state }) {
     <section class="card">
       <span class="h2">Deze telefoon</span>
       <div class="col" style="gap:8px">
-        <div class="col" style="gap:1px"><span class="t" style="font-weight:800">Weergave</span><span class="small">Automatisch volgt je telefoon (licht overdag, donker als je telefoon donker staat).${dev.style === 'zacht' ? '' : ' Het veld blijft blauw.'}</span></div>
-        <${Seg} label="Weergave" value=${dev.theme || 'auto'} onChange=${(v) => setDevicePref('theme', v)} options=${[['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']]} />
+        <div class="col" style="gap:1px"><span class="t" style="font-weight:800">Weergave</span><span class="small">Automatisch volgt je telefoon (licht overdag, donker als je telefoon donker staat).${dev.style !== 'strak' ? '' : ' Het veld blijft blauw.'}</span></div>
+        <${Seg} label="Weergave" value=${dev.theme || 'light'} onChange=${(v) => setDevicePref('theme', v)} options=${[['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']]} />
       </div>
       <div class="col" style="gap:8px">
-        <div class="col" style="gap:1px"><span class="t" style="font-weight:800">Stijl</span><span class="small">${dev.style === 'zacht' ? 'Zacht: rustige vlakken met diepte, knoppen die je indrukt. Werkt in licht en donker.' : 'Strak is de vertrouwde stijl. Zacht geeft rustige vlakken met diepte en knoppen die je indrukt.'}</span></div>
-        <${Seg} label="Stijl" value=${dev.style || 'strak'} onChange=${(v) => setDevicePref('style', v)} options=${[['strak', 'Strak'], ['zacht', 'Zacht']]} />
+        <div class="col" style="gap:1px"><span class="t" style="font-weight:800">Stijl</span><span class="small">${dev.style !== 'strak' ? 'Zacht: rustige vlakken met diepte, knoppen die je indrukt. Werkt in licht en donker.' : 'Strak: vlakke kaarten en een blauw veld. Zacht geeft rustige vlakken met diepte en knoppen die je indrukt.'}</span></div>
+        <${Seg} label="Stijl" value=${dev.style || 'zacht'} onChange=${(v) => setDevicePref('style', v)} options=${[['strak', 'Strak'], ['zacht', 'Zacht']]} />
       </div>
       <${Setting} title="Tikje bij tikken" sub="Voel een tikje bij knoppen en keuzes. iPhone vanaf iOS 18 en Android."><${Switch} label="Tikje bij tikken" on=${!!dev.haptics} onChange=${(v) => setDevicePref('haptics', v)} /></${Setting}>
       <${Setting} title="Klikgeluid bij schuiven" sub="Zacht klikje als je door de wissels scrolt of een schuif versleept. De iPhone geeft daar geen tikje; Android trilt."><${Switch} label="Klikgeluid bij schuiven" on=${dev.clicks !== false} onChange=${(v) => setDevicePref('clicks', v)} /></${Setting}>

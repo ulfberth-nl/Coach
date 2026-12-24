@@ -525,3 +525,11 @@ html[data-style=soft] .pin-key { background: var(--sf); box-shadow: var(--sf-up)
 html[data-style=soft] .pin-key:active { background: var(--sf); box-shadow: var(--sf-in); scale: .97; }
 html[data-style=soft] .pin-key.text { box-shadow: none; }
 html[data-style=soft] .pin-key.text:active { box-shadow: var(--sf-in-s); }
+/* v0.47.14 (Raymond: 'de grafiekjes in seizoen hebben geen gootjes, dat is nu de standaard'): de goot terug, de balken
+   blijven vlak (geen glans of gloed) */
+html[data-style=soft] .pbar { height: 14px; padding: 2px; background: color-mix(in oklab, var(--sf-lo) 8%, transparent); box-shadow: var(--gl-in); }
+/* v0.47.14: één kop en bank-kaart in Zacht */
+html[data-style=soft] .b-ic { background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .b-ic:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .benchrow.benchcard { background: var(--sf); box-shadow: var(--sf-up); }
+html[data-style=soft] .bc-title small { background: var(--sf); box-shadow: var(--sf-in-s); }

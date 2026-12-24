@@ -8,7 +8,7 @@ import { nextScheduled, todayISO } from './seizoen.js';
 import { LUIK } from '../taken.js';
 import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfile, cachedTune } from '../profiles.js';
 import { compute } from '../compute.js';
-import { PlayTimeSheet, PlayNowSheet, liveData, shortIds } from '../playtime.js';
+import { PlayTimeSheet, PlayNowSheet, liveData, shortIds, levelOf as playLevel } from '../playtime.js';
 import { scheduleRefresh } from '../refresh.js';
 import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo, isQuiet } from '../motion.js';
 import { switchPlanMode } from './plan.js';
@@ -785,7 +785,11 @@ function LiveView({ match, team }) {
   const nowX = useMemo(() => (sheet && sheet.type === 'speeltijd' ? liveData(match, team, T, d, !!pending) : null), [sheet && sheet.type, match, team, tick, pending]);
   // bolletje op de knop: groen als iedereen genoeg krijgt, oranje als er iemand tekortkomt (elke 10 s of bij een wijziging)
   const tick10 = Math.floor(T / 10);
-  const nowShort = useMemo(() => { try { return shortIds(liveData(match, team, T, d, !!pending)).length; } catch (e) { return 0; } }, [match, team, pending, tick10]);
+  // v0.47.14: ook per speler het niveau (te weinig … extra), voor de kleur van de speeltijd op de bank
+  const nowLive = useMemo(() => {
+    try { const x = liveData(match, team, T, d, !!pending); const lv = {}; for (const id of x.ids) lv[id] = playLevel(x, x.rows[id]); return { short: shortIds(x).length, lv }; } catch (e) { return { short: 0, lv: {} }; }
+  }, [match, team, pending, tick10]);
+  const nowShort = nowLive.short;
   const openNext = () => {
     if (pending) return;
     else if (timeUp) setSheet({ type: 'end' });
@@ -1106,16 +1110,25 @@ function LiveView({ match, team }) {
   const startable = !running && !pending && el < 1 && match.clock.period > 0;
   const bState = running ? (timeUp ? 'Tijd!' : nextLabel) : pending ? 'Rust' : startable ? 'Klaar voor de ' + nextLabel : 'Pauze · ' + nextLabel;
   const bRight = pending ? 'tik: start ' + nextLabel : timeUp ? 'tik om af te sluiten' : startable ? 'tik: start ' + nextLabel : el <= L ? 'nog ' + M.fmt(L - el) : '+' + M.fmt(el - L);
+  // v0.47.14 (Raymond: 'de nog te spelen tijd kan best bij de gewone tijd'): één regel onder de klok
+  // (wat je moet doen staat al in het eiland of het rustpaneel, dus hier kort)
+  const bLine = timeUp ? 'Tijd!' : pending ? 'Rust' : startable ? 'Klaar · ' + nextLabel : (running ? nextLabel : 'Pauze') + ' · ' + bRight;
   const scoreCls = d.score.us > d.score.them ? 'ahead' : d.score.us < d.score.them ? 'behind' : 'level';
-  const board = html`<section class=${'board' + (running ? '' : ' paused') + (timeUp ? ' over' : '') + (goal === 'who' ? ' goalwho' : '') + (cele ? ' cele ' + (cele.us ? 'us' : 'them') : '')} key="board">
+  const meta = html`<div class="b-meta">
+    <button type="button" class="b-aff" onClick=${() => setSheet({ type: 'menu' })} aria-label="Wedstrijdgegevens">${match.opponent ? 'tegen ' + match.opponent : 'Tegenstander?'}${team.demo ? html` <span class="demo-tag">Demo</span>` : ''}<small>${pw} ${match.clock.period + 1} van ${team.periods}</small></button>
+    <button type="button" class="b-ic" aria-label="Laatste actie ongedaan maken" disabled=${!M.lastUndoable(match)} onClick=${undoAction.run}><${Icon} name="undo" size=${17} /></button>
+    <button type="button" class="b-ic" aria-label="Menu" onClick=${() => setSheet({ type: 'menu' })}><${Icon} name="more" size=${19} /></button>
+  </div>`;
+  const board = html`<section class=${'board onehead' + (running ? '' : ' paused') + (timeUp ? ' over' : '') + (goal === 'who' ? ' goalwho' : '') + (cele ? ' cele ' + (cele.us ? 'us' : 'them') : '')} key="board">
     ${cele && html`<span class="b-shine" key=${'sh' + cele.key} aria-hidden="true"></span>`}
+    ${meta}
     ${goal === 'who' ? html`<div class="b-goal" role="group" aria-label="Doelpunt voor wie?">
       <button type="button" class="bg-side jelly" onClick=${() => setGoal('scorer')}><${TeamBadge} team=${team} size=${34} /><span class="bg-n">${short(team.demo ? 'Oranje' : team.name)}</span><span class="bg-plus">+1</span></button>
       <button type="button" class="bg-side them jelly" onClick=${oppScores}><${OppBadge} name=${match.opponent} size=${36} /><span class="bg-n">${short(match.opponent || 'Tegenstander')}</span><span class="bg-plus">+1</span></button>
     </div>` : html`<div class="b-top">
       <button type="button" class="b-clock jelly" onClick=${toggleClock} aria-label=${running ? 'Klok loopt, tik om te pauzeren' : 'Klok staat stil, tik om te starten'}>
         <${Roll} cls="b-digits" text=${M.fmt(Math.min(el, L))} />
-        <span class="b-state"><span class="b-dot"></span>${bState}</span>
+        <span class="b-state"><span class="b-dot"></span>${bLine}</span>
       </button>
       <span class="b-div" aria-hidden="true"></span>
       <button type="button" class=${'b-score jelly ' + scoreCls} onClick=${() => { setCele(null); setGoal(goal ? null : 'who'); }} aria-label=${`Stand ${d.score.us} tegen ${d.score.them}, tik bij een doelpunt`}>
@@ -1126,16 +1139,11 @@ function LiveView({ match, team }) {
     <button type="button" class="b-bottom" onClick=${goal === 'who' ? () => setGoal(null) : toggleClock} tabindex="-1" aria-hidden=${goal === 'who' ? 'false' : 'true'}>
       <span class="b-periods" style=${`grid-template-columns:repeat(${team.periods},1fr)`}>${Array.from({ length: team.periods }, (_, p) => (p < match.clock.period ? html`<i class="done"><b></b></i>`
         : p === match.clock.period ? html`<i><b style=${`width:${Math.min(100, (el / L) * 100)}%`}></b></i>` : html`<i><b></b></i>`))}</span>
-      ${goal === 'who' ? html`<span class="b-plabel"><span>Doelpunt voor wie?</span><span class="b-right b-cancel">✕ annuleren</span></span>`
-        : html`<span class="b-plabel"><span>${pw} ${match.clock.period + 1} van ${team.periods}</span><span class="b-right">${bRight}</span></span>`}
+      ${goal === 'who' && html`<span class="b-plabel"><span>Doelpunt voor wie?</span><span class="b-right b-cancel">✕ annuleren</span></span>`}
     </button>
   </section>`;
 
   return html`<main class="matchscreen live">
-    <${Affiche} match=${match} team=${team} onClick=${() => setSheet({ type: 'menu' })}>
-      <button type="button" class="iconbtn" aria-label="Laatste actie ongedaan maken" disabled=${!M.lastUndoable(match)} onClick=${undoAction.run}><${Icon} name="undo" size=${20} /></button>
-      <button type="button" class="iconbtn" aria-label="Menu" onClick=${() => setSheet({ type: 'menu' })}><${Icon} name="more" size=${22} /></button>
-    </${Affiche}>
     ${board}
     ${restLu ? restPanel : island}
     <div class="grow-field" key="livefield" ref=${zone}>
@@ -1155,11 +1163,13 @@ function LiveView({ match, team }) {
           <button type="button" class="ap-undo" onClick=${undoAct} aria-label="Ongedaan maken"><${Icon} name="undo" size=${16} />${act.out || (act.outs && act.outs.length === 1) ? '' : html`<span>${act.label ? 'Ongedaan' : 'Ongedaan maken'}</span>`}</button>
         </div>`}
       </div>
-      <div class="benchrow">
+      <div class="benchrow benchcard">
+        <div class="bc-head"><span class="bc-title">Bank<small>${d.state.bench.length}</small></span>
         <button type="button" class="benchlbl" aria-label=${'Speeltijd van alle spelers' + (nowShort ? `: ${nowShort} komt tekort` : ': iedereen op schema')} disabled=${!!goal}
           onClick=${() => { const sw = nowSwipe.current; nowSwipe.current = null; if (!sw || !sw.done) openNow(); }}
           onPointerDown=${(e) => { nowSwipe.current = { y: e.clientY, done: false }; }}
           onPointerMove=${(e) => { const sw = nowSwipe.current; if (sw && !sw.done && sw.y - e.clientY > 18) { sw.done = true; openNow(); } }}><span class="bl-ic"><${Icon} name="chart" size=${15} /><i class=${'bl-dot' + (nowShort ? ' warn' : '')}></i></span><span>Speeltijd</span></button>
+        <button type="button" class="benchadd" aria-label="Laatkomer: speler die later kwam toevoegen" onClick=${() => setSheet({ type: 'join' })}><${Icon} name="plus" size=${16} /><b>Laatkomer</b></button></div>
         <${BenchScroll} key=${restLu ? 'rest' : 'live'} focus=${next && !pending && !hold.held.length ? benchQ.find((id) => group.some((s) => s.in === id)) : null}>
           ${(restLu ? restLu.bench : hold.list).map((id, k, arr) => {
             // vaste ploegen: een naambordje voor elke ploeg op de bank (de volgende ploeg zit vooraan)
@@ -1170,13 +1180,12 @@ function LiveView({ match, team }) {
             const isNext = floating && group.some((s) => s.in === id);
             const ac = accent(id);
             const pill = html`<button type="button" key=${id} data-pid=${id} class=${'benchpill' + (dis ? ' off' : '') + (everDropped(id) ? ' dropped' : '') + (dropped(id) && !flyOn ? ' drop' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} onClick=${() => tapBench(id)}>
-              ${nick(id)}${jks.indexOf(id) !== -1 ? html`<span class="jk" aria-label="joker">J</span>` : ''}${M.guestMode(match, id) ? html`<${GuestMark} />` : ''}${d.goals[id] ? html`<span class="bgoal">${d.goals[id]}</span>` : ''}<span class="t">${dis && !restLu ? (dis === 'wedstrijd' ? (M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar') : 'rust') : isNext ? 'klaarmaken' : M.guestMode(match, id) === 'half' && M.gameTime(match, team) >= M.halfAt(team) ? 'rust' : M.mins(d.state.played[id]) + ' min'}</span>
+              ${nick(id)}${jks.indexOf(id) !== -1 ? html`<span class="jk" aria-label="joker">J</span>` : ''}${M.guestMode(match, id) ? html`<${GuestMark} />` : ''}${d.goals[id] ? html`<span class="bgoal">${d.goals[id]}</span>` : ''}<span class=${'t' + (!dis && !isNext && nowLive.lv[id] ? ' lv-' + nowLive.lv[id] : '')}>${dis && !restLu ? (dis === 'wedstrijd' ? (M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar') : 'rust') : isNext ? 'klaarmaken' : M.guestMode(match, id) === 'half' && M.gameTime(match, team) >= M.halfAt(team) ? 'rust' : M.mins(d.state.played[id]) + ' min' + ({ short: ' · tekort', low: ' · tekort', up: ' · extra', extra: ' · extra' }[nowLive.lv[id]] || '')}</span>
             </button>`;
             return [tag, isNext ? html`<${Neon} key=${'n' + id}>${pill}</${Neon}>` : pill];
           })}
           ${!d.state.bench.length && html`<span class="small">Niemand</span>`}
         </${BenchScroll}>
-        <button type="button" class="benchadd" aria-label="Laatkomer: speler die later kwam toevoegen" onClick=${() => setSheet({ type: 'join' })}><${Icon} name="plus" size=${18} /><b>Laatkomer</b></button>
       </div>
     </div>
 

@@ -29,7 +29,7 @@ export function setDevicePref(key, value) {
   try { localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch (e) { /* opslag geblokkeerd */ }
   applyCalm();
   applyHx();
-  if (key === 'theme' && typeof window !== 'undefined' && window.spaboTheme) window.spaboTheme(value || 'auto');
+  if (key === 'theme' && typeof window !== 'undefined' && window.spaboTheme) window.spaboTheme(value || 'light');
   if (key === 'style' && typeof window !== 'undefined' && window.spaboTheme) window.spaboTheme();
   prefSubs.forEach((f) => f(prefs));
 }
