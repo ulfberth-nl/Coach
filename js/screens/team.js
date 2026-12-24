@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.0';
+export const APP_VERSION = '0.47.1';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -530,7 +530,7 @@ export function Instellingen({ state }) {
     <section class="card">
       <span class="h2">Deze telefoon</span>
       <div class="col" style="gap:8px">
-        <div class="col" style="gap:1px"><span class="t" style="font-weight:800">Weergave</span><span class="small">Automatisch volgt je telefoon (licht overdag, donker als je telefoon donker staat). Het veld blijft blauw.</span></div>
+        <div class="col" style="gap:1px"><span class="t" style="font-weight:800">Weergave</span><span class="small">Automatisch volgt je telefoon (licht overdag, donker als je telefoon donker staat).${dev.style === 'zacht' ? '' : ' Het veld blijft blauw.'}</span></div>
         <${Seg} label="Weergave" value=${dev.theme || 'auto'} onChange=${(v) => setDevicePref('theme', v)} options=${[['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']]} />
       </div>
       <div class="col" style="gap:8px">

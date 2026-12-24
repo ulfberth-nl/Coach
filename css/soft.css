@@ -155,3 +155,105 @@ html[data-style=soft] .stepper button:active { box-shadow: var(--sf-in-s); }
 html[data-style=soft] .rp-seg .seg { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
 html[data-style=soft] .rp-seg .seg .seg-ind { box-shadow: 0 4px 12px rgba(0,0,0,.25); }
 html[data-style=soft] .restpanel { box-shadow: var(--sf-acc); }
+
+/* =====================================================================
+   v0.47.1: het veld zelf ook zacht. Een ingezakt vlak in de tint van de app (geen hard blauw),
+   lijnen ingegraveerd, spelers liggen er wit en bol op. Alles wat wit-op-blauw was, wordt donker-op-zacht.
+   ===================================================================== */
+html[data-style=soft] {
+  --field: #D3DCE8; --fld-hi: #F3F6FA; --fld-lo: #A5B1C4; --fld-line: rgba(255,255,255,.92); --fld-cut: rgba(120,137,165,.32);
+  --fld-tx: #3C4757; --fld-ink: #18212E; --fld-wash: rgba(255,255,255,.38);
+}
+html[data-theme=dark][data-style=soft] {
+  --field: #151A22; --fld-hi: #222934; --fld-lo: #06080C; --fld-line: rgba(255,255,255,.13); --fld-cut: rgba(0,0,0,.45);
+  --fld-tx: #B4BECD; --fld-ink: #EEF2F8; --fld-wash: rgba(255,255,255,.05);
+}
+html[data-style=soft] .field { background: var(--field); box-shadow: inset 7px 7px 16px var(--fld-lo), inset -7px -7px 16px var(--fld-hi); }
+html[data-style=soft] .field .lines, html[data-style=soft] .field .arc { border-color: var(--fld-line); box-shadow: 1px 1px 0 var(--fld-cut), inset 1px 1px 0 var(--fld-cut); }
+html[data-style=soft] .field .spot .time { color: var(--fld-tx); }
+html[data-style=soft] .field .spot .note { color: var(--fld-ink); }
+html[data-style=soft] .field .pill:not(.keeper) { box-shadow: 3px 3px 8px var(--fld-lo), -2px -2px 6px var(--fld-hi); }
+html[data-style=soft] .field .pill.keeper { box-shadow: 3px 3px 8px var(--fld-lo), -2px -2px 6px var(--fld-hi); }
+/* liniekleur en wisselringen blijven: die zitten in de schaduw van de pil */
+html[data-style=soft] .field .pill.acc { box-shadow: inset 3px 0 0 var(--card), inset 8px 0 0 var(--acc), 3px 3px 8px var(--fld-lo), -2px -2px 6px var(--fld-hi); }
+html[data-style=soft] .field .spot.sw-out .pill.acc { box-shadow: inset 3px 0 0 var(--card), inset 8px 0 0 var(--acc), 0 0 0 2.5px #F59E0B, 3px 3px 8px var(--fld-lo); }
+html[data-style=soft] .field .spot.sw-sh .pill.acc { box-shadow: inset 3px 0 0 var(--card), inset 8px 0 0 var(--acc), 0 0 0 2px #7FA6FF, 3px 3px 8px var(--fld-lo); }
+html[data-style=soft] .field .pill.acc.marked { box-shadow: inset 3px 0 0 var(--card), inset 8px 0 0 var(--acc), 0 0 0 2.5px var(--ln-green-2), 3px 3px 8px var(--fld-lo); }
+html[data-style=soft] .field .pill.marked { box-shadow: 0 0 0 2.5px var(--ln-green-2), 3px 3px 8px var(--fld-lo); }
+html[data-style=soft] .field .spot.sw-out .pill { box-shadow: 0 0 0 2.5px #F59E0B, 3px 3px 8px var(--fld-lo); }
+html[data-style=soft] .field .spot.sw-sh .pill { box-shadow: 0 0 0 2px #7FA6FF, 3px 3px 8px var(--fld-lo); }
+html[data-style=soft] .field.picking .spot .pill, html[data-style=soft] .field.picking .keeperspot > .pill { box-shadow: 0 0 0 3px var(--orange), 3px 3px 8px var(--fld-lo); }
+html[data-style=soft] .field.picking { box-shadow: inset 0 0 0 999px rgba(9,18,48,.28), inset 7px 7px 16px var(--fld-lo); }
+/* lege plek, plusjes, linies bij slepen */
+html[data-style=soft] .field .spot.empty .pill.empty { color: var(--fld-tx); background: var(--fld-wash); box-shadow: inset 2px 2px 5px var(--fld-lo), inset -2px -2px 5px var(--fld-hi); }
+html[data-style=soft] .field .spot.empty.hot .pill.empty { background: rgba(245,165,36,.25); box-shadow: inset 0 0 0 2px var(--orange); }
+html[data-style=soft] .field .addslot { border-color: var(--fld-tx); background: var(--fld-wash); }
+html[data-style=soft] .field .addslot::before, html[data-style=soft] .field .addslot::after { background: var(--fld-tx); }
+html[data-style=soft] .drag-field .field .addslot.drop-target { background: var(--blue-2-line); border-color: var(--blue-2-line); box-shadow: 0 0 0 6px rgba(43,87,201,.18); }
+html[data-style=soft] .drag-field .field .addslot.drop-target::before, html[data-style=soft] .drag-field .field .addslot.drop-target::after { background: #FFFFFF; }
+html[data-style=soft] .field .lane b { color: var(--fld-tx); }
+html[data-style=soft] .drag-field .field .lane { background: var(--fld-wash); }
+html[data-style=soft] .drag-field[data-drag-line="V"] .field .lane[data-l="V"], html[data-style=soft] .drag-field[data-drag-line="M"] .field .lane[data-l="M"], html[data-style=soft] .drag-field[data-drag-line="A"] .field .lane[data-l="A"] { background: rgba(43,87,201,.12); }
+html[data-style=soft] .field .lane-empty { border-color: var(--fld-tx); color: var(--fld-tx); }
+html[data-style=soft] .fieldtag.right { background: rgba(17,24,39,.55); }
+html[data-style=soft] .fieldbox.peeking > .field, html[data-style=soft] .scrubzone.editing .fieldbox .field { box-shadow: inset 0 0 0 3px var(--blue-2-line), inset 7px 7px 16px var(--fld-lo); }
+html[data-style=soft] .fieldbox.previewing .field { box-shadow: inset 0 0 0 3px var(--ln-green-5), inset 7px 7px 16px var(--fld-lo); }
+/* schuif opstelling (Balans) links op het veld */
+html[data-style=soft] .f-line { background: var(--fld-cut); box-shadow: inset 1px 1px 2px var(--fld-lo); }
+html[data-style=soft] .f-stop i { background: var(--fld-tx); opacity: .45; }
+html[data-style=soft] .f-scrim { background: rgba(9,18,48,.62); }
+html[data-style=soft] .field .spot.swdim .sp-in, html[data-style=soft] .field .keeperspot.swdim > * { opacity: .52; }
+html[data-style=soft] .fstep { border: none; color: var(--blue-2-text); background: var(--field); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 3px 3px 8px var(--fld-lo), -2px -2px 6px var(--fld-hi); }
+html[data-style=soft] .fstep:active { background: var(--field); box-shadow: inset 2px 2px 5px var(--fld-lo), inset -2px -2px 5px var(--fld-hi); }
+
+/* =====================================================================
+   v0.47.1: vloeibaar bewegen. Alles valt weg bij Minder beweging (html.reduce zet animaties en overgangen uit).
+   ===================================================================== */
+/* indrukken: bol wordt hol, met een zachte veer terug */
+html[data-style=soft] .chip, html[data-style=soft] .setchip, html[data-style=soft] .iconbtn, html[data-style=soft] .benchpill, html[data-style=soft] .benchlbl,
+html[data-style=soft] .stepper button, html[data-style=soft] .fstep, html[data-style=soft] .affiche, html[data-style=soft] .dockbtn { transition: box-shadow .28s cubic-bezier(.3,1.3,.5,1), background .25s ease; }
+html[data-style=soft] .dockbtn { box-shadow: var(--sf-up-s); }
+html[data-style=soft] .dockbtn:active, html[data-style=soft] .affiche:active { box-shadow: var(--sf-in-s); }
+/* volle knoppen: een druppel licht die uitloopt onder je vinger */
+html[data-style=soft] .btn.primary, html[data-style=soft] .sheet-foot .btn.onblue { position: relative; overflow: hidden; isolation: isolate; }
+html[data-style=soft] .btn.primary::after, html[data-style=soft] .sheet-foot .btn.onblue::after { content: ''; position: absolute; left: 50%; top: 50%; z-index: -1; width: 140%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; scale: 0; opacity: 0; background: radial-gradient(circle, rgba(255,255,255,.28) 0%, rgba(255,255,255,.12) 45%, rgba(255,255,255,0) 70%); transition: scale .55s cubic-bezier(.2,.8,.2,1), opacity .5s ease; pointer-events: none; }
+html[data-style=soft] .btn.primary:active::after, html[data-style=soft] .sheet-foot .btn.onblue:active::after { scale: 1; opacity: 1; transition-duration: .35s, .1s; }
+
+/* vensters komen binnen als een druppel: even rekken, dan neerzetten */
+@keyframes sfSheetUp {
+  0% { transform: translateY(100%) scale(.97, 1.06); }
+  60% { transform: translateY(-1.1%) scale(1.012, .986); }
+  80% { transform: translateY(.35%) scale(.997, 1.004); }
+  100% { transform: none; }
+}
+html[data-style=soft] .sheet { transform-origin: 50% 100%; animation: sfSheetUp .66s cubic-bezier(.22,.9,.32,1) both; }
+/* meldingen vallen als een druppel */
+@keyframes sfToastIn {
+  0% { opacity: 0; transform: translate(-50%, 22px) scale(.7, .7); }
+  55% { opacity: 1; transform: translate(-50%, -3px) scale(1.06, .92); }
+  78% { transform: translate(-50%, 1px) scale(.98, 1.03); }
+  100% { opacity: 1; transform: translate(-50%, 0); }
+}
+html[data-style=soft] .toast:not(.leaving) { animation: sfToastIn .6s cubic-bezier(.25,.9,.3,1) both; }
+
+/* kaarten komen zacht uit het vlak omhoog als een scherm opent */
+@keyframes sfRise {
+  from { box-shadow: 0 0 0 var(--sf-lo), 0 0 0 var(--sf-hi); scale: .985; }
+  to { box-shadow: 6px 6px 14px var(--sf-lo), -6px -6px 14px var(--sf-hi); scale: 1; }
+}
+html[data-style=soft] .screen > [class="card"] { animation: sfRise .7s cubic-bezier(.25,.9,.3,1) both; }
+html[data-style=soft] .screen > [class="card"]:nth-child(2) { animation-delay: .04s; }
+html[data-style=soft] .screen > [class="card"]:nth-child(3) { animation-delay: .08s; }
+html[data-style=soft] .screen > [class="card"]:nth-child(4) { animation-delay: .12s; }
+html[data-style=soft] .screen > [class="card"]:nth-child(5) { animation-delay: .16s; }
+html[data-style=soft] .screen > [class="card"]:nth-child(n+6) { animation-delay: .2s; }
+
+/* speeltijd: de balken lopen vol, rij na rij */
+@keyframes sfPour { from { clip-path: inset(0 100% 0 0 round 4px); } to { clip-path: inset(0 0 0 0 round 4px); } }
+html[data-style=soft] .pn-rows .pb > i, html[data-style=soft] .pn-one .pb > i { animation: sfPour .75s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 35ms + .12s); }
+html[data-style=soft] .pn-rows .pb-zone { animation: fadeIn .5s ease .1s both; }
+/* periodebalk op het scorebord: vloeibaar bijlopen */
+html[data-style=soft] .b-periods b { border-radius: 99px; transition: width 1s cubic-bezier(.3,.9,.4,1); }
+
+/* keuzes (chips, invallers, profielen) lopen hol als je ze kiest */
+html[data-style=soft] .chip[aria-pressed="true"], html[data-style=soft] .chip.on { transition: box-shadow .35s cubic-bezier(.3,1.3,.5,1), background .3s ease; }

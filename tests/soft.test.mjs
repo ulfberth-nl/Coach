@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const rd = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const css = rd('css/soft.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const raw = rd('css/soft.css').replace(/\/\*[\s\S]*?\*\//g, '');
+// eigen bewegingen heten sf…, zodat ze geen bestaande animatie van de app overschrijven
+const kf = [...raw.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]);
+for (const k of kf) assert.ok(/^sf[A-Z]/.test(k), 'eigen naam voor animatie: ' + k);
+const css = raw.replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
 
 // elke regel geldt alleen met data-style=soft: wie Strak kiest, ziet niets veranderen
 const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter(Boolean);
