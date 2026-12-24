@@ -5,6 +5,9 @@ import { devicePrefs, setDevicePref } from './motion.js';
 // Wat is er nieuw: na een update één keer een venster met de nieuwe dingen sinds de vorige versie op deze telefoon.
 // Alleen versies met iets om te vertellen staan hier; kleine reparaties niet. Nieuwste bovenaan.
 export const NEWS = [
+  { v: '0.47.19', items: [
+    { icon: 'field', title: 'Posities op het veld', text: html`Bij Team → <b>Spelers en beoordeling</b> kies je per speler zijn posities op een veld: voor, midden en achter elk links, centraal en rechts, plus laatste man en keeper. <b>Tik</b> waar hij graag staat, <b>lang drukken</b> is zijn beste plek. Links of rechts telt mee: binnen een linie zet de app hem op zijn kant.` }
+  ] },
   { v: '0.47.8', items: [
     { icon: 'field', title: 'Het Wedstrijd-scherm in één oogopslag', text: html`Bovenaan één kaart met de <b>wedstrijd</b>, de <b>spelers</b> en het <b>wisselen</b>. Een oranje bolletje laat zien wat er nog moet, en de startknop zegt wat er ontbreekt. Autopilot of Zelf plannen, het profiel, het wisselschema en de basisopstelling vind je nu onder <b>Wisselen</b>; het ⋯-menu vóór de aftrap is weg.` },
     { icon: 'chart', title: 'Speeltijd tijdens de wedstrijd', text: html`Tik op <b>Speeltijd</b> naast de bank: per kind hoeveel het al speelde, hoe vaak het nog erin gaat en wie tekortkomt. Tik op een naam om die eerder in te zetten.` },
