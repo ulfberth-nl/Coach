@@ -2323,21 +2323,21 @@ html:has(.gp-imp.float) .gplan:not(.wide) { padding-bottom: calc(210px + var(--s
 .gplan:not(.wide) .gp-tools { position: sticky; top: calc(64px + var(--safe-t) + var(--edge)); z-index: 14; margin: 0 -6px; padding: 4px 6px; border-radius: 16px; background: var(--bg-gray-5); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 
 /* ---------- schuif om te wisselen (vervangt vasthouden) ---------- */
-.islandwrap { --sf: 0; }
+.islandwrap { --slf: 0; } /* schuif-stand 0..1 (v0.47.8: heette --sf, maar die naam is in Zacht de kleur van het vlak) */
 .islandwrap > .i-ring { --sx: 0px; translate: var(--sx) 0; touch-action: none; transition: translate .5s var(--spring-soft), scale .3s var(--spring-play), box-shadow .3s ease; }
-.islandwrap > .i-ring.sliding { transition: scale .25s var(--spring-play), box-shadow .25s ease; scale: 1.05; box-shadow: 0 0 0 calc(2px + var(--sf) * 6px) rgba(245,165,36,calc(.2 + var(--sf) * .4)), 0 12px 28px -8px rgba(13,27,69,.6); }
+.islandwrap > .i-ring.sliding { transition: scale .25s var(--spring-play), box-shadow .25s ease; scale: 1.05; box-shadow: 0 0 0 calc(2px + var(--slf) * 6px) rgba(245,165,36,calc(.2 + var(--slf) * .4)), 0 12px 28px -8px rgba(13,27,69,.6); }
 .islandwrap > .i-ring.over { box-shadow: 0 0 0 8px rgba(34,197,94,.55), 0 12px 28px -8px rgba(13,27,69,.6); }
 .islandwrap > .i-ring.held { transition: translate .25s ease-out; }
 .islandwrap > .i-ring .holdarc { display: none; }
-.islandwrap > .i-ring.sliding .i-arrows { animation: none !important; rotate: calc(var(--sf) * -200deg); color: var(--orange); }
+.islandwrap > .i-ring.sliding .i-arrows { animation: none !important; rotate: calc(var(--slf) * -200deg); color: var(--orange); }
 .islandwrap > .i-ring.over .i-arrows { color: #16A34A; }
 /* het eiland loopt vol achter de ring, de tekst wijkt */
-.islandwrap > .island::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(270deg, rgba(245,165,36,.55), rgba(245,165,36,.12)); clip-path: inset(0 0 0 calc((1 - var(--sf)) * 100%) round 24px); transition: opacity .3s ease; }
+.islandwrap > .island::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(270deg, rgba(245,165,36,.55), rgba(245,165,36,.12)); clip-path: inset(0 0 0 calc((1 - var(--slf)) * 100%) round 24px); transition: opacity .3s ease; }
 .islandwrap.sliding > .island::after, .islandwrap:has(.i-ring.held) > .island::after { opacity: 1; }
 .islandwrap:has(.i-ring.over) > .island::after { background: linear-gradient(270deg, rgba(34,197,94,.6), rgba(34,197,94,.15)); }
-.islandwrap.sliding > .island .i-txt { opacity: max(0, calc(1 - var(--sf) * 4)); }
+.islandwrap.sliding > .island .i-txt { opacity: max(0, calc(1 - var(--slf) * 4)); }
 .islandwrap > .island .i-txt { transition: opacity .3s ease; }
-.islandwrap.sliding > .island::before { content: 'Schuif om te wisselen'; position: absolute; right: 18px; top: 50%; translate: 0 -50%; z-index: 1; font-size: 14px; font-weight: 900; color: inherit; opacity: clamp(0, calc(var(--sf) * 4 - .4), 1); pointer-events: none; }
+.islandwrap.sliding > .island::before { content: 'Schuif om te wisselen'; position: absolute; right: 18px; top: 50%; translate: 0 -50%; z-index: 1; font-size: 14px; font-weight: 900; color: inherit; opacity: clamp(0, calc(var(--slf) * 4 - .4), 1); pointer-events: none; }
 .islandwrap.sliding:has(.i-ring.over) > .island::before { content: 'Loslaten = wisselen'; }
 .reduce .islandwrap > .i-ring { transition: none; }
 /* keeper wisselen (live): rustig, in de keeperkleur */
@@ -3801,3 +3801,71 @@ html[data-vt="start"]::view-transition-group(tab-ind), html[data-vt="start"]::vi
 html[data-theme=dark] .glass-sheen { background: linear-gradient(100deg, transparent 34%, rgba(170,195,255,.2) 48%, rgba(170,195,255,.06) 55%, transparent 68%); }
 /* de knoppen Seizoen en Team (en het icoon Wedstrijd): beeld in verhouding, gecentreerd, zodat er geen dubbele labels zijn */
 ::view-transition-old(tab-w), ::view-transition-new(tab-w), ::view-transition-old(tab-s), ::view-transition-new(tab-s), ::view-transition-old(tab-t), ::view-transition-new(tab-t) { width: 100%; height: 100%; object-fit: contain; }
+
+/* ===== v0.47.8: wisseleiland in de stijl van nu (Raymond 24 dec: 'voelt niet meer passend') =====
+   Eén kaart zoals het eiland op het Wedstrijd-scherm: de ring zit erin (steekt niet meer uit), geen donker blok in
+   de laatste minuut maar een dunne oranje rand en een oranje ring, de hint 'schuif' als twee pijltjes links van de
+   ring, en het lipje als greep onderin de kaart. Niets wiebelt of pulseert meer; alleen de pijltjes lopen zacht. */
+:root { --isl-hot-ln: rgba(245,165,36,.62); --isl-late-ln: rgba(229,72,77,.62); --isl-hot-track: rgba(245,165,36,.22); }
+.islandwrap .island, .islandwrap.hot .island { min-height: 76px; padding: 10px 88px 14px 16px; border-radius: 22px; background: var(--card); color: var(--ink); box-shadow: var(--shadow); animation: none; }
+.islandwrap .i-ringspace { display: none; }
+.islandwrap.hot .island { box-shadow: var(--shadow), inset 0 0 0 1.5px var(--isl-hot-ln); }
+.islandwrap.late .island { box-shadow: var(--shadow), inset 0 0 0 1.5px var(--isl-late-ln); }
+.islandwrap.hot .i-k { color: var(--tx-orange-6); }
+.islandwrap.late .i-k { color: var(--danger); }
+.islandwrap.hot .i-t1 em { color: var(--blue-2-text); }
+.islandwrap .i-t2.i-hint { opacity: 1; color: var(--tx-orange-6); white-space: normal; animation: tipShake .5s ease .05s; }
+.islandwrap > .i-ring, .islandwrap.hot > .i-ring { width: 60px; height: 60px; right: 10px; margin-top: -30px; color: var(--ink); background: var(--blue-tint); box-shadow: 0 4px 12px -6px rgba(14,21,48,.35); }
+.islandwrap.hot > .i-ring { background: var(--orange-tint); }
+.islandwrap > .i-ring circle { stroke-width: 7; }
+.islandwrap > .i-ring .track, .islandwrap.hot > .i-ring .track { stroke: var(--line); }
+.islandwrap.hot > .i-ring .track { stroke: var(--isl-hot-track); }
+.islandwrap > .i-ring .arc, .islandwrap.hot > .i-ring .arc, .islandwrap.late > .i-ring .arc { filter: none; }
+.islandwrap.hot > .i-ring .arc { stroke: var(--orange); }
+.islandwrap.late > .i-ring .arc { stroke: var(--red); }
+.islandwrap > .i-ring .i-time { font-size: 13px; }
+.islandwrap > .i-ring .i-arrows svg { width: 19px; height: 19px; }
+.islandwrap > .i-ring.swapbtn.due .i-arrows svg { width: 22px; height: 22px; }
+.islandwrap .swapbtn.due .i-arrows { filter: none; }
+.islandwrap.hot > .i-ring.swapbtn:not(.sliding):not(.held) { animation: ringNudge 6s ease-in-out 1.5s infinite; }
+.island.late { animation: none; }
+/* twee pijltjes links van de ring: zo schuif je hem. In de laatste minuut lopen ze zacht naar links. */
+.i-pull { position: absolute; right: 100%; top: 50%; translate: -2px -50%; display: flex; pointer-events: none; opacity: 0; transition: opacity .3s ease; }
+.i-pull i { width: 7px; height: 7px; margin-right: -1px; border-left: 2.2px solid var(--tx-orange-6); border-bottom: 2.2px solid var(--tx-orange-6); border-radius: 1px; rotate: 45deg; }
+.swapbtn.soon .i-pull { opacity: 1; }
+.swapbtn.soon .i-pull i { animation: pullFlow 1.6s ease-in-out infinite; }
+.swapbtn.soon .i-pull i + i { animation-delay: .18s; }
+@keyframes pullFlow { 0%, 100% { opacity: .25; translate: 3px 0; } 45% { opacity: 1; translate: -2px 0; } }
+.islandwrap > .i-ring.sliding .i-pull, .islandwrap > .i-ring.held .i-pull { opacity: 0; }
+.reduce .swapbtn .i-pull i { animation: none !important; opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .swapbtn .i-pull i { animation: none !important; opacity: .8; } }
+/* te laat: een klein label boven de ring, binnen de kaart */
+.islandwrap > .i-late { top: -9px; right: 14px; padding: 2px 9px; font-size: 13px; box-shadow: 0 4px 12px rgba(229,72,77,.3); }
+/* schuiven: het eiland loopt vol met dezelfde ronding */
+.islandwrap > .island::after { clip-path: inset(0 0 0 calc((1 - var(--slf)) * 100%) round 22px); }
+/* lipje: een greep onderin de kaart in plaats van een losse knop eronder (raakvlak blijft groot) */
+.islandwrap .dr-grab, .islandwrap.hot .dr-grab { top: 0; width: 48px; height: 14px; margin: -16px 0 0 -24px; background: transparent; color: transparent; box-shadow: none; }
+.islandwrap .dr-grab svg { display: none; }
+.islandwrap .dr-grab::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 4px; margin: -2px 0 0 -17px; border-radius: 99px; background: var(--line-2); transition: background .3s ease, width .3s var(--spring-play); }
+.islandwrap .dr-grab:active::after { background: var(--muted); }
+.islandwrap .isl-drawer.open .dr-grab::after { width: 22px; }
+.islandwrap .dr-rip i, .islandwrap.hot .dr-rip i { inset: 3px 4px; box-shadow: 0 0 0 2px var(--blue-2-line); }
+.islandwrap .dr-grab:has(.dr-rip) { animation: none; }
+/* de lade: in dezelfde kleur als de kaart, ook in de laatste minuut */
+.islandwrap.hot .dr-clip { background: var(--card); color: var(--ink); }
+.islandwrap.hot .dr-in .pk-when, .islandwrap.hot .call-k { color: var(--tx-orange-6); }
+.islandwrap.hot .dr-in .pk-after { color: var(--muted); border-top-color: var(--line); }
+.islandwrap.hot .dr-in .pk-dim { color: var(--muted); }
+.islandwrap.hot .isl-drawer .chg.in { background: var(--bg-green-10); color: var(--tx-green-5); }
+.islandwrap.hot .isl-drawer .chg.out { background: var(--bg-amber-7); color: var(--tx-amber-3); }
+.islandwrap.hot .isl-drawer .chg.sh { background: var(--bg-blue-5); color: var(--blue-text); }
+.islandwrap .dr-clip { border-radius: 0 0 22px 22px; }
+
+/* ===== v0.47.8: speeltijd tijdens de wedstrijd — het eerlijke deel als zachte zone in elke balk, niet als groene
+   streep over alles heen ===== */
+.pn-rows .pb-zone, .pb-zone { top: -2px; bottom: -2px; border-radius: 5px; box-shadow: none; }
+.pb-lg .pb-zone { top: -3px; bottom: -3px; border-radius: 6px; }
+.pn-zl span { color: var(--tx-green-6); font-weight: 800; opacity: .85; }
+/* zonder beweging geen stilstaande rimpelrand om de greep */
+.reduce .islandwrap .dr-rip { display: none; }
+@media (prefers-reduced-motion: reduce) { .islandwrap .dr-rip { display: none; } }

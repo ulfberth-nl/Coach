@@ -398,3 +398,11 @@ html[data-style=soft] .prepdock .startbtn:active { box-shadow: var(--sf-acc-in);
 html[data-style=soft] .prepdock .startbtn.ready { animation: none; }
 html[data-style=soft] .startbtn.ready .sb-ic, html[data-style=soft] .startbtn.ready::before { animation-iteration-count: infinite !important; }
 html[data-style=soft] .prc-match .prc-team { box-shadow: none; background: none; }
+/* v0.47.8: wisseleiland en speeltijd in Zacht */
+html[data-style=soft] .islandwrap .island, html[data-style=soft] .islandwrap.hot .island { background: var(--sf); box-shadow: var(--sf-up); }
+html[data-style=soft] .islandwrap.hot .island { box-shadow: var(--sf-up), inset 0 0 0 1.5px var(--isl-hot-ln); }
+html[data-style=soft] .islandwrap.late .island { box-shadow: var(--sf-up), inset 0 0 0 1.5px var(--isl-late-ln); }
+html[data-style=soft] .islandwrap > .i-ring, html[data-style=soft] .islandwrap.hot > .i-ring { background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .islandwrap .dr-clip, html[data-style=soft] .islandwrap.hot .dr-clip { background: var(--sf); }
+html[data-style=soft] .swapbtn.soon .i-pull i { animation-iteration-count: infinite !important; }
+html[data-style=soft] .pn-rows .pb-zone, html[data-style=soft] .pn-one .pb-zone { top: -3px; bottom: -3px; border-radius: 9px; }

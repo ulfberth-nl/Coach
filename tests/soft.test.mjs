@@ -48,4 +48,10 @@ const team = rd('js/screens/team.js');
 assert.match(team, /label="Stijl"[^\n]*\['strak', 'Strak'\], \['zacht', 'Zacht'\]/);
 assert.match(rd('js/motion.js'), /key === 'style'[^\n]*spaboTheme\(\)/, 'meteen toepassen bij wisselen');
 
+// v0.47.8: de kleurnamen van Zacht (--sf, --sf-hi …) mogen nergens anders een andere betekenis krijgen
+// (het schuiven in het wisseleiland gebruikte --sf voor de schuif-stand: daardoor werd het eiland doorzichtig)
+const appCss = rd('css/app.css');
+assert.doesNotMatch(appCss, /--sf(-[a-z]+)?\s*:/, 'app.css zet geen --sf-variabelen');
+assert.doesNotMatch(appCss, /var\(--sf[-)]/, 'app.css gebruikt geen --sf-variabelen');
+for (const f of ['js/screens/wedstrijd.js', 'js/ui.js', 'js/planview.js', 'js/intro.js']) assert.doesNotMatch(rd(f), /setProperty\('--sf['-]/, f + ' zet geen --sf');
 console.log('soft: alles goed');

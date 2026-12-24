@@ -794,7 +794,7 @@ function LiveView({ match, team }) {
   const [holdHint, setHoldHint] = useState(0);
   const slideRef = useRef(null);
   const SLIDE_OK = 0.6;
-  const setSlide = (el, px, f) => { if (!el) return; el.style.setProperty('--sx', px.toFixed(1) + 'px'); if (el.parentElement) el.parentElement.style.setProperty('--sf', f.toFixed(3)); };
+  const setSlide = (el, px, f) => { if (!el) return; el.style.setProperty('--sx', px.toFixed(1) + 'px'); if (el.parentElement) el.parentElement.style.setProperty('--slf', f.toFixed(3)); };
   const ringDown = (e) => {
     if (e.button > 0 || spinning || !(group.length || moNow)) return;
     const el = e.currentTarget;
@@ -1027,7 +1027,7 @@ function LiveView({ match, team }) {
   </div>` : html`<div class=${'islandwrap ' + isl.st + (spinning ? ' spinning' : '') + (peek && canPeek ? ' drawer-open' : '')}>
     <button type="button" class=${'island jelly ' + isl.st} onClick=${openNext} disabled=${isl.st === 'calm'} style=${isl.breathe ? `--breathe:${isl.breathe.toFixed(2)}s` : ''}
       aria-label=${next && !pending && !timeUp ? 'Open de planner' : undefined}>
-      <span class="i-txt"><span class="i-k">${isl.k}</span><span class="i-t1">${isl.t1}</span>${isl.t2 && html`<span class="i-t2">${isl.t2}</span>`}</span>
+      <span class="i-txt"><span class="i-k">${isl.k}</span><span class="i-t1">${isl.t1}</span>${(isl.t2 || (holdHint && isl.swap)) && html`<span class=${'i-t2' + (holdHint && isl.swap ? ' i-hint' : '')} key=${holdHint && isl.swap ? 'h' + holdHint : 't2'}>${holdHint && isl.swap ? 'Schuif de ring naar links om te wisselen' : isl.t2}</span>`}</span>
       ${isl.ring && html`<span class="i-ringspace" aria-hidden="true"></span>`}
     </button>
     ${isl.ring && html`<button type="button" class=${'i-ring' + (isl.swap ? ' swapbtn' : '') + (isl.swap && countdown <= 60 ? ' soon' : '') + (isl.swap && countdown <= 0 ? ' due' : '')}
@@ -1036,6 +1036,7 @@ function LiveView({ match, team }) {
       onContextMenu=${(e) => e.preventDefault()}
       onClick=${isl.swap ? (e) => { if (e.detail === 0) swapFromRing(); } : openNext}
       aria-label=${isl.swap ? (moNow ? 'Schuif naar links: plekwissel zoals gepland' : 'Schuif naar links om nu te wisselen: ' + group.map((s) => nick(s.in) + ' erin voor ' + nick(s.out)).join(', ')) : isl.k}>
+      ${isl.swap && html`<span class="i-pull" aria-hidden="true"><i></i><i></i></span>`}
       <svg viewBox="0 0 80 80" aria-hidden="true"><circle class="track" cx="40" cy="40" r="33" /><circle class="arc" cx="40" cy="40" r="33" stroke-dasharray=${C} stroke-dashoffset=${isl.full || countdown <= 0 ? 0 : (C * (isl.frac || 0)).toFixed(1)} />${isl.swap && html`<circle class="holdarc" cx="40" cy="40" r="33" stroke-dasharray=${C} />`}</svg>
       ${isl.swap
         ? html`<span class="i-lbl swaplbl"><span class="i-arrows" key=${'sp' + spinKey}><${Icon} name="swaparrows" size=${countdown <= 0 ? 30 : 22} /></span><span class="i-time">${isl.ring}</span></span>`
@@ -1043,7 +1044,6 @@ function LiveView({ match, team }) {
     </button>`}
     ${isl.late && html`<span class="i-late">${isl.late}</span>`}
     ${drawer}
-    ${isl.swap && !spinning && !peek && (holdHint || countdown <= 60) && html`<span class=${'i-holdtip' + (holdHint ? ' nudge' : '')} key=${'ht' + holdHint} aria-hidden="true">${holdHint ? '← Schuif de ring naar links om te wisselen' : '← schuif'}</span>`}
   </div>`;
 
   // zwevende wisselspelers achter de plekken die gaan veranderen
