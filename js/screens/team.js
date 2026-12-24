@@ -1,5 +1,5 @@
 import { html, useEffect, useRef, useState } from '../../vendor/preact-htm.js';
-import { update, activeTeam, currentMatch, exportData, importData, addDemo, resetDemo, dropTeam } from '../store.js';
+import { update, activeTeam, currentMatch, exportData, importData, restorePrevious, addDemo, resetDemo, dropTeam } from '../store.js';
 import { periodWord, ploegenOn } from '../match.js';
 import { suggestKeeper } from './home.js';
 import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS } from '../ui.js';
@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.1';
+export const APP_VERSION = '0.47.2';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -500,7 +500,7 @@ export function Instellingen({ state }) {
     if (!file) return;
     file.text().then((txt) => {
       setConfirm({ title: 'Back-up terugzetten?', text: 'Alles op deze telefoon wordt vervangen door de back-up.', yes: 'Terugzetten', danger: true, run: () => {
-        try { importData(txt); toast('Back-up teruggezet'); } catch (err) { toast(err.message || 'Dit bestand herken ik niet'); }
+        try { importData(txt); toast('Back-up teruggezet', { label: 'Ongedaan', run: () => { if (restorePrevious()) toast('Je eigen gegevens staan er weer'); } }); } catch (err) { toast(err.message || 'Dit bestand herken ik niet'); }
       } });
     });
     e.target.value = '';

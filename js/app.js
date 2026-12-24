@@ -1,4 +1,4 @@
-import { html, render, useEffect, useRef, useState } from '../vendor/preact-htm.js';
+import { html, render, useEffect, useRef, useState, useErrorBoundary } from '../vendor/preact-htm.js';
 import { useStore } from './store.js';
 import { installPress, viewTransition, canTransition, takeSkipVT, devicePrefs, setDevicePref } from './motion.js';
 import { ToastHost, FlashHost, Icon, toast, appInfo, TermsSheet } from './ui.js';
@@ -13,7 +13,7 @@ import { NewsSheet, NEWS, newsDue, markNewsSeen, cmpV } from './news.js';
 import { dayCandidates } from './speeldag.js';
 import { DayCheckSheet } from './screens/dagcheck.js';
 import { todayISO } from './season.js';
-import { getState } from './store.js';
+import { getState, hasPrevious, restorePrevious, rawSaved } from './store.js';
 
 // Soort overgang: tussen tabbladen schuift het scherm in de richting van het tabblad;
 // dieper gaan (Plan, Afloop, Spelers) schuift erin als een iOS-push, terug schuift het weer weg.
@@ -144,7 +144,34 @@ function App() {
 }
 
 installPress();
-render(html`<${App} />`, document.getElementById('app'));
+// Vangnet (v0.47.2): loopt het tekenen vast (bijv. door een vreemde back-up), dan geen leeg scherm maar een
+// herstelscherm. Je kunt opnieuw proberen, je gegevens als bestand bewaren of de gegevens van vóór het terugzetten
+// terugzetten. Zo hoef je nooit de websitegegevens te wissen en raak je niets kwijt.
+function Rescue({ error, reset }) {
+  const prev = hasPrevious();
+  const save = () => {
+    const blob = new Blob([rawSaved()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'spabo-coach-gegevens.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  return html`<main class="screen" style="justify-content:center;gap:14px">
+    <h1 class="h1">Er ging iets mis</h1>
+    <p class="small" style="font-size:15px">De app kon dit scherm niet tekenen. Je gegevens staan nog op deze telefoon.</p>
+    <button type="button" class="btn primary block" onClick=${() => { reset(); location.hash = '#/'; location.reload(); }}>Opnieuw proberen</button>
+    ${prev && html`<button type="button" class="btn plain block" onClick=${() => { if (restorePrevious()) { reset(); location.reload(); } }}>Gegevens van vóór het terugzetten</button>`}
+    <button type="button" class="btn plain block" onClick=${save}>Gegevens bewaren als bestand</button>
+    <p class="small" style="color:var(--muted)">${String((error && error.message) || error || '').slice(0, 140)}</p>
+  </main>`;
+}
+function Root() {
+  const [error, reset] = useErrorBoundary();
+  if (error) return html`<${Rescue} error=${error} reset=${reset} />`;
+  return html`<${App} />`;
+}
+render(html`<${Root} />`, document.getElementById('app'));
 
 // offline werken + nieuwe versie melden
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

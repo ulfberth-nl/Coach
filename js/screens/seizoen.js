@@ -125,9 +125,9 @@ export function buildTaskOverview(team, entries, season) {
 
 // Agenda-bestand (.ics), op de telefoon gemaakt; tijden zonder tijdzone = lokale tijd
 export function buildICS(team, entries) {
-  const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
   const fold = (line) => { const ch = Array.from(line); const parts = []; for (let i = 0; i < ch.length; i += 60) parts.push(ch.slice(i, i + 60).join('')); return parts.join('\r\n '); };
-  const dt = (date, time) => date.replace(/-/g, '') + 'T' + time.replace(':', '') + '00';
+  const dt = (date, time) => String(date).replace(/[^0-9]/g, '').slice(0, 8) + 'T' + String(time).replace(/[^0-9]/g, '').slice(0, 4) + '00';
   const addMin = (time, min) => { const [h, m] = time.split(':').map(Number); const t = h * 60 + m + min; return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const dur = team.periods * team.periodMin + 15;
@@ -144,7 +144,7 @@ export function buildICS(team, entries) {
     lines.push('BEGIN:VEVENT', 'UID:' + e.id + '@spabo-coach', 'DTSTAMP:' + stamp);
     const start = e.meet || first;
     if (start) { lines.push('DTSTART:' + dt(e.date, start), 'DTEND:' + dt(e.date, addMin(last || start, dur))); }
-    else { const d = e.date.replace(/-/g, ''); lines.push('DTSTART;VALUE=DATE:' + d); }
+    else { const d = String(e.date).replace(/[^0-9]/g, '').slice(0, 8); lines.push('DTSTART;VALUE=DATE:' + d); }
     lines.push(fold('SUMMARY:' + esc('🏑 ' + title)), fold('LOCATION:' + esc(whereOf(e) + (e.field ? ', ' + e.field : ''))), fold('DESCRIPTION:' + esc(desc)), 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');

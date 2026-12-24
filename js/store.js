@@ -259,15 +259,58 @@ export function exportData() {
 const SAFE_IMG = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 const SAFE_COLOR = /^#[0-9a-fA-F]{3,8}$/;
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+// Beveiliging (v0.47.2): een back-up kan van iemand anders komen (WhatsApp, mail). Hij mag de app niet laten
+// vastlopen. Dus: geen __proto__ e.d., geen reuzenteksten of eindeloze lijsten, en getallen die lussen sturen
+// (helften, minuten, linies, taken) binnen de grenzen die de app zelf ook gebruikt. Gewone back-ups blijven gelijk.
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function tame(x, key, depth) {
+  if (depth > 12) return undefined;
+  if (typeof x === 'string') return key === 'logo' ? x : x.length > 4000 ? x.slice(0, 4000) : x;
+  if (typeof x === 'number') return Number.isFinite(x) ? x : 0;
+  if (Array.isArray(x)) return (x.length > 20000 ? x.slice(0, 20000) : x).map((v) => tame(v, '', depth + 1)).filter((v) => v !== undefined);
+  if (isObj(x)) {
+    for (const k of Object.keys(x)) {
+      if (BAD_KEYS.has(k)) { delete x[k]; continue; }
+      const v = tame(x[k], k, depth + 1);
+      if (v === undefined) delete x[k]; else x[k] = v;
+    }
+    return x;
+  }
+  return x === null || typeof x === 'boolean' ? x : undefined;
+}
+const clampN = (o, k, lo, hi, def) => {
+  if (!isObj(o) || o[k] == null) return;
+  const v = Number(o[k]);
+  o[k] = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def;
+};
+const capS = (o, k, n) => { if (isObj(o) && typeof o[k] === 'string' && o[k].length > n) o[k] = o[k].slice(0, n); };
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{2}:\d{2}$/;
+
 export function cleanImport(s) {
   if (!isObj(s) || s.version !== 1 || !Array.isArray(s.teams)) throw new Error('Dit bestand herken ik niet.');
-  s.teams = s.teams.filter(isObj);
+  tame(s, '', 0);
+  s.teams = s.teams.filter(isObj).slice(0, 30);
   if (!s.teams.length) throw new Error('Dit bestand herken ik niet.');
   for (const t of s.teams) {
     if (t.logo != null && !(typeof t.logo === 'string' && SAFE_IMG.test(t.logo))) delete t.logo;
     if (typeof t.name !== 'string') t.name = t.name == null ? 'Mijn team' : String(t.name);
-    t.players = Array.isArray(t.players) ? t.players.filter(isObj) : [];
-    for (const p of t.players) for (const k of ['name', 'nick']) if (p[k] != null && typeof p[k] !== 'string') p[k] = String(p[k]);
+    capS(t, 'name', 80);
+    t.players = Array.isArray(t.players) ? t.players.filter(isObj).slice(0, 80) : [];
+    for (const p of t.players) { for (const k of ['name', 'nick']) if (p[k] != null && typeof p[k] !== 'string') p[k] = String(p[k]); capS(p, 'name', 80); capS(p, 'nick', 40); clampN(p, 'kracht', 0, 100, 50); }
+    clampN(t, 'periods', 1, 4, 2);
+    clampN(t, 'periodMin', 1, 60, 25);
+    if (isObj(t.lines)) for (const k of Object.keys(t.lines)) clampN(t.lines, k, 0, 10, 1);
+    if (isObj(t.rules)) { clampN(t.rules, 'maxBench', 0, 120, 10); clampN(t.rules, 'turnsPerPeriod', 0, 30, 0); clampN(t.rules, 'perMoment', 1, 12, 1); clampN(t.rules, 'minInterval', 0, 60, 2); clampN(t.rules, 'marge', 0, 60, 5); }
+    if (isObj(t.taskNeeds)) for (const g of Object.values(t.taskNeeds)) if (isObj(g)) for (const k of Object.keys(g)) clampN(g, k, 0, 6, 0);
+    if (t.schedule != null) {
+      t.schedule = Array.isArray(t.schedule) ? t.schedule.filter((e) => isObj(e) && typeof e.date === 'string' && DATE.test(e.date)).slice(0, 600) : [];
+      for (const e of t.schedule) {
+        for (const k of ['time', 'meet']) if (e[k] != null && !(typeof e[k] === 'string' && (e[k] === '' || TIME.test(e[k])))) e[k] = '';
+        capS(e, 'note', 500);
+        for (const k of ['opponent', 'location', 'field', 'where']) capS(e, k, 200);
+      }
+    }
   }
   if (isObj(s.clubColors)) {
     for (const k of Object.keys(s.clubColors)) {
@@ -275,19 +318,40 @@ export function cleanImport(s) {
       if (!Array.isArray(v) || !v.length || !v.every((c) => typeof c === 'string' && SAFE_COLOR.test(c))) delete s.clubColors[k];
     }
   } else delete s.clubColors;
-  s.matches = Array.isArray(s.matches) ? s.matches.filter(isObj) : [];
+  s.matches = Array.isArray(s.matches) ? s.matches.filter((m) => isObj(m) && (m.events == null || Array.isArray(m.events))).slice(0, 1000) : [];
+  for (const m of s.matches) if (Array.isArray(m.events)) m.events = m.events.filter(isObj);
   if (s.pinHash != null && !(typeof s.pinHash === 'string' && /^[0-9a-f]{64}$/.test(s.pinHash))) s.pinHash = null;
   return s;
 }
 
+// Vangnet: wat er stond vóór het terugzetten blijft bewaard, zodat je het ongedaan kunt maken
+// (ook vanuit het herstelscherm als een back-up de app toch laat vastlopen).
+const PREV = KEY + '-vorige';
 export function importData(json) {
+  if (typeof json !== 'string' || json.length > 25e6) throw new Error('Dit bestand is te groot voor een back-up.');
   let raw;
   try { raw = JSON.parse(json); } catch (e) { throw new Error('Dit bestand herken ik niet.'); }
   const s = cleanImport(raw);
+  try { localStorage.setItem(PREV, JSON.stringify({ at: Date.now(), state })); } catch (e) { /* geen plek: dan zonder vangnet */ }
   state = s;
   writeNow();
   listeners.forEach((l) => l(state));
 }
+export function hasPrevious() {
+  try { return !!localStorage.getItem(PREV); } catch (e) { return false; }
+}
+export function restorePrevious() {
+  let prev = null;
+  try { prev = JSON.parse(localStorage.getItem(PREV) || 'null'); } catch (e) { prev = null; }
+  if (!prev || !isObj(prev.state) || !Array.isArray(prev.state.teams) || !prev.state.teams.length) return false;
+  state = prev.state;
+  writeNow();
+  try { localStorage.removeItem(PREV); } catch (e) { /* niets */ }
+  listeners.forEach((l) => l(state));
+  return true;
+}
+// Ruwe opslag als bestand (herstelscherm): zo raak je niets kwijt, ook als de app niet meer opent.
+export const rawSaved = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
 
 export async function hashPin(pin) {
   const data = new TextEncoder().encode('spabo:' + pin);
