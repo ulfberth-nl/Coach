@@ -1,0 +1,157 @@
+/* =====================================================================
+   Stijl ZACHT (Instellingen › Stijl). Alles hier geldt alleen onder html[data-style=soft];
+   zonder die keuze verandert er niets aan de vertrouwde (strakke) stijl.
+   Idee: één rustige tint voor vlakken en kaarten, diepte alleen met licht (linksboven) en schaduw
+   (rechtsonder). Knoppen staan bol en worden bij indrukken hol. Eén accent: het blauw van de app.
+   Het veld blijft blauw (een hockeyveld, en leesbaar in de zon); spelers liggen er zacht bovenop.
+   Tekst en randen zijn bewust sterker dan in de meeste soft-ontwerpen: de app wordt buiten gebruikt.
+   ===================================================================== */
+
+html[data-style=soft] {
+  --sf: #E3E8EF; --sf-hi: #FFFFFF; --sf-lo: #B2BBCA; --sf-deep: #D7DDE7;
+  --bg: var(--sf); --card: var(--sf);
+  --ink: #0F1724; --muted: #3E4859;
+  --line: #CFD6E1; --line-2: #B9C3D2; --line-3: #D7DDE7;
+  --rooster-bank: #CBD3DF;
+  --sf-up: 6px 6px 14px var(--sf-lo), -6px -6px 14px var(--sf-hi);
+  --sf-up-s: 3px 3px 8px var(--sf-lo), -3px -3px 8px var(--sf-hi);
+  --sf-up-xs: 2px 2px 5px var(--sf-lo), -2px -2px 5px var(--sf-hi);
+  --sf-in: inset 4px 4px 9px var(--sf-lo), inset -4px -4px 9px var(--sf-hi);
+  --sf-in-s: inset 2px 2px 5px var(--sf-lo), inset -2px -2px 5px var(--sf-hi);
+  --sf-acc: 5px 5px 12px rgba(31,60,136,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22);
+  --sf-acc-in: inset 3px 3px 7px rgba(8,18,52,.45), inset -2px -2px 5px rgba(255,255,255,.14);
+  --shadow: var(--sf-up);
+  /* glas en lichte tinten: zelfde tint, iets doorzichtig */
+  --bg-white-1: rgba(227,232,239,.97); --bg-white-2: rgba(227,232,239,.96); --bg-white-3: rgba(227,232,239,.95); --bg-white-4: rgba(227,232,239,.9); --bg-white-5: rgba(227,232,239,.84); --bg-white-6: rgba(227,232,239,.82); --bg-white-7: rgba(227,232,239,.8); --bg-white-8: rgba(227,232,239,.75); --bg-white-9: rgba(227,232,239,.7); --bg-white-10: rgba(227,232,239,.55);
+  --bg-gray-1: var(--sf); --bg-gray-2: var(--sf); --bg-gray-6: var(--sf); --bg-gray-7: var(--sf); --bg-gray-10: var(--sf-deep); --bg-gray-11: var(--sf-deep);
+  --bg-gray-3: rgba(227,232,239,.92); --bg-gray-4: rgba(227,232,239,.97); --bg-gray-5: rgba(227,232,239,.88);
+}
+html[data-theme=dark][data-style=soft] {
+  --sf: #1C222C; --sf-hi: #2A3240; --sf-lo: #0C1016; --sf-deep: #171C25;
+  --ink: #EEF2F8; --muted: #AEB8C8;
+  --line: #2C3441; --line-2: #3A4454; --line-3: #222A35;
+  --rooster-bank: #2A3240;
+  --sf-acc: 5px 5px 12px rgba(0,0,0,.55), -3px -3px 9px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.16);
+  --sf-acc-in: inset 3px 3px 7px rgba(0,0,0,.5), inset -2px -2px 5px rgba(255,255,255,.08);
+  --bg-white-1: rgba(28,34,44,.97); --bg-white-2: rgba(28,34,44,.96); --bg-white-3: rgba(28,34,44,.95); --bg-white-4: rgba(28,34,44,.9); --bg-white-5: rgba(28,34,44,.84); --bg-white-6: rgba(28,34,44,.82); --bg-white-7: rgba(28,34,44,.8); --bg-white-8: rgba(28,34,44,.75); --bg-white-9: rgba(28,34,44,.7); --bg-white-10: rgba(28,34,44,.55);
+  --bg-gray-3: rgba(28,34,44,.92); --bg-gray-4: rgba(28,34,44,.97); --bg-gray-5: rgba(28,34,44,.88);
+}
+/* het veld houdt zijn eigen lichte kleuren: spelers blijven wit op blauw */
+html[data-style=soft] .field {
+  --card: #FFFFFF; --bg: #F5F7FC; --ink: #111827; --muted: #4B5563;
+  --line: #E3E8F2; --line-2: #C9D2E3; --line-3: #EEF1F7;
+  --shadow: 0 1px 2px rgba(17,24,39,0.05), 0 6px 20px rgba(31,60,136,0.08);
+}
+html[data-style=soft] body { background: var(--sf); }
+
+/* ---------- kaarten en vlakken: bol ---------- */
+html[data-style=soft] .card { border: none; border-radius: 24px; box-shadow: var(--sf-up); padding: 14px; }
+html[data-style=soft] .card .card { box-shadow: var(--sf-up-s); }
+html[data-style=soft] .affiche { box-shadow: var(--sf-up-s); border-radius: 20px; }
+html[data-style=soft] .kpis > div { background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .banner.calm .bin { border: none; box-shadow: var(--sf-up); }
+html[data-style=soft] .banner .bin { box-shadow: var(--sf-acc); }
+
+/* ---------- knoppen: bol, bij indrukken hol ---------- */
+html[data-style=soft] .btn { transition: box-shadow var(--t-small) ease, scale var(--t-small) var(--spring-soft), background var(--t-small) ease; }
+html[data-style=soft] .btn.plain,
+html[data-style=soft] .btn.soft,
+html[data-style=soft] .chip,
+html[data-style=soft] .setchip,
+html[data-style=soft] .iconbtn { background: var(--sf); border: none; box-shadow: var(--sf-up-s); }
+html[data-style=soft] .btn.soft { color: var(--blue-2-text); }
+html[data-style=soft] .btn.ghost { border: none; background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .btn.danger { border: none; background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .btn.plain:active, html[data-style=soft] .btn.soft:active, html[data-style=soft] .btn.ghost:active, html[data-style=soft] .btn.danger:active,
+html[data-style=soft] .chip:active, html[data-style=soft] .setchip:active, html[data-style=soft] .iconbtn:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .btn.primary { background: var(--blue); box-shadow: var(--sf-acc); }
+html[data-style=soft] .btn.primary:active { box-shadow: var(--sf-acc-in); }
+html[data-style=soft] .btn.dark { box-shadow: var(--sf-up-s); }
+html[data-style=soft] .btn:disabled { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .chip.on, html[data-style=soft] .chip[aria-pressed="true"] { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .chip.kp[aria-pressed="true"] { box-shadow: var(--sf-in-s), inset 0 0 0 1.5px #1f8a3a; }
+html[data-style=soft] .setchip.todo { box-shadow: var(--sf-up-s), 0 0 0 2px var(--orange); }
+
+/* ---------- invoer: hol ---------- */
+html[data-style=soft] .input, html[data-style=soft] textarea.input, html[data-style=soft] select.input { border: none; background: var(--sf); box-shadow: var(--sf-in-s); }
+
+/* ---------- keuzes: een holle goot met een bolle knop erin ---------- */
+html[data-style=soft] .seg { border: none; background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .seg .seg-ind { box-shadow: 3px 3px 8px rgba(31,60,136,.35), -2px -2px 6px var(--sf-hi); }
+html[data-style=soft] .sheet-tabs .seg { background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .sheet-tabs .seg .seg-ind { background: var(--sf); box-shadow: var(--sf-up-xs); }
+
+/* schakelaar: holle goot, de kleur loopt vol als een vloeistof */
+html[data-style=soft] .switch { background: var(--sf); box-shadow: var(--sf-in-s); overflow: hidden; }
+html[data-style=soft] .switch::before { opacity: 1; transform-origin: left center; scale: 0 1; transition: scale var(--t-out-small) var(--ease-in); border-radius: inherit; }
+html[data-style=soft] .switch[aria-checked="true"]::before { scale: 1 1; transition: scale .45s var(--spring-soft); }
+html[data-style=soft] .switch .sw-knob { box-shadow: 2px 2px 5px rgba(12,20,40,.35), -1px -1px 2px rgba(255,255,255,.6); }
+
+/* ---------- vensters, balk onderin, meldingen ---------- */
+html[data-style=soft] .sheet { background: var(--sf); box-shadow: 0 -8px 24px rgba(12,20,40,.18); }
+html[data-style=soft] .sheet .handle { background: var(--sf); box-shadow: var(--sf-in-s); height: 6px; }
+html[data-style=soft] .sheet-foot { background: var(--sf); box-shadow: 0 -10px 18px -8px var(--sf-lo); }
+html[data-style=soft] .sheet-foot:has(> .btn.primary) { background: var(--sf); box-shadow: 0 -10px 18px -8px var(--sf-lo); }
+html[data-style=soft] .sheet-foot .btn.onblue { background: var(--blue); color: #fff; box-shadow: var(--sf-acc); }
+html[data-style=soft] .sheet-foot .btn.onblue:active { box-shadow: var(--sf-acc-in); }
+html[data-style=soft] .sheet-foot .btn.ghostblue { background: var(--sf); color: var(--ink); border: none; box-shadow: var(--sf-up-s); }
+html[data-style=soft] .sheet-foot .btn.ghostblue:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .tabbar { background: var(--sf); box-shadow: var(--sf-up); }
+html[data-style=soft] .tabbar .tab-ind { background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .tabbar a[aria-current="page"] { color: var(--blue-2-text); }
+html[data-style=soft] .toast { background: var(--sf); color: var(--ink); box-shadow: var(--sf-up), 0 10px 26px rgba(12,20,40,.18); }
+html[data-style=soft] .toast button { color: var(--blue-2-text); }
+
+/* ---------- scorebord: zacht in plaats van donkerblauw ---------- */
+html[data-style=soft] .board { color: var(--ink); background: var(--sf); box-shadow: var(--sf-up); }
+html[data-style=soft] .board::after { display: none; }
+html[data-style=soft] .b-div { background: var(--line-2); }
+html[data-style=soft] .b-state, html[data-style=soft] .b-badges { color: var(--muted); }
+html[data-style=soft] .b-tap, html[data-style=soft] .b-plabel { color: var(--muted); }
+html[data-style=soft] .b-colon i { background: var(--line-2); }
+html[data-style=soft] .b-periods i { background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .b-periods b { box-shadow: none; }
+html[data-style=soft] .b-periods i.done b { background: var(--blue-2-line); }
+html[data-style=soft] .b-score.ahead .b-sc { color: var(--tx-green-6); }
+html[data-style=soft] .b-score.behind .b-sc { color: var(--tx-orange-6); }
+html[data-style=soft] .board.over .b-right, html[data-style=soft] .board.paused .b-right { color: var(--tx-orange-6); }
+html[data-style=soft] .board.over .b-dot { background: var(--line-2); }
+
+/* ---------- wissel-eiland: zacht; vlak voor de wissel het accent ---------- */
+html[data-style=soft] .island { box-shadow: var(--sf-up); }
+html[data-style=soft] .island.calm { background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .island.hot { box-shadow: var(--sf-acc); }
+html[data-style=soft] .i-ring { background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .i-ring::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; box-shadow: var(--sf-in-s); }
+html[data-style=soft] .island.hot .i-ring::before { display: none; }
+
+/* ---------- veld: blauw, licht ingezakt; spelers liggen er bol op ---------- */
+html[data-style=soft] .field { box-shadow: inset 5px 5px 12px rgba(6,18,60,.45), inset -4px -4px 10px rgba(120,160,255,.28); }
+html[data-style=soft] .fieldbox > .field, html[data-style=soft] .field { border-radius: 24px; }
+
+/* ---------- bank ---------- */
+html[data-style=soft] .benchpill { border: none; background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .benchpill.off { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .benchpill.acc { box-shadow: inset 5px 0 0 var(--acc), var(--sf-up-s); }
+html[data-style=soft] .benchpill.sel, html[data-style=soft] .benchpill.bf-on { background: var(--orange-tint); box-shadow: 0 0 0 2px var(--orange), var(--sf-up-s); }
+html[data-style=soft] .benchpill.hold { box-shadow: 0 0 0 2px #22C55E, var(--sf-up-s); }
+html[data-style=soft] .benchpill.hold.acc { box-shadow: inset 5px 0 0 var(--acc), 0 0 0 2px #22C55E, var(--sf-up-s); }
+html[data-style=soft] .benchlbl { background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .benchlbl .bl-dot { box-shadow: 0 0 0 2px var(--sf); }
+html[data-style=soft] .benchlbl:active { box-shadow: var(--sf-in-s); }
+
+/* ---------- speeltijd: balken liggen in een holle goot ---------- */
+html[data-style=soft] .pn-rows .pb::before, html[data-style=soft] .pn-one .pb::before { content: ''; position: absolute; inset: -3px -4px; border-radius: 9px; background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .pn-one { background: var(--sf); box-shadow: var(--sf-in); }
+html[data-style=soft] .pn-one .pb-zone { background: var(--pn-zone); }
+html[data-style=soft] .pn-hero { box-shadow: var(--sf-up-s); }
+html[data-style=soft] .pn-row:not(:disabled):active { background: none; box-shadow: var(--sf-in-s); }
+
+/* ---------- plusmin-knoppen ---------- */
+html[data-style=soft] .stepper button { border: none; background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .stepper button:active { box-shadow: var(--sf-in-s); }
+
+/* ---------- op donkerblauwe accentvlakken (rustpaneel) houden keuzes hun eigen look ---------- */
+html[data-style=soft] .rp-seg .seg { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+html[data-style=soft] .rp-seg .seg .seg-ind { box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+html[data-style=soft] .restpanel { box-shadow: var(--sf-acc); }

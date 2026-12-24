@@ -30,6 +30,7 @@ export function setDevicePref(key, value) {
   applyCalm();
   applyHx();
   if (key === 'theme' && typeof window !== 'undefined' && window.spaboTheme) window.spaboTheme(value || 'auto');
+  if (key === 'style' && typeof window !== 'undefined' && window.spaboTheme) window.spaboTheme();
   prefSubs.forEach((f) => f(prefs));
 }
 export function onDevicePrefs(fn) { prefSubs.add(fn); return () => prefSubs.delete(fn); }
