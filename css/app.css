@@ -4240,25 +4240,25 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 /* ===== v0.47.16–18: posities op een getekend veld: gegraveerde namen en een warmtebeeld (Raymond 24 dec) ===== */
 :root { --pz-ln: rgba(255,255,255,.5); --pz-cut: transparent; --pz-eng: rgba(255,255,255,.42); --pz-eng-sh: rgba(6,16,48,.35); --pz-ink: #fff; --pz-pill: rgba(10,14,30,.42); --pz-pill-tx: #fff; --pz-drop: rgba(8,18,48,.35); --pz-w1: #E2503F; --pz-w2: #FFC75A; }
 .pz-wrap { padding: 2px 14px 12px; gap: 10px; }
-.pz-field { position: relative; width: 100%; max-width: 360px; aspect-ratio: 300 / 372; margin: 0 auto; border-radius: 20px; background: var(--pz-field, var(--field)); overflow: hidden; isolation: isolate; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.pz-field { position: relative; width: 100%; max-width: 340px; aspect-ratio: 61 / 97.4; margin: 0 auto; border-radius: 20px; background: var(--pz-field, var(--field)); overflow: hidden; isolation: isolate; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .pz-lines, .pz-heat { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pz-lines { z-index: 0; }
-.pz-lines g { fill: none; stroke-width: 1.5; }
-.pz-lines path, .pz-lines rect { vector-effect: non-scaling-stroke; }
+.pz-lines g { fill: none; stroke-width: .28; }
 .pz-ln { stroke: var(--pz-ln); }
-.pz-cut { stroke: var(--pz-cut); transform: translateY(1.2px); }
-.pz-lines .dash { stroke-dasharray: 4 6; }
+.pz-cut { stroke: var(--pz-cut); }
+.pz-lines .dash { stroke-dasharray: .8 1.1; }
+.pz-lines .dot { fill: var(--pz-ln); stroke: none; }
 /* warmte: elke vlek zwelt op of krimpt; het filter kleurt de dichtheid, buren lopen in elkaar over */
 .pz-heat { z-index: 1; overflow: visible; }
 .pz-heat ellipse { transform-box: fill-box; transform-origin: center; fill-opacity: 0; scale: .3; transition: scale .6s var(--spring-play), fill-opacity .35s ease; }
 .pz-heat ellipse.pref { fill-opacity: .55; scale: 1; }
 .pz-heat ellipse.main { fill-opacity: 1; scale: 1.1; }
 .pz-heat ellipse.charge { fill-opacity: 1; scale: 1.1; transition: scale .37s linear, fill-opacity .37s linear; }
-.pz-grid { position: absolute; z-index: 2; left: 4.5%; right: 4.5%; top: 4.5%; height: 63.5%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 7px 6px; }
-.pz { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 4px; border: none; border-radius: 16px; background: none; font: inherit; text-align: center; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; }
+/* v0.47.20: elk vak staat op zijn eigen plek op het veld (inline left/top/width/height uit ZG in meters) */
+.pz { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 4px; border: none; border-radius: 16px; background: none; font: inherit; text-align: center; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; }
 /* gegraveerd in het veld */
 .pz-code { font-size: 19px; font-weight: 900; letter-spacing: .08em; line-height: 1; white-space: nowrap; color: var(--pz-eng); text-shadow: 0 1px 0 var(--pz-cut), 0 -1px 0 var(--pz-eng-sh); transition: color .3s ease, letter-spacing .3s ease; }
-.pz-lm .pz-code, .pz-k .pz-code { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+.pz-lm .pz-code, .pz-k .pz-code { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
 .pz:not(.none) .pz-code { color: var(--pz-ink); text-shadow: none; }
 .pz-st { font-size: 10.5px; font-weight: 800; line-height: 1.1; white-space: nowrap; color: var(--pz-ink); opacity: .9; }
 .pz.main .pz-st { padding: 2px 7px; border-radius: 99px; background: var(--pz-pill); color: var(--pz-pill-tx); opacity: 1; }
@@ -4266,8 +4266,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior: n
 .pz-lm.main .pz-code { display: inline; }
 .pz-tok { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 900; box-shadow: 0 4px 12px -4px var(--pz-drop); animation: pzTok .45s var(--spring-play) both; }
 .pz-tok svg { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; padding: 2.5px; border-radius: 99px; background: var(--ink); color: var(--knob); }
-.pz-lm { position: absolute; left: 30%; right: 30%; top: 70.2%; height: 9%; flex-direction: row; gap: 7px; }
-.pz-k { position: absolute; left: 32.5%; right: 32.5%; top: 81.6%; height: 14.6%; border-radius: 48px 48px 13px 13px; }
+.pz-lm { flex-direction: row; gap: 7px; }
+.pz-k { border-radius: 40px 40px 12px 12px; }
 .pz-lm .pz-tok { width: 24px; height: 24px; font-size: 12px; }
 .pz-k .pz-tok { width: 26px; height: 26px; font-size: 12.5px; }
 .pz-k.main .pz-st { display: none; }
@@ -4293,3 +4293,4 @@ html[data-theme=dark] { --ro-trough: #263049; }
 .ro2 .ro-per { gap: 2px; padding: 3px; border-radius: 99px; background: var(--ro-trough); }
 .ro2 .ro-s { border-radius: 99px; min-width: 6px; }
 .ro2 .ro-s.off, html[data-theme=dark] .ro2 .ro-s.off { background: transparent; box-shadow: none; }
+.pz-lm .pz-code { letter-spacing: .05em; }

@@ -368,6 +368,24 @@ function LevelBars({ value, onChange }) {
 // je drukt. Nog eens lang drukken op de beste plek: terug naar graag.
 export { toggleZone, bestZone };
 const GRID = ['VL', 'VC', 'VR', 'ML', 'MC', 'MR', 'AL', 'AC', 'AR'];
+// v0.47.20 (Raymond: 'niet in verhouding, zet de lijnen en posities op de goede plaats'): een echt hockeyveld op schaal
+// in meters (55 × 91,4; cirkel 14,63 m vanaf de palen, stippellijn 5 m verder, 23-meterlijnen, middenlijn). Het team
+// speelt naar boven. Elk vak: middelpunt en maat in meters, de namen tussen de lijnen (nooit erop): voor net over de
+// helft van de tegenstander, midden net onder de middenlijn, achter voor de eigen 23, de laatste man in de strook
+// tussen stippellijn en cirkel, de keeper in de cirkel vlak voor het doel.
+const FM = 3, FW = 55, FL = 91.4, VW = FW + 2 * FM, VH = FL + 2 * FM;
+const ZG = {
+  VL: [10.5, 33, 17, 14], VC: [27.5, 33, 17, 14], VR: [44.5, 33, 17, 14],
+  ML: [10.5, 51.4, 17, 11], MC: [27.5, 51.4, 17, 11], MR: [44.5, 51.4, 17, 11],
+  AL: [10.5, 62.6, 17, 11], AC: [27.5, 62.6, 17, 11], AR: [44.5, 62.6, 17, 11],
+  LM: [27.5, 74.6, 21, 6.4], K: [27.5, 86.9, 15, 8.2]
+};
+const pc = (v) => v.toFixed(2) + '%';
+const zStyle = (z) => { const [x, y, w, h] = ZG[z]; return `left:${pc(((x - w / 2 + FM) / VW) * 100)};top:${pc(((y - h / 2 + FM) / VH) * 100)};width:${pc((w / VW) * 100)};height:${pc((h / VH) * 100)}`; };
+const FIELD_LINES = html`<rect x="0" y="0" width="55" height="91.4" rx=".5" /><path d="M0 45.7H55" /><path d="M0 22.9H55" /><path d="M0 68.5H55" />
+  <path d="M11.04 0A14.63 14.63 0 0 0 25.67 14.63H29.33A14.63 14.63 0 0 0 43.96 0" /><path class="dash" d="M6.04 0A19.63 19.63 0 0 0 25.67 19.63H29.33A19.63 19.63 0 0 0 48.96 0" />
+  <path d="M11.04 91.4A14.63 14.63 0 0 1 25.67 76.77H29.33A14.63 14.63 0 0 1 43.96 91.4" /><path class="dash" d="M6.04 91.4A19.63 19.63 0 0 1 25.67 71.77H29.33A19.63 19.63 0 0 1 48.96 91.4" />
+  <path d="M25.67 0V-1.3H29.33V0" /><path d="M25.67 91.4V92.7H29.33V91.4" />`;
 // kleurtabellen voor het warmtebeeld: op een licht veld van amber naar rood, op blauw of donker van paars naar goud
 const HEAT = {
   light: { r: '.969 .957 .941 .898 .812', g: '.886 .8 .604 .376 .184', b: '.627 .416 .282 .243 .294', a: '0 .38 .58 .74 .86' },
@@ -419,7 +437,7 @@ function PosField({ p, onToggle, onBest }) {
   const zone = (z) => {
     const st = zoneState(zs, z);
     const name = ZONE_INFO[z].name;
-    return html`<button type="button" key=${z} data-z=${z} class=${'pz no-hx pz-' + z.toLowerCase() + ' ' + st + (charge === z ? ' charge' : '') + (pulse && pulse.startsWith(z + ':') ? ' bump' : '')}
+    return html`<button type="button" key=${z} data-z=${z} style=${zStyle(z)} class=${'pz no-hx pz-' + z.toLowerCase() + ' ' + st + (charge === z ? ' charge' : '') + (pulse && pulse.startsWith(z + ':') ? ' bump' : '')}
       aria-pressed=${st === 'none' ? 'false' : 'true'} aria-label=${`${name}: ${say(z, st) || 'uit'}. Tik om ${st === 'none' ? 'aan' : 'uit'} te zetten, lang drukken voor ${st === 'main' ? 'graag' : 'beste plek'}`}
       onPointerDown=${(e) => down(e, z)} onPointerMove=${move} onPointerUp=${up} onPointerLeave=${up} onPointerCancel=${up} onContextMenu=${(e) => e.preventDefault()} onClick=${() => click(z)}>
       ${st === 'main' && html`<span class="pz-tok" aria-hidden="true">${ini(p)}${p.flex === false ? html`<${Icon} name="lock" size=${10} />` : ''}</span>`}
@@ -429,9 +447,9 @@ function PosField({ p, onToggle, onBest }) {
   };
   return html`<div class="pf pz-wrap">
     <div class="pz-field" ref=${field}>
-      <svg class="pz-lines" viewBox="0 0 300 372" preserveAspectRatio="none" aria-hidden="true">
-        <g class="pz-cut"><rect x="6" y="6" width="288" height="360" rx="16" /><path d="M6 140 H294" /><path d="M58 6 A66 66 0 0 0 124 72 H176 A66 66 0 0 0 242 6" /><path class="dash" d="M40 6 A84 84 0 0 0 124 90 H176 A84 84 0 0 0 260 6" /><path d="M58 366 A66 66 0 0 1 124 300 H176 A66 66 0 0 1 242 366" /><path class="dash" d="M40 366 A84 84 0 0 1 124 282 H176 A84 84 0 0 1 260 366" /></g>
-        <g class="pz-ln"><rect x="6" y="6" width="288" height="360" rx="16" /><path d="M6 140 H294" /><path d="M58 6 A66 66 0 0 0 124 72 H176 A66 66 0 0 0 242 6" /><path class="dash" d="M40 6 A84 84 0 0 0 124 90 H176 A84 84 0 0 0 260 6" /><path d="M58 366 A66 66 0 0 1 124 300 H176 A66 66 0 0 1 242 366" /><path class="dash" d="M40 366 A84 84 0 0 1 124 282 H176 A84 84 0 0 1 260 366" /></g>
+      <svg class="pz-lines" viewBox=${`${-FM} ${-FM} ${VW} ${VH}`} preserveAspectRatio="none" aria-hidden="true">
+        <g class="pz-cut" transform="translate(0 .2)">${FIELD_LINES}</g>
+        <g class="pz-ln">${FIELD_LINES}<circle class="dot" cx="27.5" cy="45.7" r=".45" /></g>
       </svg>
       ${geo && html`<svg class="pz-heat" viewBox=${`0 0 ${geo.w} ${geo.h}`} aria-hidden="true">
         <defs>
@@ -446,8 +464,7 @@ function PosField({ p, onToggle, onBest }) {
           const k = z === 'LM' ? [0.72, 1.25] : z === 'K' ? [0.72, 0.85] : [0.78, 0.8];
           return html`<ellipse key=${z} class=${st + (charge === z ? ' charge' : '')} cx=${r.x + r.w / 2} cy=${r.y + r.h / 2} rx=${r.w * k[0]} ry=${r.h * k[1]} fill="url(#pz-g)" />`; })}</g>
       </svg>`}
-      <div class="pz-grid">${GRID.map(zone)}</div>
-      ${zone('LM')}${zone('K')}
+      ${GRID.map(zone)}${zone('LM')}${zone('K')}
     </div>
     <div class="pf-key pz-key"><span><i class="w1"></i>tik: graag</span><span><i class="w2"></i>lang drukken: beste plek</span><span class="pz-up">↑ speelrichting</span></div>
   </div>`;
