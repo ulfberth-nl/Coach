@@ -693,6 +693,9 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
     // allebei naar buiten, anders botsen ze in het midden
     const sib = g && slots ? Object.keys(slots).some((k) => k !== key && k[0] === key[0] && slots[k] && ghosts[slots[k]]) : false;
     const gLeft = sib ? !right && parseFloat(left) < 50 : right;
+    // drie of meer naast elkaar (8 of 11 spelers): schuin hangen dekt de buurman af; dan recht boven de pil,
+    // boven de rij is ruimte; alleen met een buur die ook zweeft niet breder dan de afstand tussen de pillen
+    const gMid = g && lines[key[0]] >= 3;
     const acc = accStyle(id);
     // lege plek die je kunt aantikken (game plan: eerst een speler kiezen, dan hier neerzetten)
     if (!id && onEmpty) {
@@ -701,7 +704,7 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
         <span class="sp-in"><span class="pill empty" style=${pillStyle}>+</span></span></button>`;
     }
     const pill = html`<span class=${'pill ' + pillKind(id) + (acc ? ' acc' : '')} style=${pillStyle + acc}>${name}</span>`;
-    const ghost = g ? html`<span class=${'ghost ' + g.kind + (g.hot ? ' hot' : '') + (gLeft ? ' right' : '')} aria-hidden="true"><b>${/^in\b/.test(g.kind) && swaps ? html`<i class="gb">${SW_UP}</i>` : ''}${g.name}${g.dir ? html`<small>${g.dir}</small>` : ''}</b></span>` : null;
+    const ghost = g ? html`<span class=${'ghost ' + g.kind + (g.hot ? ' hot' : '') + (gMid ? ' mid' : gLeft ? ' right' : '')} aria-hidden="true"><b style=${gMid ? `max-width:calc(${((sib ? 100 : 160) / (lines[key[0]] + 1)).toFixed(2)}cqw - 4px)` : null}>${/^in\b/.test(g.kind) && swaps ? html`<i class="gb">${SW_UP}</i>` : ''}${g.name}${g.dir ? html`<small>${g.dir}</small>` : ''}</b></span>` : null;
     // volgende wissel: vaste badge op de pil (oranje omlaag = eruit, blauw = schuift door), net als op tv
     const sw = swaps && id ? swaps.marks[id] : null;
     // de doorschuiver krijgt een ander teken (gebogen pijl), zodat blauw nooit lijkt op 'eruit'

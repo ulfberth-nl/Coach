@@ -171,6 +171,12 @@ html[data-theme=dark][data-style=soft] {
 html[data-style=soft] .field { background: var(--field); box-shadow: inset 0 0 0 1px var(--fld-edge); }
 /* ingegraveerd: een donkere groef met een lichte rand eronder */
 html[data-style=soft] .field .lines, html[data-style=soft] .field .arc { border-color: var(--fld-line); box-shadow: 1px 1px 0 var(--fld-cut), inset 1px 1px 0 var(--fld-cut); }
+/* v0.47.4: lichte rand altijd aan de binnenkant van de lijn, op alle vier de kanten en in de cirkels gelijk. Eerst
+   lag hij boven en links binnen, onder en rechts buiten: dan leek de bovenste doellijn lichter dan de rest. De
+   cirkels krijgen geen lichte rand op hun open kant (die ligt op de doellijn). */
+html[data-style=soft] .field .lines { box-shadow: inset 0 0 0 1px var(--fld-cut); }
+html[data-style=soft] .field .arc.top { box-shadow: inset 1px 0 0 var(--fld-cut), inset -1px 0 0 var(--fld-cut), inset 0 -1px 0 var(--fld-cut); }
+html[data-style=soft] .field .arc.bottom { box-shadow: inset 1px 0 0 var(--fld-cut), inset -1px 0 0 var(--fld-cut), inset 0 1px 0 var(--fld-cut); }
 html[data-style=soft] .field .spot .time { color: var(--fld-tx); }
 html[data-style=soft] .field .spot .note { color: var(--fld-ink); }
 html[data-style=soft] .field .pill:not(.keeper) { box-shadow: 1px 2px 6px var(--fld-lo); }

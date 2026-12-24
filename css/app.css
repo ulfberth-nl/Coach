@@ -1496,6 +1496,11 @@ html.plsticky-on .toast { bottom: calc(92px + var(--safe-b)) !important; }
 /* na een wissel komen de zwevers en randen van de volgende wissel rustig binnen */
 .ghost { animation: ghostIn .7s ease both, ghostFloat 3.2s ease-in-out .7s infinite; }
 .ghost.right { animation: ghostIn .7s ease both, ghostFloatL 3.2s ease-in-out .7s infinite; }
+/* v0.47.4: bij drie of meer naast elkaar recht boven de pil, zodat de buurman leesbaar blijft */
+.ghost.mid { left: 50%; right: auto; transform: translate(-50%, -92%); animation: ghostIn .7s ease both, ghostFloatM 3.2s ease-in-out .7s infinite; }
+.ghost.mid.hot { animation-duration: .7s, 1.4s; }
+.ghost.mid b { overflow: hidden; text-overflow: ellipsis; }
+@keyframes ghostFloatM { 0%, 100% { transform: translate(-50%, -92%); } 50% { transform: translate(-50%, -102%); } }
 .ghost.hot { animation-duration: .7s, 1.4s; }
 @keyframes ghostIn { from { opacity: 0; scale: .7; } }
 .field .neon { animation: neonIn .6s ease both, neonGlow 3.2s ease-in-out .6s infinite; }
