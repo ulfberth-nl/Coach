@@ -60,7 +60,8 @@ function useRoute() {
 }
 
 function TabBar({ current, live }) {
-  const tab = (href, key, label, icon, isLive) => html`<a href=${href} class=${isLive ? 'live' : ''} aria-current=${current === key ? 'page' : undefined}><${Icon} name=${icon} /><span>${label}</span></a>`;
+  // tab-w/-s/-t: dezelfde namen als de knoppen naast Start, zodat ze bij het wisselen op hun plek schuiven (v0.47.7)
+  const tab = (href, key, label, icon, isLive) => html`<a href=${href} class=${'tab-' + key[0] + (isLive ? ' live' : '')} aria-current=${current === key ? 'page' : undefined}><${Icon} name=${icon} /><span>${label}</span></a>`;
   const i = ['wedstrijd', 'seizoen', 'team'].indexOf(current);
   return html`<nav class="tabbar" aria-label="Menu" style=${'--i:' + i}>
     <span class="tab-ind" aria-hidden="true"></span>

@@ -12,7 +12,7 @@ import { PlayTimeSheet, PlayNowSheet, liveData, shortIds } from '../playtime.js'
 import { scheduleRefresh } from '../refresh.js';
 import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo } from '../motion.js';
 import { switchPlanMode } from './plan.js';
-import { pour } from '../pour.js';
+import { glassIn } from '../intro.js';
 import { APP_VERSION } from './team.js';
 import { Rooster } from './gameplan.js';
 import { mutate, undoAction, liveAct, SwapSheet, GroupSwapSheet, BenchSheet, GoalSheet, JoinSheet, KeeperSheet } from './live.js';
@@ -266,11 +266,11 @@ function PrepView({ state, match, team }) {
   const byHand = () => { manual.current = Date.now(); };
   // ander wisselprofiel gekozen: de app rekent zichtbaar door (het nieuwe plan komt uit de rekendraad)
   const kick = () => { if (!(thinkRef.current && thinkRef.current.phase === 'run')) setThink({ k: Date.now(), phase: 'run', shuffle: true }); };
-  // Zacht: bij het openen valt het veld erin als een druppel die klotst en uitstroomt (js/pour.js)
+  // bij het openen: het veld komt wazig binnen en wordt scherp achter een lichtstreep (js/intro.js, keuze B)
   useLayoutEffect(() => {
-    if (document.documentElement.dataset.style !== 'soft' || reduced()) return undefined;
+    if (reduced()) return undefined;
     const f = document.querySelector('.matchscreen .grow-field .fieldbox > .field');
-    return f ? pour(f) : undefined;
+    return f ? glassIn(f) : undefined;
   }, []);
   // aftrap: het veld en het affiche gaan vloeiend over in het live-scherm, het scorebord valt erin
   const start = () => {
@@ -307,10 +307,10 @@ function PrepView({ state, match, team }) {
           }} /></div>`}
     <div class="prepdock">
       <button type="button" class=${'btn primary startbtn' + (ready ? ' ready' : '')} disabled=${tooFew} onClick=${() => (emptyGp ? setSheet('gpleeg') : todo.length ? setSheet('confirm') : start())}>
-        <span class="sb-ic" aria-hidden="true"><${Icon} name="play" size=${18} /></span><span class="sb-t"><b>Start</b><small>${ready ? 'klaar voor de aftrap' : todoShort.length ? 'nog: ' + todoShort.join(', ') : emptyGp ? 'nog: je game plan' : 'tik bij de aftrap'}</small></span>
+        <span class="sb-bg" aria-hidden="true"></span><span class="sb-ic" aria-hidden="true"><${Icon} name="play" size=${18} /></span><span class="sb-t"><b>Start</b><small>${ready ? 'klaar voor de aftrap' : todoShort.length ? 'nog: ' + todoShort.join(', ') : emptyGp ? 'nog: je game plan' : 'tik bij de aftrap'}</small></span>
       </button>
-      <a class="dockbtn" href="#/seizoen"><${Icon} name="chart" size=${20} /><span>Seizoen</span></a>
-      <a class="dockbtn" href="#/team"><${Icon} name="team" size=${20} /><span>Team</span></a>
+      <a class="dockbtn tab-s" href="#/seizoen"><${Icon} name="chart" size=${20} /><span>Seizoen</span></a>
+      <a class="dockbtn tab-t" href="#/team"><${Icon} name="team" size=${20} /><span>Team</span></a>
     </div>
 
     ${sheet === 'players' && html`<${SquadSheet} match=${match} team=${team} counts=${counts} onClose=${() => setSheet(null)} />`}

@@ -6,6 +6,7 @@ import { LINE_NAMES } from './planner.js';
 import { ploegName } from './ploegen.js';
 import { Field, Icon, Neon, POS_COLORS, useDragSwap, BenchScroll, accentFor, CallStory } from './ui.js';
 import { haptic, reduced } from './motion.js';
+import { walkOn } from './intro.js';
 
 const BENCH = 'var(--rooster-bank)'; // bank in het rooster (licht #DCE2EE, eigen waarde in dark mode)
 
@@ -867,6 +868,9 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
   const eqBelow = useMemo(() => (eq ? () => html`<span class="apx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d=${SPARK} /></svg></span>` : null), [eq]);
   const netRef = useRef(null);
   const netCtl = useRef(null);
+  // de opstelling is klaar: de spelers lopen vanaf de bank hun plek in (js/intro.js, keuze C). Vóór het eerste beeld,
+  // anders staan ze even op hun plek voordat ze vertrekken.
+  useLayoutEffect(() => (eq === 'done' && zone.current ? walkOn(zone.current) : undefined), [eq === 'done']);
   useEffect(() => {
     if (eq !== 'run' || !netRef.current) return;
     const ctl = runNet(netRef.current);
