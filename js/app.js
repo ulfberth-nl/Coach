@@ -1,6 +1,6 @@
 import { html, render, useEffect, useRef, useState, useErrorBoundary } from '../vendor/preact-htm.js';
 import { useStore } from './store.js';
-import { installPress, viewTransition, canTransition, takeSkipVT, devicePrefs, setDevicePref } from './motion.js';
+import { installPress, viewTransition, canTransition, takeSkipVT, devicePrefs, setDevicePref, markQuiet } from './motion.js';
 import { ToastHost, FlashHost, Icon, toast, appInfo, TermsSheet } from './ui.js';
 import { Wedstrijd } from './screens/wedstrijd.js';
 import { Plan } from './screens/plan.js';
@@ -32,29 +32,49 @@ function kindOf(a, b) {
 // gedeeld element: de uitslag groeit uit tot het overzicht van de wedstrijd (en krimpt weer terug)
 const hero = (id) => (id ? document.querySelector('[data-hero="m-' + id + '"]') : null);
 
+// Terugvegen (v0.47.10, Raymond: 'het naar links swipen om terug te gaan stottert'). Bij vegen vanaf de rand doet de
+// iPhone zelf al de overgang: hij schuift een foto van het vorige scherm erin. Daarna nog onze eigen overgang en
+// de binnenkom-animaties van de kaarten, en het scherm sprong naar boven terwijl de foto halverwege stond: drie
+// bewegingen achter elkaar. Nu: heeft de browser de overgang al gedaan (popstate.hasUAVisualTransition, iOS 18+),
+// dan alleen het scherm wisselen, zonder animaties. En terug kom je op dezelfde plek uit als waar je was.
+let uaSwipe = 0;
+let lastY = 0;
+const scrollMem = {};
 function useRoute() {
   const read = () => (location.hash.replace(/^#/, '') || '/').split('/').filter(Boolean);
   const [route, setRoute] = useState(read());
   const [viaVT, setViaVT] = useState(false);
   const cur = useRef(route);
   useEffect(() => {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const onScroll = () => { lastY = window.scrollY; };
+    const onPop = (e) => { uaSwipe = e.hasUAVisualTransition ? performance.now() : 0; };
     const on = () => {
       const next = read();
       const prev = cur.current;
       cur.current = next;
+      scrollMem[prev.join('/')] = lastY;
       const kind = kindOf(prev, next);
+      const swiped = !!uaSwipe && performance.now() - uaSwipe < 1500;
+      uaSwipe = 0;
+      if (swiped) markQuiet();
       const skip = takeSkipVT(); // de overgang is al gedaan (element groeide uit tot dit scherm)
-      const vt = !!kind && !skip && canTransition();
-      const apply = () => { setRoute(next); setViaVT(vt); window.scrollTo(0, 0); };
-      if (!vt) { apply(); return; }
+      const vt = !!kind && !skip && !swiped && canTransition();
+      // terug (of geveegd): dezelfde plek als toen je wegging; verder bovenaan beginnen
+      const y = kind === 'pop' || swiped ? scrollMem[next.join('/')] || 0 : 0;
+      const toY = () => { window.scrollTo(0, y); lastY = y; };
+      const apply = () => { setRoute(next); setViaVT(vt || swiped); window.scrollTo(0, 0); lastY = 0; };
+      if (!vt) { apply(); if (y) Promise.resolve().then(toY); return; }
       const from = prev[0] === 'afloop' ? prev[1] : null;
       const to = next[0] === 'afloop' ? next[1] : null;
       const src = hero(to);
       if (src) src.style.viewTransitionName = 'hero';
-      viewTransition(kind, apply, () => { const back = hero(from); if (back) back.style.viewTransitionName = 'hero'; });
+      viewTransition(kind, apply, () => { const back = hero(from); if (back) back.style.viewTransitionName = 'hero'; if (y) toY(); });
     };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
+    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', on); };
   }, []);
   return [route, viaVT];
 }

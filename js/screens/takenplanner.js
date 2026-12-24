@@ -113,8 +113,8 @@ export function TakenPlanner({ team, matches, season, onClose }) {
     </div>`;
   };
 
-  return html`<${Sheet} onClose=${onClose} label="Taken voor ouders">
-    <span class="h2" style="font-size:22px">Taken voor ouders</span>
+  return html`<${Sheet} onClose=${onClose} label="Teamtaken">
+    <span class="h2" style="font-size:22px">Teamtaken</span>
     <span class="sub">${entries.length
       ? html`Op basis van de <b>${entries.length} ${entries.length === 1 ? 'wedstrijd' : 'wedstrijden'}</b> in je programma vanaf vandaag. Komt er een wedstrijd bij? Tik dan weer op <b>Verdeel onder teamleden</b>: wat al ingevuld is, blijft staan.`
       : 'Er staan nog geen komende wedstrijden in je programma. Voeg ze eerst toe bij Programma; daarna verdeel je hier alle taken in één keer.'}</span>
@@ -126,7 +126,7 @@ export function TakenPlanner({ team, matches, season, onClose }) {
         <span class=${'tp-chev' + (needsOpen ? ' open' : '')}><${Icon} name="chev" size=${16} /></span>
       </button>
       ${needsOpen && html`<${Seg} label="Veld of zaal" value=${kind} onChange=${setKind} options=${[['veld', 'Veld'], ['zaal', 'Zaal']]} />
-        ${sec('Teamtaken · elke wedstrijd', 'Geen fruit meer (oudere jeugd)? Zet fruit op Geen. Invalcoach zet je per wedstrijd aan met Backup coach.')}
+        ${sec('Elke wedstrijd', 'Geen fruit meer (oudere jeugd)? Zet fruit op Geen. Invalcoach zet je per wedstrijd aan met Backup coach.')}
         ${row(taskByKey('fruit'), kind, 'fruit', 0, 1)}
         ${kind === 'veld' && html`
           ${sec('Thuis')}

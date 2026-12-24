@@ -177,6 +177,11 @@ function installHx() {
 // ---------- schermovergangen (View Transitions, iOS 18+) ----------
 // Oudere toestellen en 'Minder beweging' slaan de overgang over en tonen meteen het nieuwe scherm.
 export const canTransition = () => typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !reduced();
+// na terugvegen (de iPhone deed de overgang al): even geen eigen binnenkom-beweging, zoals de opbouw van het veld
+let quietUntil = 0;
+export const markQuiet = () => { quietUntil = performance.now() + 800; };
+export const isQuiet = () => performance.now() < quietUntil;
+
 export function viewTransition(kind, fn, after) {
   if (!canTransition()) { fn(); return; }
   const root = document.documentElement;

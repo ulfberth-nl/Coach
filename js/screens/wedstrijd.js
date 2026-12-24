@@ -10,9 +10,9 @@ import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfil
 import { compute } from '../compute.js';
 import { PlayTimeSheet, PlayNowSheet, liveData, shortIds } from '../playtime.js';
 import { scheduleRefresh } from '../refresh.js';
-import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo } from '../motion.js';
+import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo, isQuiet } from '../motion.js';
 import { switchPlanMode } from './plan.js';
-import { glassIn } from '../intro.js';
+import { glassIn, walkOn } from '../intro.js';
 import { APP_VERSION } from './team.js';
 import { Rooster } from './gameplan.js';
 import { mutate, undoAction, liveAct, SwapSheet, GroupSwapSheet, BenchSheet, GoalSheet, JoinSheet, KeeperSheet } from './live.js';
@@ -266,11 +266,16 @@ function PrepView({ state, match, team }) {
   const byHand = () => { manual.current = Date.now(); };
   // ander wisselprofiel gekozen: de app rekent zichtbaar door (het nieuwe plan komt uit de rekendraad)
   const kick = () => { if (!(thinkRef.current && thinkRef.current.phase === 'run')) setThink({ k: Date.now(), phase: 'run', shuffle: true }); };
-  // bij het openen: het veld komt wazig binnen en wordt scherp achter een lichtstreep (js/intro.js, keuze B)
+  // bij het openen: één opbouw (js/intro.js): matglas veegt weg achter een lichtrand en de spelers lopen vanaf de
+  // bank op hun plek (B en C samen). Niet na terugvegen: dan deed de iPhone de overgang al.
   useLayoutEffect(() => {
-    if (reduced()) return undefined;
+    if (reduced() || isQuiet()) return undefined;
     const f = document.querySelector('.matchscreen .grow-field .fieldbox > .field');
-    return f ? glassIn(f) : undefined;
+    if (!f) return undefined;
+    const zone = f.closest('.scrubzone');
+    const stopA = glassIn(f);
+    const stopB = zone ? walkOn(zone, { delay: 120, dur: 640, step: 48 }) : () => {};
+    return () => { stopA(); stopB(); };
   }, []);
   // aftrap: het veld en het affiche gaan vloeiend over in het live-scherm, het scorebord valt erin
   const start = () => {

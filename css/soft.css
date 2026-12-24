@@ -273,11 +273,11 @@ html[data-style=soft] .chip[aria-pressed="true"], html[data-style=soft] .chip.on
       'kies een plek' blijven bewegen.
    ===================================================================== */
 html[data-style=soft] {
-  --sfl-V: #D16E6E; --sfl-M: #C7A152; --sfl-A: #558CCF; --sfl-K: #329B4C;
+  --sfl-V: #D46470; --sfl-M: #C9A64C; --sfl-A: #558CCF; --sfl-K: #329B4C; /* v0.47.10: rood en goud verder uit elkaar (validator: ΔE 18, ook bij kleurenblindheid) */
   --pos-V: var(--sfl-V); --pos-M: var(--sfl-M); --pos-A: var(--sfl-A); --pos-K: var(--sfl-K);
   --sf-flat: inset 0 0 0 1px var(--line);
 }
-html[data-theme=dark][data-style=soft] { --sfl-V: #D97B7B; --sfl-M: #CFAA5E; --sfl-A: #6C9BDA; --sfl-K: #3FA85A; }
+html[data-theme=dark][data-style=soft] { --sfl-V: #DB6B80; --sfl-M: #B79C3C; --sfl-A: #6E9DDC; --sfl-K: #3FA85A; }
 
 /* 1. één laag diepte */
 html[data-style=soft] .card .card, html[data-style=soft] .sheet .card { box-shadow: var(--sf-flat); }
@@ -414,3 +414,57 @@ html[data-style=soft] .szn-card .mdate { background: var(--sf); color: var(--ink
 html[data-style=soft] .szn-act { background: var(--sf); color: var(--blue-text); box-shadow: var(--sf-flat); }
 html[data-style=soft] .szn-act:active { box-shadow: var(--sf-in-s); }
 html[data-style=soft] .trow-pl.todo .trow-ic { background: var(--sf); }
+/* v0.47.10: na terugvegen geen opkomst van de kaarten (anders beweegt het scherm na de veeg van de iPhone nog na) */
+html[data-style=soft] .route.novt .screen > * { animation: none; }
+/* v0.47.10: Teamtaken in Zacht: de ring ligt in een holle goot, de chips zijn vlak */
+html[data-style=soft] .tt-tr { stroke: var(--sf-lo); opacity: .55; }
+html[data-style=soft] .tt-chip { background: var(--sf); box-shadow: var(--sf-flat); }
+html[data-style=soft] .tt-chip > i { background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .tt-chip.gap { background: var(--sf); box-shadow: var(--sf-flat), inset 0 0 0 1px var(--orange-tint); }
+
+/* ===== v0.47.10: grafieken in Zacht (Raymond 24 dec: 'meer in die vibe, modern en sexy') =====
+   Eén taal voor alle balken: een holle goot waar de balk in ligt, en de balk zelf als een glanzende pil (licht van
+   boven, iets donkerder onderin, een zachte gloed in zijn eigen kleur eronder). De kleur blijft de linie; tekst en
+   cijfers blijven in de gewone inkt. Lopen eenmalig vol als vloeistof. */
+html[data-style=soft] {
+  --gl-hi: rgba(255,255,255,.55); --gl-top: rgba(255,255,255,.30); --gl-lo: rgba(20,30,50,.10);
+  --gl-glow: .38; --gl-trough: rgba(140,152,175,.10);
+}
+html[data-theme=dark][data-style=soft] { --gl-hi: rgba(255,255,255,.22); --gl-top: rgba(255,255,255,.12); --gl-lo: rgba(0,0,0,.22); --gl-glow: .30; --gl-trough: rgba(0,0,0,.16); }
+@keyframes sfFill { from { clip-path: inset(0 100% 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
+
+/* de glans: over de eigen kleur heen (ook als die inline staat) */
+html[data-style=soft] .pt-p, html[data-style=soft] .posbar span, html[data-style=soft] .pbar > span > i, html[data-style=soft] .pb .pb-s, html[data-style=soft] .ro-s {
+  background-image: linear-gradient(180deg, var(--gl-top) 0%, transparent 52%, var(--gl-lo) 100%) !important; }
+
+/* Speeltijd per speler (vooraf) */
+html[data-style=soft] .pt-track::before { content: ''; position: absolute; inset: -3px -4px; border-radius: 99px; background: var(--gl-trough); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .pt-fill { position: relative; gap: 2px; }
+html[data-style=soft] .pt-p { box-shadow: inset 0 1px 0 var(--gl-hi), 0 3px 8px -3px color-mix(in oklab, var(--pc) calc(var(--gl-glow) * 100%), transparent); }
+html[data-style=soft] .pt-p.lV { --pc: var(--sfl-V); } html[data-style=soft] .pt-p.lM { --pc: var(--sfl-M); } html[data-style=soft] .pt-p.lA { --pc: var(--sfl-A); }
+html[data-style=soft] .pt-p b { text-shadow: 0 1px 1px rgba(0,0,0,.18); }
+html[data-style=soft] .pt-band { border: none; border-radius: 14px; background: linear-gradient(180deg, color-mix(in oklab, var(--sfl-K) 5%, transparent), color-mix(in oklab, var(--sfl-K) 13%, transparent) 50%, color-mix(in oklab, var(--sfl-K) 5%, transparent)); box-shadow: inset 1.5px 0 0 color-mix(in oklab, var(--sfl-K) 45%, transparent), inset -1.5px 0 0 color-mix(in oklab, var(--sfl-K) 45%, transparent); }
+html[data-style=soft] .pt-legend i { box-shadow: inset 0 1px 0 var(--gl-hi); background-image: linear-gradient(180deg, var(--gl-top), transparent 55%, var(--gl-lo)); }
+html[data-style=soft] .pt-legend i.pt-bandkey { border: none; background: color-mix(in oklab, var(--sfl-K) 13%, transparent); box-shadow: inset 1.5px 0 0 color-mix(in oklab, var(--sfl-K) 45%, transparent), inset -1.5px 0 0 color-mix(in oklab, var(--sfl-K) 45%, transparent); }
+html[data-style=soft] .pt-strip { box-shadow: var(--sf-in-s); background: var(--gl-trough); }
+
+/* Speeltijd en posities (na de wedstrijd): pillen met 2 px lucht, in een goot */
+html[data-style=soft] .posbar { gap: 2px; height: 14px; padding: 2px; border-radius: 99px; background: var(--gl-trough); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .posbar span { box-shadow: inset 0 1px 0 var(--gl-hi); animation: sfFill .8s cubic-bezier(.2,.8,.2,1) both; }
+html[data-style=soft] .legend i { border-radius: 99px; width: 14px; box-shadow: inset 0 1px 0 var(--gl-hi); background-image: linear-gradient(180deg, var(--gl-top), transparent 55%, var(--gl-lo)); }
+
+/* Seizoen: gemiddelde speeltijd per speler, en per wedstrijd bij Uitslagen */
+html[data-style=soft] .pbar { height: 14px; padding: 2px; background: var(--gl-trough); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .pbar > span { gap: 2px; border-radius: 99px; box-shadow: 0 2px 6px -2px rgba(20,30,50,.25); animation: sfFill .9s cubic-bezier(.2,.8,.2,1) both; }
+html[data-style=soft] .pbar > span > i { box-shadow: inset 0 1px 0 var(--gl-hi); }
+
+/* Speeltijd tijdens de wedstrijd: gespeeld glanst, wat nog komt is een zachte schaduw van dezelfde kleur */
+html[data-style=soft] .pb .pb-s { box-shadow: inset 0 1px 0 var(--gl-hi), 0 2px 6px -2px color-mix(in oklab, var(--c) 55%, transparent); }
+html[data-style=soft] .pb .pb-f { background: color-mix(in oklab, var(--cl) 75%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 22%, transparent); }
+html[data-style=soft] .pn-rows .pb::before, html[data-style=soft] .pn-one .pb::before { background: var(--gl-trough); }
+html[data-style=soft] .pn-rows .pb-zone, html[data-style=soft] .pn-one .pb-zone { background: linear-gradient(180deg, color-mix(in oklab, var(--pn-zone-ln) 6%, transparent), color-mix(in oklab, var(--pn-zone-ln) 16%, transparent) 50%, color-mix(in oklab, var(--pn-zone-ln) 6%, transparent)); box-shadow: inset 1.5px 0 0 color-mix(in oklab, var(--pn-zone-ln) 45%, transparent), inset -1.5px 0 0 color-mix(in oklab, var(--pn-zone-ln) 45%, transparent); }
+html[data-style=soft] .pb .pb-rest { width: 3px; margin-left: -1.5px; background: var(--sf-lo); box-shadow: 1px 0 0 var(--sf-hi); }
+
+/* Rooster: dezelfde glans, zonder gloed (de blokjes staan dicht op elkaar) */
+html[data-style=soft] .ro-s { box-shadow: inset 0 1px 0 var(--gl-hi); }
+html[data-style=soft] .route.novt .posbar span, html[data-style=soft] .route.novt .pbar > span { animation: none; }
