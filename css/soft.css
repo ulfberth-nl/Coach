@@ -171,12 +171,10 @@ html[data-theme=dark][data-style=soft] {
 html[data-style=soft] .field { background: var(--field); box-shadow: inset 0 0 0 1px var(--fld-edge); }
 /* ingegraveerd: een donkere groef met een lichte rand eronder */
 html[data-style=soft] .field .lines, html[data-style=soft] .field .arc { border-color: var(--fld-line); box-shadow: 1px 1px 0 var(--fld-cut), inset 1px 1px 0 var(--fld-cut); }
-/* v0.47.4: lichte rand altijd aan de binnenkant van de lijn, op alle vier de kanten en in de cirkels gelijk. Eerst
-   lag hij boven en links binnen, onder en rechts buiten: dan leek de bovenste doellijn lichter dan de rest. De
-   cirkels krijgen geen lichte rand op hun open kant (die ligt op de doellijn). */
-html[data-style=soft] .field .lines { box-shadow: inset 0 0 0 1px var(--fld-cut); }
-html[data-style=soft] .field .arc.top { box-shadow: inset 1px 0 0 var(--fld-cut), inset -1px 0 0 var(--fld-cut), inset 0 -1px 0 var(--fld-cut); }
-html[data-style=soft] .field .arc.bottom { box-shadow: inset 1px 0 0 var(--fld-cut), inset -1px 0 0 var(--fld-cut), inset 0 1px 0 var(--fld-cut); }
+/* v0.47.5: de cirkels liggen met hun open kant op de doellijn. Daar geen lichte rand: die viel over de bovenste
+   helft van de doellijn, zodat die in het midden lichter leek. Verder dezelfde gravering (licht van linksboven). */
+html[data-style=soft] .field .arc.top { box-shadow: 1px 1px 0 var(--fld-cut), inset 1px 0 0 var(--fld-cut); }
+html[data-style=soft] .field .arc.bottom { box-shadow: 1px 0 0 var(--fld-cut), inset 1px 1px 0 var(--fld-cut); }
 html[data-style=soft] .field .spot .time { color: var(--fld-tx); }
 html[data-style=soft] .field .spot .note { color: var(--fld-ink); }
 html[data-style=soft] .field .pill:not(.keeper) { box-shadow: 1px 2px 6px var(--fld-lo); }
@@ -374,3 +372,25 @@ html[data-style=soft] .badge[style*="box-shadow"] { box-shadow: none !important;
 html[data-style=soft] .badge[style*="opacity"] { opacity: .62 !important; }
 html[data-style=soft] .duo-side.out { border-width: 1.5px; }
 html[data-style=soft] .duo-side.in { border-width: 1.5px; }
+
+/* v0.47.5: Wedstrijd-scherm. De kaart is bol, de regels erin vlak en hol bij indrukken. */
+html[data-style=soft] .affiche.todo { outline: none; background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .prepcard { background: var(--sf); box-shadow: var(--sf-up); border-radius: 22px; }
+html[data-style=soft] .prc-ic, html[data-style=soft] .prc-sq.ok .prc-ic { background: var(--sf); box-shadow: var(--sf-flat); }
+html[data-style=soft] button.prc-row:active, html[data-style=soft] .prc-main:active { background: none; box-shadow: var(--sf-in-s); }
+html[data-style=soft] .prc-pt { background: var(--sf); box-shadow: var(--sf-flat); color: var(--tx-green-7); }
+html[data-style=soft] .prc-pt.warn { color: var(--tx-orange-6); }
+html[data-style=soft] .prc-pt:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .fn-b { background: var(--sf); box-shadow: var(--sf-up-xs); }
+html[data-style=soft] .fn-b:active { box-shadow: var(--sf-in-s); }
+html[data-style=soft] .wsm-o { background: var(--sf); border-color: transparent; box-shadow: var(--sf-flat); }
+html[data-style=soft] .wsm-o.on { background: var(--sf); box-shadow: inset 0 0 0 2px var(--blue-2-line); }
+html[data-style=soft] .wsm-o:active, html[data-style=soft] .wsh-li:active { box-shadow: var(--sf-in-s); background: none; }
+html[data-style=soft] .wsm-rec, html[data-style=soft] .wsm-o.on .wsm-rec { background: var(--sf); box-shadow: var(--sf-flat); color: var(--muted); }
+html[data-style=soft] .wsh-list { border-color: transparent; box-shadow: var(--sf-flat); }
+html[data-style=soft] .wsh-ic { background: var(--sf); box-shadow: var(--sf-flat); }
+html[data-style=soft] .prc-ic.busy svg, html[data-style=soft] .prc-pt.busy b { animation-iteration-count: infinite !important; }
+/* v0.47.5: het veld stroomt binnen als water (js/pour.js); lijnen en spelers komen pas als het water er ligt */
+html[data-style=soft] .field.pouring .lines, html[data-style=soft] .field.pouring .arc, html[data-style=soft] .field.pouring .spot { opacity: 0; }
+html[data-style=soft] .field.pouring { background: radial-gradient(circle var(--ws, 40px) at var(--wx, 50%) var(--wy, 40%), rgba(255,255,255,var(--wa, 0)), transparent), var(--field); }
+html[data-theme=dark][data-style=soft] .field.pouring { background: radial-gradient(circle var(--ws, 40px) at var(--wx, 50%) var(--wy, 40%), rgba(140,170,230,calc(var(--wa, 0) * .35)), transparent), var(--field); }

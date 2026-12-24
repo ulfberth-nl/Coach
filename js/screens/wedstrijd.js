@@ -12,6 +12,7 @@ import { PlayTimeSheet, PlayNowSheet, liveData, shortIds } from '../playtime.js'
 import { scheduleRefresh } from '../refresh.js';
 import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo } from '../motion.js';
 import { switchPlanMode } from './plan.js';
+import { pour } from '../pour.js';
 import { APP_VERSION } from './team.js';
 import { Rooster } from './gameplan.js';
 import { mutate, undoAction, liveAct, SwapSheet, GroupSwapSheet, BenchSheet, GoalSheet, JoinSheet, KeeperSheet } from './live.js';
@@ -193,7 +194,7 @@ function Affiche({ match, team, onClick, children, todo = false }) {
         <span class="aff-title">${match.opponent ? 'tegen ' + match.opponent : todo ? 'Tegen wie speel je?' : 'Tegenstander?'}</span>
         <span class="aff-sub">${team.demo && html`<span class="demo-tag">Demo</span>`}${dateLabel(match.date)}${match.time ? ' · ' + match.time : ''}${match.field ? ' · ' + match.field : ''}${match.home === false ? ' · uit' : ''}</span>
       </span>
-      <${OppBadge} name=${match.opponent} size=${32} />
+      ${match.opponent ? html`<${OppBadge} name=${match.opponent} size=${32} />` : todo ? html`<i class="aff-dot" aria-hidden="true"></i><span class="aff-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>` : null}
     </button>
     ${children}
   </header>`;
@@ -218,6 +219,8 @@ function PrepView({ state, match, team }) {
   const perMoment = Math.max(1, Math.min(5, team.rules.perMoment || 1));
   const emptyGp = M.isOwn(match, team) && !(match.gameplan && match.gameplan.base);
   const todo = [!setup.present && 'wie er is', team.keeper && !setup.keeper && 'de keeper', !setup.opponent && 'de tegenstander'].filter(Boolean);
+  // kort, voor onder Start: zo zie je vóór de tik wat er nog niet bevestigd is
+  const todoShort = [!setup.present && 'spelers', team.keeper && !setup.keeper && 'keeper', !setup.opponent && 'tegenstander'].filter(Boolean);
   const gp = match.gameplan;
   const gpSt = useMemo(() => (M.isOwn(match, team) && gp && gp.base ? M.gpStats(match, team) : null), [match, team]);
   // klaar voor de aftrap: spelers, keeper en tegenstander bevestigd; bij Zelf plannen ook een vol en eerlijk game plan
@@ -263,23 +266,23 @@ function PrepView({ state, match, team }) {
   const byHand = () => { manual.current = Date.now(); };
   // ander wisselprofiel gekozen: de app rekent zichtbaar door (het nieuwe plan komt uit de rekendraad)
   const kick = () => { if (!(thinkRef.current && thinkRef.current.phase === 'run')) setThink({ k: Date.now(), phase: 'run', shuffle: true }); };
+  // Zacht: bij het openen valt het veld erin als een druppel die klotst en uitstroomt (js/pour.js)
+  useLayoutEffect(() => {
+    if (document.documentElement.dataset.style !== 'soft' || reduced()) return undefined;
+    const f = document.querySelector('.matchscreen .grow-field .fieldbox > .field');
+    return f ? pour(f) : undefined;
+  }, []);
   // aftrap: het veld en het affiche gaan vloeiend over in het live-scherm, het scorebord valt erin
   const start = () => {
     unlockAudio();
     viewTransition('start', () => mutateConcept((m) => M.startClock(m)));
   };
   return html`<main class="matchscreen with-dock">
-    <${Affiche} match=${match} team=${team} todo=${!setup.opponent} onClick=${() => setSheet('opp')}>
-      <button type="button" class="iconbtn" aria-label="Menu" onClick=${() => setSheet('menu')}><${Icon} name="more" size=${22} /></button>
-    </${Affiche}>
-    <div class=${'setuprow' + (think && !M.isOwn(match, team) ? ' pt-open' : '')}>
-      <${SquadBar} match=${match} team=${team} onOpen=${setSheet} />
-      ${!tooFew && (plan || gpSt) && html`<${PlayBtn} match=${match} team=${team} think=${think} st=${gpSt} own=${M.isOwn(match, team)} onOpen=${() => setSheet('speeltijd')} />`}
-    </div>
+    <${Affiche} match=${match} team=${team} todo=${!setup.opponent} onClick=${() => setSheet('opp')} />
+    <${PrepCard} match=${match} team=${team} think=${think} st=${gpSt} tooFew=${tooFew} onSheet=${setSheet} />
     ${tooFew
-      ? html`<div class="card" style="flex:1 1 auto;justify-content:center;text-align:center"><span class="h2">Te weinig spelers</span><span class="sub">Je hebt ${F} veldspelers nodig${team.keeper ? ' plus een keeper' : ''}. Tik op "spelers".</span></div>`
+      ? html`<div class="card" style="flex:1 1 auto;justify-content:center;text-align:center"><span class="h2">Te weinig spelers</span><span class="sub">Je hebt ${F} veldspelers nodig${team.keeper ? ' plus een keeper' : ''}. Tik op <b>Spelers</b>.</span></div>`
       : html`
-        <${ModeSwitch} match=${match} team=${team} swaps=${swaps} perMoment=${perMoment} st=${gpSt} onTour=${() => setTour(1)} onSheet=${setSheet} think=${think} onReplay=${replay} onKick=${kick} />
         <div class="grow-field"><${PlanView} match=${match} team=${team} compact editable=${!M.isOwn(match, team)} thinking=${think && think.shuffle ? think.phase : null}
           onLocked=${M.isOwn(match, team) ? () => toast('Je plant zelf: spelers verplaats je in je game plan.', { label: 'Open', run: () => go('/plan') }) : null}
           onTour=${() => { haptic('select'); setTour(1); }}
@@ -305,7 +308,7 @@ function PrepView({ state, match, team }) {
           }} /></div>`}
     <div class="prepdock">
       <button type="button" class=${'btn primary startbtn' + (ready ? ' ready' : '')} disabled=${tooFew} onClick=${() => (emptyGp ? setSheet('gpleeg') : todo.length ? setSheet('confirm') : start())}>
-        <${Icon} name="play" size=${20} /><span class="sb-t"><b>Start</b><small>${ready ? 'klaar voor de aftrap' : 'tik bij de aftrap'}</small></span>
+        <${Icon} name="play" size=${20} /><span class="sb-t"><b>Start</b><small>${ready ? 'klaar voor de aftrap' : todoShort.length ? 'nog: ' + todoShort.join(', ') : emptyGp ? 'nog: je game plan' : 'tik bij de aftrap'}</small></span>
       </button>
       <a class="dockbtn" href="#/seizoen"><${Icon} name="chart" size=${20} /><span>Seizoen</span></a>
       <a class="dockbtn" href="#/team"><${Icon} name="team" size=${20} /><span>Team</span></a>
@@ -315,7 +318,8 @@ function PrepView({ state, match, team }) {
     ${sheet === 'base' && html`<${BaseSheet} match=${match} team=${team} onClose=${() => setSheet(null)} />`}
     ${sheet === 'speeltijd' && html`<${PlayTimeSheet} match=${match} team=${team} onClose=${() => setSheet(null)} onOpenPlan=${() => { setSheet(null); go('/plan'); }} />`}
     ${sheet === 'opp' && html`<${OpponentSheet} match=${match} upcoming=${upcomingFor(team, state.matches)} onClose=${() => setSheet(null)} />`}
-    ${sheet === 'menu' && html`<${GameMenu} match=${match} team=${team} onClose=${() => setSheet(null)} onSheet=${setSheet} onTour=${() => { haptic('select'); setTour(1); }} />`}
+    ${sheet === 'wissel' && html`<${WisselSheet} match=${match} team=${team} st=${gpSt} onClose=${() => setSheet(null)} onSheet=${setSheet}
+      onReplay=${replay} onKick=${kick} onTour=${() => { haptic('select'); setTour(1); }} />`}
     ${tour > 0 && html`<${ModeTour} match=${match} team=${team} step=${tour} setStep=${setTour} />`}
     ${sheet === 'confirm' && html`<${Confirm} title="Toch starten?" text=${'Nog niet bevestigd: ' + todo.join(', ') + '.'} yes="Start" onYes=${start} onClose=${() => setSheet(null)} />`}
     ${sheet === 'gpleeg' && html`<${Confirm} title="Je game plan is nog leeg" text="Er staan nog geen wissels gepland. Maak eerst je game plan, of kies Autopilot." yes="Toch starten" onYes=${start} onClose=${() => setSheet(null)} />`}
@@ -1274,64 +1278,12 @@ function Avatars({ team, ids, max = 5 }) {
     return html`<i key=${id} style=${`--c:${c};--k:${k}`}>${((p.nick || p.name || '?').trim()[0] || '?').toUpperCase()}</i>`;
   })}${ids.length > max && html`<i class="more" style=${'--k:' + max}>+${ids.length - max}</i>`}</span>`;
 }
-// Spelers aanmelden: één brede, rustige balk. Nog te doen = warm met een zachte glans; klaar = een groene
-// ring die zich vult, een vinkje en in één regel wie er zijn en wie keept.
-function SquadBar({ match, team, onOpen }) {
-  const setup = match.setup || {};
-  const active = team.players.filter((p) => p.active !== false);
-  const field = match.present.filter((id) => id !== match.keeperId);
-  const ok = !!setup.present && (!team.keeper || !!setup.keeper);
-  const keeper = team.keeper && match.keeperId ? M.nickOf(team, match.keeperId) : null;
-  const title = ok ? `${field.length} ${field.length === 1 ? 'speler' : 'spelers'}` : 'Wie zijn er?';
-  const pl = ok && match.ploegen ? ' · ' + ploegenShort(match.ploegen) : '';
-  const sub = ok ? (keeper ? html`<span class="kbadge">K</span>${keeper} keept${pl}` : team.keeper ? 'nog geen keeper' : `${match.present.length} van ${active.length} aangemeld${pl}`)
-    : team.keeper ? 'En wie keept er?' : 'Tik om aan te melden';
-  return html`<button type="button" class=${'sqbar ' + (ok ? 'ok' : 'todo')} onClick=${() => { haptic('select'); onOpen('players'); }}
-    aria-label=${ok ? `Spelers: ${field.length}${keeper ? ', keeper ' + keeper : ''}. Tik om te wijzigen` : 'Spelers aanmelden'}>
-    <span class="sq-ring" aria-hidden="true" style=${'--p:' + (ok ? 100 : 0)}>
-      <svg viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="17" /><circle class="pr" cx="20" cy="20" r="17" pathLength="100" /></svg>
-      <span class="sq-ico" key=${ok ? 'ok' : 'todo'}><${Icon} name=${ok ? 'check' : 'team'} size=${ok ? 17 : 18} /></span>
-    </span>
-    <span class="sq-t" key=${ok ? 't-ok' : 't-todo'}>
-      <span class="sq-lab">Spelers${ok ? '' : html`<i class="sq-dot"></i>`}</span>
-      <b class="num">${title}</b>
-      <small>${sub}</small>
-    </span>
-    <span class="sq-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
-  </button>`;
-}
-
-// ---------- Autopilot of Zelf plannen: één schakelaar, het een of het ander ----------
-// Speeltijd in één oogopslag: per speler een staafje (lang = veel minuten), van meest naar minst, in de kleur van
-// zijn vaste rol (zonder vaste rol: leisteen). Tijdens het doorrekenen dansen de staafjes even.
-const NO_ROLE = '#9AA5BA';
-function PlayBars({ team, secs, thinking }) {
-  const byId = Object.fromEntries(team.players.map((p) => [p.id, p]));
-  const ids = Object.keys(secs).sort((a, b) => secs[b] - secs[a]);
-  const max = Math.max(1, ...ids.map((id) => secs[id]));
-  return html`<span class=${'ptv' + (thinking ? ' wob' : '')} aria-hidden="true">${ids.map((id, k) => {
-    const p = byId[id] || {};
-    const c = p.main && p.main !== 'K' && POS_COLORS[p.main] ? POS_COLORS[p.main] : NO_ROLE;
-    return html`<i key=${id} style=${`--h:${Math.max(0.18, secs[id] / max).toFixed(3)};--c:${c};--k:${k}`}></i>`;
-  })}</span>`;
-}
-
-// Speeltijd naast de spelers: staafjes per speler en het bereik in minuten. Rekent Autopilot door, dan veert de knop
-// open (±75% van de rij) en verschuiven drie pillen (aanval, midden, verdediging) tot ze op het aandeel van de
-// kracht per linie in dit plan landen; daarna veert alles terug.
-const LINE_PILLS = [['V', 'aanval'], ['M', 'midden'], ['A', 'verdediging']];
-const PROF_SHORT = { gelijk: 'Even lang', balans: 'In balans', rustig: 'Rustig', sterk: 'Sterkste ploeg', eigen: 'Eigen regels' };
-function strengthShares(match, team) {
-  const cards = M.timeline(match, team).cards;
-  const END = M.matchEnd(team);
-  const kr = Object.fromEntries(team.players.map((p) => [p.id, (p.kracht == null ? 50 : p.kracht) + 12.5]));
-  const sum = { V: 0, M: 0, A: 0 };
-  cards.forEach((c, i) => { const t1 = i + 1 < cards.length ? cards[i + 1].t : END; for (const id in c.pos) if (sum[c.pos[id]] != null) sum[c.pos[id]] += (kr[id] || 50) * Math.max(0, t1 - c.t); });
-  const tot = sum.V + sum.M + sum.A || 1;
-  const v = Math.round((sum.V / tot) * 100), mm = Math.round((sum.M / tot) * 100);
-  return { V: v, M: mm, A: 100 - v - mm };
-}
-// stopwatch: boog = gemiddelde speeltijd als deel van de wedstrijd; een wijzer loopt rustig rond
+// ---------- voorbereiden: één kaart met Spelers en Wisselen ----------
+// Raymond (24 dec): rust en overzicht. Twee regels in één kaart: wie er is, en hoe je wisselt met de speeltijd als
+// uitkomst rechts in die regel. Moet er nog iets, dan alleen een oranje bolletje op die regel.
+const CHIP = { gelijk: 'Even lang', balans: 'In balans', rustig: 'Rustig', sterk: 'Sterkste ploeg', eigen: 'Eigen regels' };
+const NO_ROLE = '#9AA5BA'; // spelers zonder vaste rol: leisteen
+// stopwatch: boog = gemiddelde speeltijd als deel van de wedstrijd
 function Watch({ frac, warn }) {
   const C = 2 * Math.PI * 11.5;
   return html`<span class=${'ptw' + (warn ? ' warn' : '')} aria-hidden="true"><svg viewBox="0 0 34 34">
@@ -1343,197 +1295,147 @@ function Watch({ frac, warn }) {
     <circle class="ptw-c" cx="17" cy="19" r="1.8" />
   </svg></span>`;
 }
-function PlayBtn({ match, team, think, st, own, onOpen }) {
+// status van het game plan (Zelf plannen): leeg, nog niet alle blokken vol, buiten de marge, of klaar
+function gpStateOf(match, team, st) {
+  const full = st ? st.blocks.filter((b) => b.ok).length : 0;
+  const marge = (M.effRules(match, team).marge || 5) * 60;
+  return !st ? { ok: false, short: 'leeg', say: 'plan is nog leeg' }
+    : full < st.blocks.length ? { ok: false, short: `${full}/${st.blocks.length}`, say: `${full} van ${st.blocks.length} blokken vol` }
+    : st.max - st.min > marge + 30 ? { ok: false, short: '!', say: 'speeltijd buiten de marge' }
+    : { ok: true, short: '', say: 'plan klaar' };
+}
+function playRange(match, team, st, own) {
   const plan = match.plan;
-  const open = !own && !!think;
-  const secs = own ? (st ? Object.fromEntries(Object.keys(st.kids).map((id) => [id, st.kids[id].sec])) : null)
-    : plan && plan.finalPlayed ? Object.fromEntries(match.present.filter((id) => id !== match.keeperId && id in plan.finalPlayed).map((id) => [id, plan.finalPlayed[id]])) : null;
-  const vals = secs ? Object.values(secs) : [];
-  const lo = vals.length ? M.mins(Math.min(...vals)) : null, hi = vals.length ? M.mins(Math.max(...vals)) : null;
-  const range = lo == null ? '—' : lo === hi ? `${lo}′` : `${lo}–${hi}′`;
-  const real = useMemo(() => (open ? strengthShares(match, team) : null), [open, plan]);
-  const [shares, setShares] = useState(null);
-  // tijdens het rekenen: de pillen verspringen met een veer; daarna landen ze op het echte aandeel
-  useEffect(() => {
-    if (!open) { setShares(null); return undefined; }
-    if (think.phase !== 'run') { setShares(real); return undefined; }
-    const rnd = () => { const a = 18 + Math.random() * 40, b = 12 + Math.random() * 30, c = 18 + Math.random() * 40, t = a + b + c; const v = Math.round((a / t) * 100), m = Math.round((b / t) * 100); return { V: v, M: m, A: 100 - v - m }; };
-    setShares(rnd());
-    const iv = setInterval(() => setShares(rnd()), 280);
-    return () => clearInterval(iv);
-  }, [open, think && think.phase, think && think.k]);
-  const sh = shares || { V: 34, M: 33, A: 33 };
-  // de instelling: het wisselprofiel (Autopilot) of de speelstijl (Zelf plannen); kort als de knop smal is
+  const secs = own ? (st ? Object.values(st.kids).map((k) => k.sec) : [])
+    : plan && plan.finalPlayed ? match.present.filter((id) => id !== match.keeperId && id in plan.finalPlayed).map((id) => plan.finalPlayed[id]) : [];
+  if (!secs.length) return null;
+  const lo = M.mins(Math.min(...secs)), hi = M.mins(Math.max(...secs));
+  const avg = secs.reduce((x, y) => x + y, 0) / secs.length;
+  return {
+    text: lo === hi ? `${lo}′` : `${lo}–${hi}′`, lo, hi,
+    frac: Math.min(1, avg / Math.max(1, M.matchEnd(team))),
+    warn: secs.length > 1 && Math.max(...secs) - Math.min(...secs) > (M.effRules(match, team).marge || 5) * 60 + 30,
+  };
+}
+function PrepCard({ match, team, think, st, tooFew, onSheet }) {
+  const setup = match.setup || {};
+  const active = team.players.filter((p) => p.active !== false);
+  const field = match.present.filter((id) => id !== match.keeperId);
+  const sqOk = !!setup.present && (!team.keeper || !!setup.keeper);
+  const keeper = team.keeper && match.keeperId ? M.nickOf(team, match.keeperId) : null;
+  const pl = match.ploegen ? ' · ' + ploegenShort(match.ploegen) : '';
+  const sqMain = sqOk ? `${field.length} ${field.length === 1 ? 'speler' : 'spelers'}${keeper ? ' · ' + keeper + ' keept' : ''}${pl}` : 'Wie zijn er?';
+  const sqSub = sqOk ? (team.keeper && !keeper ? 'nog geen keeper' : null) : team.keeper ? 'En wie keept er?' : `${match.present.length} van ${active.length} aangemeld`;
+  const own = M.isOwn(match, team);
   const pk = profileOf(team.rules);
-  const prof = own ? (M.planStyle(match, team) === 'sterk' ? ['Sterkste opstelling', 'Sterkst'] : ['Gebalanceerd', 'Gebalanceerd'])
-    : [PROFILES[pk] ? PROFILES[pk].label : 'Eigen instellingen', PROF_SHORT[pk] || 'Eigen regels'];
-  // in rust: een stopwatch met de gemiddelde speeltijd als boog (groen = binnen de marge, oranje = erbuiten)
-  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
-  const frac = vals.length ? Math.min(1, avg / Math.max(1, M.matchEnd(team))) : 0;
-  const warn = vals.length > 1 && Math.max(...vals) - Math.min(...vals) > (M.effRules(match, team).marge || 5) * 60 + 30;
-  return html`<button type="button" class=${'ptbtn' + (own ? ' own' : '') + (open ? ' open ' + think.phase : '')} onClick=${() => { haptic('select'); onOpen(); }}
-    aria-label=${(secs ? `Speeltijd per speler: ${range.replace('′', '')} minuten` : 'Speeltijd per speler') + (warn ? ', buiten de marge' : '') + '. Tik voor de speeltijd per speler'}>
-    <span class="ptb-sum">
-      <${Watch} frac=${frac} warn=${warn} />
-      <span class="ptb-txt"><small>Speeltijd</small><b class="num">${range}</b></span>
-    </span>
-    ${open && html`<span class="ptb-lines" aria-hidden="true">
-      <span class="ptb-t">${think.phase === 'run' ? html`<span class="ai-grad">✦ ${prof[0]} · doorrekenen…</span>` : `Kracht per linie · ${prof[0]}`}</span>
-      <span class="ptb-ps">${LINE_PILLS.map(([l, w]) => html`<span key=${l} class="ptb-c" style=${'flex-grow:' + Math.max(8, sh[l])}><small>${w}</small><span class=${'ptb-p l' + l}><b class="num">${sh[l]}%</b></span></span>`)}</span>
-    </span>`}
-  </button>`;
+  const gs = own ? gpStateOf(match, team, st) : null;
+  const run = !own && think && think.phase === 'run';
+  const wMain = own ? 'Zelf plannen' + (gs.ok ? '' : ' · ' + gs.say) : 'Autopilot · ' + (run ? 'rekent…' : (CHIP[pk] || 'Eigen regels'));
+  const pr = !tooFew ? playRange(match, team, st, own) : null;
+  return html`<section class="prepcard" aria-label="Voorbereiden">
+    <button type="button" class=${'prc-row prc-sq' + (sqOk ? ' ok' : ' todo')} onClick=${() => { haptic('select'); onSheet('players'); }}
+      aria-label=${sqOk ? `Spelers: ${sqMain}. Tik om te wijzigen` : 'Spelers aanmelden: wie zijn er en wie keept er'}>
+      <span class="prc-ic" aria-hidden="true"><${Icon} name=${sqOk ? 'check' : 'team'} size=${sqOk ? 16 : 18} /></span>
+      <span class="prc-t"><small>Spelers</small><b class="num">${sqMain}</b>${sqSub && html`<small class="prc-s">${sqSub}</small>`}</span>
+      ${(!sqOk || (team.keeper && !keeper)) && html`<i class="prc-dot" aria-hidden="true"></i>`}
+      <span class="prc-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span>
+    </button>
+    ${!tooFew && html`<div class="prc-row prc-wi">
+      <button type="button" class="prc-main" onClick=${() => { haptic('select'); onSheet('wissel'); }}
+        aria-label=${'Wisselen: ' + wMain + '. Tik om Autopilot of Zelf plannen en het profiel te kiezen'}>
+        <span class=${'prc-ic' + (own ? '' : ' ai') + (run ? ' busy' : '')} aria-hidden="true"><${Icon} name=${own ? 'edit' : 'spark'} size=${own ? 15 : 17} /></span>
+        <span class="prc-t"><small>Wisselen</small><b key=${own ? 'z' : 'a' + pk}>${wMain}</b></span>
+        ${own && !gs.ok && html`<i class="prc-dot" aria-hidden="true"></i>`}
+      </button>
+      ${pr && html`<button type="button" class=${'prc-pt' + (pr.warn ? ' warn' : '') + (run ? ' busy' : '')} onClick=${() => { haptic('select'); onSheet('speeltijd'); }}
+        aria-label=${`Speeltijd per speler: ${pr.lo === pr.hi ? pr.lo : pr.lo + ' tot ' + pr.hi} minuten${pr.warn ? ', buiten de marge' : ''}. Tik voor de speeltijd per speler`}>
+        <${Watch} frac=${pr.frac} warn=${pr.warn} /><b class="num" key=${pr.text}>${pr.text}</b>
+      </button>`}
+    </div>`}
+  </section>`;
 }
 
-function ModeSwitch({ match, team, swaps, perMoment, st, onTour, onSheet, think = null, onReplay = null, onKick = null }) {
+// ---------- Wisselen: Autopilot of Zelf plannen, het profiel en alles over het plan ----------
+// Wat eerst in het menu (⋯) stond, gaat allemaal over wisselen en staat nu hier: schema, basisopstelling,
+// opnieuw laten voorstellen en de uitleg.
+function WisselSheet({ match, team, st, onClose, onSheet, onReplay, onKick, onTour }) {
   const own = M.isOwn(match, team);
-  const [pend, setPend] = useState(null);
-  const [ask, setAsk] = useState(null);
-  const z = pend ? pend === 'z' : own;
-  const plan = match.plan;
+  const [cmp, setCmp] = useState(false);
+  const zRef = useRef(null);
   const gp = match.gameplan;
   const stash = !!(gp && gp.base) || !!(match.ownStash && ((match.ownStash.pins || []).length || match.ownStash.periodLineups));
-  const bases = (team.bases || []).filter((b) => M.baseFits(team, b));
-  const done = () => { setAsk(null); setPend(null); };
-  // één tik op Zelf plannen = naar je game plan (stap 1, Opzet). Eerst glijdt het blokje helemaal naar Zelf plannen,
-  // dan groeit het uit tot het game plan (container transform), zodat je ziet waar je heen gaat.
-  const enter = (wait) => setTimeout(() => zoomTo(document.querySelector('.msw-th'), '/plan'), reduced() ? 0 : wait);
-  const goZelf = (wait = 400) => {
-    done();
+  const gs = own ? gpStateOf(match, team, st) : null;
+  // naar je game plan: het knopje groeit uit tot het scherm (container transform)
+  const enter = () => zoomTo(zRef.current, '/plan');
+  const goZelf = () => {
     switchPlanMode('eigen', true);
     if (stash) toast('Zelf plannen staat aan · je game plan is terug.', { label: 'Ongedaan', run: () => switchPlanMode('app', true) });
-    enter(wait);
+    enter();
   };
-  const toZelf = (fromDrag = false) => {
-    // staat Zelf plannen al aan: dan is een tik 'naar mijn game plan'
-    if (own) { haptic('select'); enter(60); return; }
+  const pickZelf = () => {
     haptic('select');
-    setPend('z');
-    if (!devicePrefs().seenZelf) { setAsk('compare'); return; }
-    goZelf(fromDrag ? 160 : 400);
+    if (own) { enter(); return; }
+    if (!devicePrefs().seenZelf) { setCmp(true); return; }
+    goZelf();
   };
-  const toAuto = () => {
+  const pickAuto = () => {
     haptic('select');
-    if (onReplay) onReplay();
-    if (!own) return;
+    if (!own) { onClose(); if (onReplay) onReplay(); return; }
     switchPlanMode('app', true);
     toast('Autopilot staat aan · je game plan blijft bewaard.', { label: 'Ongedaan', run: () => switchPlanMode('eigen', true) });
   };
   const seen = () => setDevicePref('seenZelf', true);
-  const takeOver = () => {
-    done();
-    const res = mutate((m, t) => M.gpFromPlan(m, t));
-    if (res) { haptic('success'); toast(res.fill ? `✦ Voorzet in ${res.n} blokken per ${M.periodWord(team)} staat klaar.` : `✦ Het plan van Autopilot staat klaar als game plan.`); go('/plan'); }
-  };
-  const empty = () => { done(); switchPlanMode('eigen', true); go('/plan'); };
-  const withBase = (b) => {
-    done();
-    switchPlanMode('eigen', true);
-    // basis als startblok; de rest krijgt een voorzet van de app die je daarna zelf aanpast
-    mutateConcept((m, d) => { const t = d.teams.find((x) => x.id === m.teamId); M.applyBase(m, t, b); M.gpFill(m, t); m.setup = { ...(m.setup || {}), base: true }; });
-    toast(`✦ ${b.name} staat als start; de rest is een voorzet`);
-    go('/plan');
-  };
-  // het blokje kun je ook slepen: voorbij het midden loslaten = de andere kant
-  const swRef = useRef(null);
-  const live = useRef({});
-  live.current = { z, toZelf, toAuto };
-  useEffect(() => {
-    const el = swRef.current;
-    if (!el) return undefined;
-    let st = null;
-    let eat = false;
-    const down = (e) => { if (e.button > 0) return; st = { x: e.clientX, from: live.current.z ? 1 : 0, w: Math.max(40, el.clientWidth / 2 - 4), moved: false }; };
-    const move = (e) => {
-      if (!st) return;
-      const dx = e.clientX - st.x;
-      if (!st.moved) { if (Math.abs(dx) < 6) return; st.moved = true; el.classList.add('drag'); try { el.setPointerCapture(e.pointerId); } catch (x) { /* oud toestel */ } }
-      const p = Math.max(0, Math.min(1, st.from + dx / st.w));
-      el.style.setProperty('--p', p);
-      el.classList.toggle('past', p > 0.5);
-    };
-    const up = () => {
-      if (!st) return;
-      const was = st; st = null;
-      if (!was.moved) return;
-      const p = parseFloat(el.style.getPropertyValue('--p'));
-      el.classList.remove('drag', 'past');
-      el.style.removeProperty('--p');
-      eat = true; setTimeout(() => { eat = false; }, 350);
-      const to = p > 0.5 ? 1 : 0;
-      if (to === was.from) { haptic('tap'); return; }
-      if (to) live.current.toZelf(true); else live.current.toAuto();
-    };
-    const cancel = () => { if (!st) return; st = null; el.classList.remove('drag', 'past'); el.style.removeProperty('--p'); };
-    const click = (e) => { if (eat) { e.stopPropagation(); e.preventDefault(); eat = false; } };
-    el.addEventListener('pointerdown', down);
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', cancel);
-    el.addEventListener('click', click, true);
-    return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); el.removeEventListener('click', click, true); };
-  }, []);
-  const range = plan && plan.fair ? (M.mins(plan.fair.minPlayed) === M.mins(plan.fair.maxPlayed) ? `${M.mins(plan.fair.minPlayed)}` : `${M.mins(plan.fair.minPlayed)}–${M.mins(plan.fair.maxPlayed)}`) : '';
-  const full = st ? st.blocks.filter((b) => b.ok).length : 0;
-  // status van het game plan in de knop zelf: leeg, nog niet alle blokken vol, buiten de marge, of klaar
-  const marge = (M.effRules(match, team).marge || 5) * 60;
-  const gpState = !st ? { ok: false, short: 'leeg', say: 'plan is nog leeg', key: 'e' }
-    : full < st.blocks.length ? { ok: false, short: `${full}/${st.blocks.length}`, say: `${full} van ${st.blocks.length} blokken vol`, key: 'f' + full }
-    : st.max - st.min > marge + 30 ? { ok: false, short: '!', say: 'speeltijd buiten de marge', key: 'm' }
-    : { ok: true, key: 'ok' };
-  return html`<section class="modesw">
-    <div class="msw-row">
-      <div class=${'msw' + (z ? ' z' : '') + (!z && think ? ' ' + (think.phase === 'run' ? 'thinking' : 'done') : '')} role="radiogroup" aria-label="Hoe wissel je?" ref=${swRef} aria-busy=${!z && think && think.phase === 'run' ? 'true' : 'false'}>
-        <span class="msw-tag" aria-hidden="true">✦ aanbevolen</span>
-        <span class="msw-th" aria-hidden="true"><span class="ai-sparks"><i></i><i></i><i></i><i></i></span>${!z && think && html`<span class="msw-fill" key=${'f' + think.k}></span>`}</span>
-        <button type="button" role="radio" aria-checked=${z ? 'false' : 'true'} class="msw-a" onClick=${toAuto}><${Icon} name="spark" size=${16} />Autopilot</button>
-        <button type="button" role="radio" aria-checked=${z ? 'true' : 'false'} class="msw-b" onClick=${() => toZelf(false)}
-          aria-label=${'Zelf plannen' + (own ? (gpState.ok ? ', plan klaar' : ', ' + gpState.say) + '. Tik om je game plan te openen' : '')}>
-          <${Icon} name="edit" size=${15} />Zelf plannen${own && html`<span class=${'msw-st ' + (gpState.ok ? 'ok' : 'todo')} key=${gpState.key} aria-hidden="true">${gpState.ok ? html`<${Icon} name="check" size=${11} />` : gpState.short}</span>`}
-        </button>
-      </div>
-      <${ProfileChip} match=${match} team=${team} ai=${!z} onKick=${onKick} />
+  const item = (icon, title, sub, onClick, danger = false) => html`<button type="button" class=${'wsh-li' + (danger ? ' danger' : '')} onClick=${onClick}>
+    <span class="wsh-ic" aria-hidden="true"><${Icon} name=${icon} size=${17} /></span>
+    <span class="wsh-t"><b>${title}</b>${sub && html`<small>${sub}</small>`}</span>
+    <span class="wsh-go" aria-hidden="true"><${Icon} name="chev" size=${15} /></span></button>`;
+  if (cmp) return html`<${Sheet} onClose=${() => { seen(); onClose(); }} label="Zelf plannen of Autopilot">
+    <span class="h2" style="font-size:22px">Zelf plannen?</span>
+    <span class="sub">Zo verschillen de twee manieren. Je kunt altijd terug.</span>
+    <div class="cmp">
+      <div class="cmp-h"><span></span><b class="ai-grad">✦ Autopilot</b><b>Zelf plannen</b></div>
+      ${[
+        ['Wie plant', 'De app, uit je profiel en wie er is', 'Jij, blok voor blok; de app kan een voorzet doen'],
+        ['Wisselen', 'Meestal 1 tegelijk, ongeveer elke 3 min', 'Vaste momenten, vaak de hele bank tegelijk'],
+        ['Tijdens de wedstrijd', 'Rekent mee na een eigen wissel, blessure of goal', 'Volgt je bord precies; ingrijpen doe je live'],
+        ['Werk vooraf', 'Geen', '2 tot 10 minuten'],
+        ['Eerlijk', 'Altijd binnen je regels', 'Ligt bij jou; Controle helpt'],
+      ].map(([a, b, c]) => html`<div class="cmp-r" key=${a}><span>${a}</span><span>${b}</span><span>${c}</span></div>`)}
     </div>
-    ${ask === 'compare' && html`<${Sheet} onClose=${() => { seen(); done(); }} label="Zelf plannen of Autopilot">
-      <span class="h2" style="font-size:22px">Zelf plannen?</span>
-      <span class="sub">Zo verschillen de twee manieren. Je kunt altijd terug.</span>
-      <div class="cmp">
-        <div class="cmp-h"><span></span><b class="ai-grad">✦ Autopilot</b><b>Zelf plannen</b></div>
-        ${[
-          ['Wie plant', 'De app, uit je profiel en wie er is', 'Jij, blok voor blok; de app kan een voorzet doen'],
-          ['Wisselen', 'Meestal 1 tegelijk, ongeveer elke 3 min', 'Vaste momenten, vaak de hele bank tegelijk'],
-          ['Tijdens de wedstrijd', 'Rekent mee na een eigen wissel, blessure of goal', 'Volgt je bord precies; ingrijpen doe je live'],
-          ['Werk vooraf', 'Geen', '2 tot 10 minuten'],
-          ['Eerlijk', 'Altijd binnen je regels', 'Ligt bij jou; Controle helpt'],
-        ].map(([a, b, c]) => html`<div class="cmp-r" key=${a}><span>${a}</span><span>${b}</span><span>${c}</span></div>`)}
-      </div>
-      <button type="button" class="btn primary block" onClick=${() => { seen(); goZelf(); }}>Ga verder met Zelf plannen</button>
-      <button type="button" class="btn plain block" onClick=${() => { seen(); done(); }}>Toch Autopilot</button>
-    </${Sheet}>`}
-    ${ask === 'start' && html`<${Sheet} onClose=${done} label="Hoe begin je je plan">
-      <span class="h2" style="font-size:22px">Hoe begin je?</span>
-      <span class="sub">Daarna bepaal je zelf per blok wie waar speelt.</span>
-      <button type="button" class="startopt ai" onClick=${takeOver}><span class="pc-ico ai"><${Icon} name="spark" size=${16} /></span><span class="col" style="gap:2px"><b>Neem Autopilot over</b><span class="small">Het plan van nu, in blokken. Daarna pas je aan.</span></span><${Icon} name="chev" size=${16} /></button>
-      ${bases.slice(0, 3).map((b) => html`<button type="button" key=${b.id} class="startopt" onClick=${() => withBase(b)}><span class="pc-ico"><${Icon} name="team" size=${16} /></span><span class="col" style="gap:2px"><b>Met basis ${b.name}</b><span class="small">${M.formationText(b.lines)} als start, de app doet een voorzet voor de rest.</span></span><${Icon} name="chev" size=${16} /></button>`)}
-      <button type="button" class="startopt" onClick=${empty}><span class="pc-ico"><${Icon} name="edit" size=${16} /></span><span class="col" style="gap:2px"><b>Begin leeg</b><span class="small">Jij zet de startopstelling en de blokken.</span></span><${Icon} name="chev" size=${16} /></button>
-    </${Sheet}>`}
-  </section>`;
+    <button type="button" class="btn primary block" ref=${zRef} onClick=${() => { seen(); goZelf(); }}>Ga verder met Zelf plannen</button>
+    <button type="button" class="btn plain block" onClick=${() => { seen(); setCmp(false); }}>Toch Autopilot</button>
+  </${Sheet}>`;
+  return html`<${Sheet} onClose=${onClose} label="Wisselen">
+    <span class="h2" style="font-size:22px">Wisselen</span>
+    <span class="sub">Kies hoe je wisselt. De speeltijd per kind volgt daaruit.</span>
+    <div class="wsm" role="radiogroup" aria-label="Hoe wissel je?">
+      <button type="button" role="radio" aria-checked=${own ? 'false' : 'true'} class=${'wsm-o' + (own ? '' : ' on')} onClick=${pickAuto}>
+        <span class="pc-ico ai" aria-hidden="true"><${Icon} name="spark" size=${16} /></span>
+        <span class="wsm-t"><b>Autopilot<i class="wsm-rec">aanbevolen</i></b><span class="small">De app plant uit je profiel en wie er is, en rekent tijdens de wedstrijd mee.</span></span>
+        <span class="prof-radio" aria-hidden="true"></span>
+      </button>
+      <button type="button" role="radio" aria-checked=${own ? 'true' : 'false'} class=${'wsm-o' + (own ? ' on' : '')} ref=${cmp ? null : zRef} onClick=${pickZelf}
+        aria-label=${'Zelf plannen' + (own ? ', ' + gs.say + '. Tik om je game plan te openen' : '')}>
+        <span class="pc-ico" aria-hidden="true"><${Icon} name="edit" size=${15} /></span>
+        <span class="wsm-t"><b>Zelf plannen${own && html`<i class=${'wsm-st ' + (gs.ok ? 'ok' : 'todo')}>${gs.ok ? 'klaar' : gs.short}</i>`}</b><span class="small">${own ? 'Tik om je game plan te openen.' : 'Jij zet per blok wie waar speelt; de app rekent en geeft tips.'}</span></span>
+        <span class="prof-radio" aria-hidden="true"></span>
+      </button>
+    </div>
+    ${!own && html`<span class="label wsh-lab">Profiel</span>
+      <${ProfileList} match=${match} team=${team} onKick=${onKick} onClose=${onClose} />`}
+    <div class="wsh-list">
+      ${item('chart', own ? 'Game plan' : 'Wisselschema', own ? 'Je liniebord: wie speelt waar, per blok' : 'Alle wissels en het rooster per speler', () => go('/plan'))}
+      ${!own && item('team', 'Basisopstelling', (team.bases || []).length ? 'Begin met een bewaarde opstelling, of bewaar deze' : 'Bewaar deze opstelling om later met één tik te kiezen', () => onSheet('base'))}
+      ${item('info', 'Uitleg', 'Autopilot en Zelf plannen naast elkaar', () => { onClose(); onTour(); })}
+      ${!own && item('reset', 'Opstelling opnieuw laten voorstellen', 'Je eigen sleepwerk vervalt', () => { reproposeLines(); onClose(); }, true)}
+    </div>
+  </${Sheet}>`;
 }
 
-// ---------- wisselprofiel op het wedstrijdscherm ----------
+// ---------- wisselprofiel ----------
 // Dezelfde instelling als op de Team-pagina: wissel je hier, dan staat het daar ook zo (en andersom).
 // Een nieuwe wedstrijd begint weer met de standaard die op de Team-pagina vastgezet is.
-const CHIP = { gelijk: 'Even lang', balans: 'In balans', rustig: 'Rustig', sterk: 'Sterkste ploeg', eigen: 'Eigen regels' };
-function ProfileChip({ match, team, ai, onKick }) {
-  const [open, setOpen] = useState(false);
-  const pk = profileOf(team.rules);
-  const name = PROFILES[pk] ? PROFILES[pk].label : 'Eigen regels';
-  return html`<button type="button" class=${'profchip' + (ai ? ' ai' : '')} aria-haspopup="dialog" aria-label=${'Wisselprofiel: ' + name + '. Tik om te kiezen'}
-      onClick=${() => { haptic('select'); setOpen(true); }}>
-      <small>Profiel</small><b key=${pk}>${CHIP[pk] || 'Eigen regels'}</b><span class="profchip-ch" aria-hidden="true"><${Icon} name="chev" size=${14} /></span>
-    </button>
-    ${open && html`<${ProfileSheet} match=${match} team=${team} onKick=${onKick} onClose=${() => setOpen(false)} />`}`;
-}
-function ProfileSheet({ match, team, onKick, onClose }) {
+function ProfileList({ match, team, onKick, onClose }) {
   const pk = profileOf(team.rules);
   const def = team.defaultProfile && PROFILES[team.defaultProfile] ? team.defaultProfile : null;
   const pick = (k) => {
@@ -1557,10 +1459,7 @@ function ProfileSheet({ match, team, onKick, onClose }) {
       scheduleRefresh({ force: true });
     } });
   };
-  return html`<${Sheet} onClose=${onClose} label="Wisselprofiel">
-    <span class="h2" style="font-size:22px">Wisselprofiel</span>
-    <span class="sub">Hoe Autopilot wisselt. Kies je een ander profiel, dan rekent de app direct opnieuw.</span>
-    <div class="pfs" role="radiogroup" aria-label="Wisselprofiel">
+  return html`<div class="pfs" role="radiogroup" aria-label="Wisselprofiel">
       ${PROFILE_ORDER.map((k) => {
         const P = PROFILES[k];
         const tr = cachedTune(team, k, match.present, match.keeperId);
@@ -1576,8 +1475,7 @@ function ProfileSheet({ match, team, onKick, onClose }) {
     </div>
     ${pk === 'eigen' && html`<span class="small">Nu gelden je eigen regels van de Team-pagina.</span>`}
     ${def && def !== pk && html`<span class="small">Een nieuwe wedstrijd begint weer met ${PROFILES[def].label} (je standaard).</span>`}
-    <a class="btn plain block" href="#/team/wisselen" onClick=${(e) => { e.preventDefault(); onClose(); location.hash = '#/team/wisselen'; }}>Uitleg en standaard bij Team → Wisselen</a>
-  </${Sheet}>`;
+    <a class="link wsh-more" href="#/team/wisselen" onClick=${(e) => { e.preventDefault(); onClose(); location.hash = '#/team/wisselen'; }}>Uitleg en standaard bij Team › Wisselen</a>`;
 }
 
 // ---------- spelers en keeper in één stap ----------

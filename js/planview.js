@@ -862,7 +862,19 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
     return () => { if (netCtl.current === ctl) netCtl.current = null; ctl.stop(); setTimeout(ctl.clear, 500); };
   }, [eq === 'run']);
   return html`<div class=${'planview col' + (compact ? ' compact' : '') + (eq === 'run' ? ' eqrun' : eq === 'done' ? ' eqdone' : '')} style="gap:8px">
-    <div class="tl" ref=${track} aria-label="Tijdlijn">
+    ${compact ? html`<div class="fnav" role="group" aria-label="Wissels doorbladeren">
+      <button type="button" class="fn-b prev" aria-label="Moment ervoor" disabled=${i === 0 || peek} onClick=${() => setF(Math.round(getF()) - 1, true)}><${Icon} name="chev" size=${18} /></button>
+      <span class="fn-t" aria-live="polite">
+        <span class="fn-1">${onLocked ? html`<span class="fc-lock" title="Game plan: alleen bekijken"><${Icon} name="lock" size=${13} /></span>` : null}${c.pinned && !c.past
+          ? canUnpin
+            ? html`<button type="button" class=${'fn-pin' + (unpinning === c.t ? ' out' : '')} aria-label=${'Speldje bij wissel ' + swapNo[i] + ' weghalen'} onClick=${() => unpinTap(c.t, swapNo[i])}><${Icon} name="pin" size=${12} /></button>`
+            : html`<span class="fn-pin" aria-label="Vastgezet"><${Icon} name="pin" size=${12} /></span>`
+          : null}<b>${title}</b>${i === 0 ? html` · ${n} ${n === 1 ? 'wissel' : 'wissels'}` : ' · ' + label(c.t)}</span>
+        ${i > 0 && c.kind === 'swap' && html`<small class="fn-2">${pgC >= 0 ? html`<b>${ploegName(pgC)}</b> erin` : multi ? html`<b>${c.ins.map(nick).join(', ')}</b> erin` : html`<b>${nick(c.in)}</b> erin voor ${nick(c.out)}`}</small>`}
+        ${i > 0 && c.kind === 'lineup' && html`<small class="fn-2">nieuwe opstelling</small>`}
+      </span>
+      <button type="button" class="fn-b next" aria-label="Moment erna" disabled=${i === cards.length - 1 || peek} onClick=${() => setF(Math.round(getF()) + 1, true)}><${Icon} name="chev" size=${18} /></button>
+    </div>` : html`<div class="tl" ref=${track} aria-label="Tijdlijn">
       <span class="tl-line"></span>
       ${cards.map((cc, k) => (k > 0 && cc.kind === 'lineup' ? html`<span class="tl-break" style=${`left:${dotPct(k - 0.5)}%`}><b>${team.periods === 2 ? 'rust' : 'pauze'}</b></span>` : null))}
       ${cards.map((cc, k) => html`<span class=${'tl-dot' + (k < i ? ' past' : k === i ? ' cur' : '') + (cc.kind === 'lineup' ? ' lu' : '') + (cc.pinned ? ' pinned' : '')} style=${`left:${dotPct(k)}%`}></span>`)}
@@ -874,7 +886,7 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
         : null))}
       ${live && html`<span class="tl-now" style=${`left:${nowPct}%`}></span>`}
       <span class="tl-head" style=${`left:${headPct}%`}><span class="tl-time" style=${`transform:translateX(-${headPct}%)`}>${pillText}</span></span>
-    </div>
+    </div>`}
     ${!compact && html`<div class=${'between' + (planner ? ' plnav' : '')}>
       <button type="button" class="iconbtn" aria-label="Vorige" onClick=${() => setF(i - 1, true)} disabled=${i === 0}><span style="transform:rotate(180deg);display:inline-flex"><${Icon} name="chev" /></span></button>
       <div class=${planner ? 'plnav-t' : 'col'} style=${planner ? '' : 'gap:0;align-items:center'}>
@@ -890,7 +902,6 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
       <span class="col grow" style="gap:0;min-width:0"><b>${until > 0 ? 'Over ' + M.fmt(until) : 'Nu wisselen'}</b><span class="small" style="color:var(--ink)">${swapText}</span></span>
       <button type="button" class="btn primary" style="min-height:44px;padding:0 16px" onClick=${onSwapNow}>Nu wisselen</button>
     </div>`}
-    ${compact && html`<div class="fieldcap">${onLocked ? html`<span class="fc-lock" title="Game plan: alleen bekijken"><${Icon} name="lock" size=${13} /></span>` : null}${title}${i > 0 && c.kind === 'swap' ? html` · ${pgC >= 0 ? html`<b>${ploegName(pgC)}</b> erin` : multi ? html`<b>${c.ins.map(nick).join(', ')}</b> erin` : html`<b>${nick(c.in)}</b> erin voor ${nick(c.out)}`}` : ''}</div>`}
     ${!compact && planner && html`<${NextCaption} i=${i} nx=${nx} c=${c} lines=${lines} team=${team} match=${match} nick=${nick} canPlan=${canPlan}
       swapNo=${nx ? swapNoOf(nx) : 0} total=${cards.filter((x) => x.kind === 'swap').length} label=${label} onUnpin=${onUnpin}
       isNow=${live ? i === nowIndex : i === 0} until=${live && nx ? nx.t - liveT : null} />`}
@@ -902,10 +913,6 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
           : html`<${Field} slots=${c.slots} lines=${lines} animate=${false} formable=${canEdit || canPinHere} keeperDrag=${canEdit && !!match.keeperId} keeperId=${c.keeper || match.keeperId} nick=${nick} height=${compact ? 'auto' : 'clamp(380px, 56dvh, 560px)'}
               onTap=${() => {}} swaps=${planner && !peek && !calm ? swapsFor(nx, c.pos) : null} marked=${planner ? [] : ch.in} dashed=${!planner && ch.shift ? [ch.shift.id] : []} accent=${accentFor(team)} ghosts=${planner && !peek && !calm ? ghostsFor(nx, c.pos, nick) : null} below=${eqBelow}
               deco=${eq ? html`<svg class=${'nwsvg' + (eq === 'done' ? ' off' : '')} ref=${netRef} aria-hidden="true"></svg>` : null} />`}
-        ${compact && !peek && cards.length > 1 && html`<button type="button" class=${'fstep prev' + (i === 0 ? ' off' : '')} key="fsp" aria-label="Moment ervoor" disabled=${i === 0}
-            onClick=${() => { haptic('select'); setF(Math.round(getF()) - 1, true); }}><${Icon} name="chev" size=${18} /></button>
-          <button type="button" class=${'fstep next' + (i === cards.length - 1 ? ' off' : '')} key="fsn" aria-label="Moment erna" disabled=${i === cards.length - 1}
-            onClick=${() => { haptic('select'); setF(Math.round(getF()) + 1, true); }}><${Icon} name="chev" size=${18} /></button>`}
         ${planner && peek && nx && html`<span class="peeklabel" role="status"><${Icon} name="eye" size=${15} />${nx.kind === 'lineup' ? 'Opstelling ' + M.periodLabel(team, nx.period) : 'Na wissel ' + swapNoOf(nx)}</span>`}
       </div>
       <div class="benchrow">
