@@ -130,7 +130,8 @@
     .tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .tags span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 99px; color: var(--ink); font-size: 12.5px; font-weight: 900; box-shadow: var(--up-s); }
     .tags span::before { content: ''; width: 7px; height: 7px; border-radius: 99px; background: #1f8a3a; }
-    .staff-h { margin: 0 0 12px; }
+    .staff-h { margin: 0 0 4px; }
+    .staff-sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.4; }
     .staff { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
     .staff li { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; padding: 10px 12px 10px 10px; border-radius: 18px; box-shadow: var(--in); color: var(--muted); font-size: 13.5px; line-height: 1.35; }
     .staff i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: var(--blue-2); box-shadow: var(--up-s); font-style: normal; }
@@ -183,6 +184,7 @@
     <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 19.5l1.3-3.8A8 8 0 1 1 8.6 19z" /><path d="M9 11h6M9 14h4" stroke-linecap="round" /></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9M3 20.5h18" /></symbol>
     <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.2-6.5a1 1 0 0 0 0-1.7L9.5 4.6A1 1 0 0 0 8 5.5z" /></symbol>
+    <symbol id="i-field" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M5 12h14" /><circle cx="15" cy="7.5" r="1.6" fill="currentColor" stroke="none" /></symbol>
     <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4.5h11l-2 3.5 2 3.5H5" /></symbol>
   </defs>
 </svg>
@@ -247,8 +249,12 @@
       <div class="tags"><span>Geen account</span><span>Werkt zonder internet</span><span>Speelkracht achter pincode</span></div>
     </div>
     <h3 class="staff-h">Handig voor de staf</h3>
+    <p class="staff-sub">Werkt voor elk team: 6-, 8- of 11-tal, helften of kwarten, veld en zaal.</p>
     <ul class="staff">
       <li><i class="g"><svg><use href="#i-spark" /></svg></i><span><b>Altijd de beste én eerlijkste opstelling</b>Autopilot rekent het voor je uit, ook als er iemand uitvalt.</span></li>
+      <li><i><svg><use href="#i-watch" /></svg></i><span><b>Wisselklok langs de lijn</b>Telt af naar de volgende wissel en zegt wie erin en eruit gaat. Je scherm blijft aan.</span></li>
+      <li><i><svg><use href="#i-chart" /></svg></i><span><b>Speeltijd per speler</b>Live tijdens de wedstrijd en over het hele seizoen.</span></li>
+      <li><i><svg><use href="#i-field" /></svg></i><span><b>Posities met heatmap</b>Tik waar iemand graag speelt, lang drukken voor zijn voorkeur. Links en rechts tellen mee.</span></li>
       <li><i><svg><use href="#i-chat" /></svg></i><span><b>WhatsApp-berichten in één tik</b>Tijden, verzamelen en wie wat doet, in één bericht voor de groepsapp van de ouders.</span></li>
       <li><i><svg><use href="#i-team" /></svg></i><span><b>Taken eerlijk verdeeld</b>Fruit, rijden, fluiten en bardienst. Ruilen? Tik op de naam en kies met wie.</span></li>
     </ul>
