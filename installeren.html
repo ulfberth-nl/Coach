@@ -23,71 +23,127 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <style>
-    /* v0.47.25: simpel en duidelijk (wens Raymond): installeren in 4 stappen, beginnen in 3, en wat je moet weten.
-       Stijl Zacht, altijd licht, net als de app. */
+    /* v0.47.26: simpel én wow (Raymond): grote kop met een zwevende telefoon, stappen die laten zien wáár je tikt
+       (een ring loopt de stappen langs), een tijdlijn voor beginnen en twee telefoons naast elkaar.
+       Stijl Zacht, altijd licht. Geen externe bronnen; script alleen installeren.js. */
     @font-face { font-family: Nunito; font-weight: 700; font-display: swap; src: url(fonts/nunito-latin-700-normal.woff2) format('woff2'); }
     @font-face { font-family: Nunito; font-weight: 800; font-display: swap; src: url(fonts/nunito-latin-800-normal.woff2) format('woff2'); }
     @font-face { font-family: Nunito; font-weight: 900; font-display: swap; src: url(fonts/nunito-latin-900-normal.woff2) format('woff2'); }
-    :root { --sf: #E3E8EF; --hi: #FFFFFF; --lo: #BCC5D3; --ink: #0F1724; --muted: #3E4859; --blue: #1F3C88; --blue-2: #2B57C9;
-      --up: 5px 5px 12px var(--lo), -5px -5px 12px var(--hi); --up-s: 3px 3px 8px var(--lo), -3px -3px 8px var(--hi);
-      --in: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi); }
+    :root { --sf: #E3E8EF; --hi: #FFFFFF; --lo: #BCC5D3; --ink: #0F1724; --muted: #3E4859; --blue: #1F3C88; --blue-2: #2B57C9; --violet: #7C5CFF; --orange: #F2701F;
+      --up: 6px 6px 14px var(--lo), -6px -6px 14px var(--hi); --up-s: 3px 3px 8px var(--lo), -3px -3px 8px var(--hi);
+      --in: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi); --in-s: inset 2px 2px 5px var(--lo), inset -2px -2px 5px var(--hi);
+      --grad: linear-gradient(100deg, #2B57C9 10%, #7C5CFF 60%, #14B8A6 100%); --spring: cubic-bezier(.2, 1.3, .3, 1); }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
-    body { margin: 0; font-family: Nunito, system-ui, -apple-system, sans-serif; font-weight: 700; color: var(--ink); background: var(--sf); -webkit-font-smoothing: antialiased; line-height: 1.45; }
-    main { max-width: 560px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 18px; }
+    body { margin: 0; font-family: Nunito, system-ui, -apple-system, sans-serif; font-weight: 700; color: var(--ink); -webkit-font-smoothing: antialiased; line-height: 1.45;
+      background: radial-gradient(120% 60% at 50% -10%, #F4F7FB 0%, var(--sf) 60%) var(--sf); }
+    main { max-width: 560px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; overflow-x: hidden; }
     svg { display: block; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-    .hero { display: grid; grid-template-columns: 60px 1fr; gap: 6px 14px; align-items: center; padding: 18px; border-radius: 26px; background: var(--sf); box-shadow: var(--up); }
-    .hero .ico { grid-row: span 2; width: 60px; height: 60px; border-radius: 16px; box-shadow: var(--up-s); }
-    h1 { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 900; }
-    .hero p { margin: 0; color: var(--muted); font-size: 15px; }
-    .cta { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; min-height: 52px; border-radius: 99px; color: #fff; font-size: 17px; font-weight: 900; text-decoration: none;
-      background: linear-gradient(180deg, #3E70E6, #2649B7 60%, #182E82); box-shadow: 5px 5px 12px rgba(31,60,136,.38), -4px -4px 10px var(--hi), inset 1px 1px 0 rgba(255,255,255,.22); }
-    .cta:active { scale: .98; }
+    /* ---------- kop ---------- */
+    .hero { position: relative; overflow: hidden; padding: 20px 18px 0; border-radius: 30px; background: var(--sf); box-shadow: var(--up); isolation: isolate; }
+    .hero-bg { position: absolute; inset: 0; z-index: -1; opacity: .55; }
+    .hero-bg path, .hero-bg rect { fill: none; stroke-width: 1.4; }
+    .hero-bg .cut { stroke: #fff; } .hero-bg .ln { stroke: rgba(78,92,116,.22); }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 900; color: var(--muted); }
+    .brand img { width: 38px; height: 38px; border-radius: 11px; box-shadow: var(--up-s); }
+    h1 { margin: 16px 0 8px; font-size: clamp(30px, 8.6vw, 40px); line-height: 1.05; font-weight: 900; letter-spacing: -.01em; }
+    h1 .hl { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero p { margin: 0; max-width: 30ch; color: var(--muted); font-size: 16px; }
+    .cta { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 26px; border-radius: 99px; color: #fff; font-size: 17px; font-weight: 900; text-decoration: none; overflow: hidden;
+      background: linear-gradient(180deg, #3E70E6, #2649B7 60%, #182E82); box-shadow: 6px 6px 14px rgba(31,60,136,.38), -4px -4px 10px var(--hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+    .cta::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%); translate: -120% 0; animation: sheen 4.5s ease-in-out 1.2s infinite; }
+    .cta .arr { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 99px; background: rgba(255,255,255,.18); font-size: 15px; }
+    .cta:active { scale: .97; }
+    .hero .cta { margin-top: 18px; }
+    /* zwevende telefoon met kaartjes eromheen */
+    .stage { position: relative; height: 300px; margin: 18px -18px 0; perspective: 900px; }
+    .stage .tel { position: absolute; left: 50%; top: 18px; width: 186px; margin-left: -93px; padding: 6px; border-radius: 30px; background: var(--sf); box-shadow: 10px 14px 28px rgba(140,152,172,.65), -8px -8px 18px var(--hi);
+      rotate: -5deg; animation: floaty 6s ease-in-out infinite; }
+    .stage .tel img { display: block; width: 100%; height: auto; border-radius: 24px; }
+    .chip { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px 8px 8px; border-radius: 99px; background: var(--sf); box-shadow: var(--up-s); font-size: 13px; font-weight: 900; white-space: nowrap; animation: pop .6s var(--spring) both, bob 5s ease-in-out infinite; }
+    .chip i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; color: #fff; font-style: normal; font-size: 13px; }
+    .chip i svg { width: 14px; height: 14px; }
+    .chip.c1 { left: 12px; top: 40px; animation-delay: .5s, .5s; } .chip.c1 i { background: var(--blue-2); }
+    .chip.c2 { right: 10px; top: 120px; animation-delay: .7s, 1.6s; } .chip.c2 i { background: #1f8a3a; }
+    .chip.c3 { left: 18px; top: 208px; animation-delay: .9s, 2.7s; } .chip.c3 i { background: var(--orange); }
 
-    section { padding: 18px 16px 16px; border-radius: 24px; background: var(--sf); box-shadow: var(--up); }
-    h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 20px; font-weight: 900; }
-    h2 .step { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 99px; background: var(--blue-2); color: #fff; font-size: 16px; box-shadow: var(--up-s); }
-    h2 .badge { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 11px; color: var(--blue-2); box-shadow: var(--up-s); }
-    h2 .badge svg { width: 18px; height: 18px; }
+    /* ---------- secties ---------- */
+    section { padding: 20px 16px 18px; border-radius: 28px; background: var(--sf); box-shadow: var(--up); }
+    .kick { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 12.5px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--blue-2); }
+    .kick b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: var(--grad); color: #fff; font-size: 13px; letter-spacing: 0; }
+    h2 { margin: 0 0 14px; font-size: 24px; line-height: 1.15; font-weight: 900; }
 
-    /* iPhone of Android: twee knoppen, zonder script; op Android staat Android al aan (installeren.js) */
-    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 14px; padding: 4px; border-radius: 99px; box-shadow: var(--in); }
-    .seg label { display: grid; place-items: center; min-height: 42px; border-radius: 99px; color: var(--muted); font-size: 15px; font-weight: 900; cursor: pointer; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
-    #os-ios:checked ~ .seg label[for=os-ios], #os-and:checked ~ .seg label[for=os-and] { background: var(--sf); color: var(--blue); box-shadow: var(--up-s); }
+    /* iPhone of Android, zonder script; op Android staat Android al aan (installeren.js) */
+    .seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 16px; padding: 4px; border-radius: 99px; box-shadow: var(--in); }
+    .seg::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 99px; background: var(--sf); box-shadow: var(--up-s); transition: translate .45s var(--spring); }
+    #os-and:checked ~ .seg::before { translate: 100% 0; }
+    .seg label { position: relative; display: grid; place-items: center; min-height: 44px; border-radius: 99px; color: var(--muted); font-size: 15px; font-weight: 900; cursor: pointer; transition: color .25s ease; }
+    #os-ios:checked ~ .seg label[for=os-ios], #os-and:checked ~ .seg label[for=os-and] { color: var(--blue); }
     #os-ios:focus-visible ~ .seg label[for=os-ios], #os-and:focus-visible ~ .seg label[for=os-and] { outline: 2px solid var(--blue-2); outline-offset: 2px; }
     .s-and { display: none !important; }
     #os-and:checked ~ .s-and { display: flex !important; }
     #os-and:checked ~ .s-ios { display: none !important; }
 
-    .steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-    .steps li { display: grid; grid-template-columns: 46px 1fr; gap: 12px; align-items: center; padding: 10px 12px 10px 10px; border-radius: 18px; box-shadow: var(--in); }
-    .steps .pic { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--blue-2); box-shadow: var(--up-s); }
-    .steps .pic svg { width: 24px; height: 24px; }
-    .steps .pic.hl { color: #fff; background: var(--blue-2); }
-    .steps .pic i { position: absolute; top: -6px; left: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 99px; background: var(--blue); color: #fff; font-size: 11px; font-style: normal; font-weight: 900; }
-    .steps b { display: block; font-size: 16px; font-weight: 900; line-height: 1.25; }
+    /* stappen: links zie je wát je aantikt; een ring loopt de stappen een voor een langs */
+    .steps { position: relative; display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .steps li { display: grid; grid-template-columns: 70px 1fr; gap: 14px; align-items: center; padding: 10px 12px 10px 10px; border-radius: 20px; box-shadow: var(--in); }
+    .ui { position: relative; display: grid; place-items: center; width: 70px; height: 54px; border-radius: 16px; color: var(--blue-2); box-shadow: var(--up-s); }
+    .ui svg { width: 26px; height: 26px; }
+    .ui .n { position: absolute; top: -7px; left: -7px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 99px; background: var(--blue); color: #fff; font-size: 11.5px; font-weight: 900; }
+    .ui::after { content: ''; position: absolute; inset: -4px; border-radius: 20px; box-shadow: 0 0 0 3px var(--violet); opacity: 0; animation: tap 6s ease-out infinite; animation-delay: var(--d, 0s); }
+    .ui.pill > span:not(.n) { padding: 5px 8px; border-radius: 99px; background: var(--blue-2); color: #fff; font-size: 11px; font-weight: 900; white-space: nowrap; letter-spacing: -.01em; }
+    .ui.row { padding: 0 7px; }
+    .ui.row > span:not(.n) { display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 6px; border-radius: 8px; background: var(--hi); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .ui.row em { flex: 1; height: 5px; border-radius: 3px; background: #C9D1DD; }
+    .ui.row > span:not(.n) svg { flex: none; width: 15px; height: 15px; color: var(--ink); }
+    .steps b { display: block; font-size: 16.5px; font-weight: 900; line-height: 1.25; }
     .steps small { display: block; margin-top: 2px; color: var(--muted); font-size: 13.5px; font-weight: 700; line-height: 1.35; }
     .key { display: inline-block; padding: 0 7px; border-radius: 8px; box-shadow: var(--up-s); color: var(--ink); font-weight: 900; white-space: nowrap; }
 
-    .phones { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
-    .phone { margin: 0; }
-    .phone .frame { padding: 6px; border-radius: 28px; background: var(--sf); box-shadow: var(--up); }
-    .phone img { display: block; width: 100%; height: auto; border-radius: 22px; }
-    .phone figcaption { margin-top: 8px; text-align: center; font-size: 13.5px; font-weight: 900; line-height: 1.25; }
+    /* tijdlijn: zo begin je */
+    .line { position: relative; display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0 0 0 4px; list-style: none; }
+    .line::before { content: ''; position: absolute; left: 25px; top: 24px; bottom: 24px; width: 3px; border-radius: 3px; background: var(--grad); opacity: .35; }
+    .line li { position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
+    .line i { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 99px; background: var(--sf); color: var(--blue-2); box-shadow: var(--up-s); font-style: normal; }
+    .line li:last-child i { background: var(--grad); color: #fff; }
+    .line i svg { width: 20px; height: 20px; }
+    .line b { display: block; margin-top: 2px; font-size: 17px; font-weight: 900; }
+    .line small { display: block; color: var(--muted); font-size: 14px; font-weight: 700; line-height: 1.4; }
 
-    .facts { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
-    .facts li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; color: var(--muted); font-size: 14.5px; }
-    .facts i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--blue-2); box-shadow: var(--up-s); font-style: normal; }
-    .facts i svg { width: 18px; height: 18px; }
-    .facts b { color: var(--ink); font-weight: 900; }
-    footer { padding: 0 8px; text-align: center; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
-    footer a { color: var(--blue); font-weight: 900; }
-    @media (prefers-reduced-motion: no-preference) {
-      .hero, section { animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
-      section:nth-of-type(2) { animation-delay: .05s; } section:nth-of-type(3) { animation-delay: .1s; }
-      @keyframes rise { from { opacity: 0; translate: 0 12px; } }
+    .duo { display: flex; justify-content: center; align-items: flex-start; margin: 24px -2px 4px; }
+    .duo figure { width: 53%; margin: 0; }
+    .duo figure:first-child { rotate: -4deg; z-index: 1; }
+    .duo figure:last-child { margin: 26px 0 0 -6%; rotate: 4deg; z-index: 2; }
+    .duo .frame { padding: 6px; border-radius: 28px; background: var(--sf); box-shadow: 10px 14px 26px rgba(140,152,172,.6), -6px -6px 14px var(--hi); }
+    .duo img { display: block; width: 100%; height: auto; border-radius: 22px; }
+    .duo figcaption { margin-top: 12px; text-align: center; font-size: 14px; font-weight: 900; }
+    /* goed om te weten */
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .facts li { display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; border-radius: 18px; box-shadow: var(--in); font-size: 13px; color: var(--muted); line-height: 1.35; }
+    .facts i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; color: var(--blue-2); box-shadow: var(--up-s); font-style: normal; }
+    .facts i svg { width: 19px; height: 19px; }
+    .facts b { display: block; color: var(--ink); font-size: 14px; font-weight: 900; line-height: 1.2; }
+
+    .end { text-align: center; }
+    .end h2 { margin-bottom: 4px; }
+    .end p { margin: 0 0 16px; color: var(--muted); }
+    footer { padding: 0 10px; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.55; }
+
+    /* binnenkomen bij scrollen (installeren.js zet .js en .in) */
+    .js .rv { opacity: 0; translate: 0 22px; transition: opacity .6s ease, translate .7s var(--spring); }
+    .js .rv.in { opacity: 1; translate: 0 0; }
+
+    @keyframes floaty { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+    @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+    @keyframes pop { from { opacity: 0; scale: .6; } }
+    @keyframes sheen { 0%, 70% { translate: -120% 0; } 100% { translate: 120% 0; } }
+    @keyframes tap { 0% { opacity: 0; scale: 1.15; } 3% { opacity: 1; scale: 1; } 14% { opacity: 0; scale: 1.08; } 100% { opacity: 0; } }
+    @media (max-width: 360px) { .facts { grid-template-columns: 1fr; } .stage { height: 270px; } .stage .tel { width: 160px; margin-left: -80px; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .js .rv { opacity: 1; translate: 0 0; }
     }
   </style>
 </head>
@@ -120,54 +176,72 @@
 </svg>
 <main>
   <header class="hero">
-    <img class="ico" src="icons/icon-192.png" alt="" width="60" height="60" />
-    <h1>SpaBo Coach</h1>
-    <p>Eerlijk wisselen langs het veld. In een minuut op je beginscherm.</p>
-    <a class="cta" href="./">Open de app ›</a>
+    <svg class="hero-bg" viewBox="0 0 300 420" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <g class="cut" transform="translate(0 1.2)"><rect x="14" y="14" width="272" height="520" rx="18" /><path d="M14 300H286" /><path d="M80 14a70 70 0 0 0 140 0" /><path d="M62 14a88 88 0 0 0 176 0" stroke-dasharray="5 7" /></g>
+      <g class="ln"><rect x="14" y="14" width="272" height="520" rx="18" /><path d="M14 300H286" /><path d="M80 14a70 70 0 0 0 140 0" /><path d="M62 14a88 88 0 0 0 176 0" stroke-dasharray="5 7" /></g>
+    </svg>
+    <div class="brand"><img src="icons/icon-192.png" alt="" width="38" height="38" />SpaBo Coach</div>
+    <h1>Wisselen zonder <span class="hl">gepuzzel</span></h1>
+    <p>Eerlijk en sterk: de app rekent het voor je uit. In een minuut op je beginscherm.</p>
+    <a class="cta" href="./">Open de app <span class="arr" aria-hidden="true">›</span></a>
+    <div class="stage" aria-hidden="true">
+      <div class="tel"><img src="uitleg/live.jpg" alt="" width="450" height="974" decoding="async" /></div>
+      <span class="chip c1"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M21 7H8M7 21l-4-4 4-4M3 17h13" /></svg></i>Wissel over 0:24</span>
+      <span class="chip c2"><i><svg><use href="#i-check" /></svg></i>Iedereen 31 min</span>
+      <span class="chip c3"><i><svg><use href="#i-wifi" /></svg></i>Werkt offline</span>
+    </div>
   </header>
 
-  <section id="installeren">
-    <h2><span class="step">1</span>Zet hem op je beginscherm</h2>
+  <section id="installeren" class="rv">
+    <span class="kick"><b>1</b>In een minuut</span>
+    <h2>Zet hem op je beginscherm</h2>
     <input class="sr" type="radio" name="os" id="os-ios" checked />
     <input class="sr" type="radio" name="os" id="os-and" />
     <div class="seg" role="presentation"><label for="os-ios">iPhone</label><label for="os-and">Android</label></div>
     <ol class="steps s-ios">
-      <li><span class="pic"><i>1</i><svg><use href="#i-compass" /></svg></span><span><b>Open deze pagina in Safari</b><small>Kwam je via WhatsApp? Tik op ••• en kies <span class="key">Open in Safari</span>.</small></span></li>
-      <li><span class="pic"><i>2</i><svg><use href="#i-share" /></svg></span><span><b>Tik op Deel</b><small>Onderin Safari, of via ••• naast de adresbalk.</small></span></li>
-      <li><span class="pic"><i>3</i><svg><use href="#i-addhome" /></svg></span><span><b>Kies Zet op beginscherm</b><small>Niet te zien? Scroll omlaag of tik op Toon meer.</small></span></li>
-      <li><span class="pic hl"><i>4</i><svg><use href="#i-check" /></svg></span><span><b>Tik op Voeg toe</b><small>Klaar. Open de app voortaan via het icoon, dan blijft je scherm aan.</small></span></li>
+      <li><span class="ui" style="--d:0s"><span class="n">1</span><svg><use href="#i-compass" /></svg></span><span><b>Open deze pagina in Safari</b><small>Kwam je via WhatsApp? Tik op ••• en kies <span class="key">Open in Safari</span>.</small></span></li>
+      <li><span class="ui" style="--d:1.2s"><span class="n">2</span><svg><use href="#i-share" /></svg></span><span><b>Tik op Deel</b><small>Onderin Safari, of via ••• naast de adresbalk.</small></span></li>
+      <li><span class="ui row" style="--d:2.4s"><span class="n">3</span><span><em></em><svg><use href="#i-addhome" /></svg></span></span><span><b>Kies Zet op beginscherm</b><small>Niet te zien? Scroll omlaag of tik op Toon meer.</small></span></li>
+      <li><span class="ui pill" style="--d:3.6s"><span class="n">4</span><span>Voeg toe</span></span><span><b>Tik op Voeg toe</b><small>Klaar. Open hem voortaan via het icoon, dan blijft je scherm aan.</small></span></li>
     </ol>
     <ol class="steps s-and">
-      <li><span class="pic"><i>1</i><svg><use href="#i-compass" /></svg></span><span><b>Open deze pagina in Chrome</b><small>Kwam je via WhatsApp? Tik op ⋮ en kies <span class="key">Openen in Chrome</span>.</small></span></li>
-      <li><span class="pic"><i>2</i><svg><use href="#i-vdots" /></svg></span><span><b>Tik op ⋮</b><small>Rechtsboven in Chrome.</small></span></li>
-      <li><span class="pic"><i>3</i><svg><use href="#i-install" /></svg></span><span><b>Kies App installeren</b><small>Of Toevoegen aan startscherm.</small></span></li>
-      <li><span class="pic hl"><i>4</i><svg><use href="#i-check" /></svg></span><span><b>Tik op Installeren</b><small>Klaar. Open de app voortaan via het icoon.</small></span></li>
+      <li><span class="ui" style="--d:0s"><span class="n">1</span><svg><use href="#i-compass" /></svg></span><span><b>Open deze pagina in Chrome</b><small>Kwam je via WhatsApp? Tik op ⋮ en kies <span class="key">Openen in Chrome</span>.</small></span></li>
+      <li><span class="ui" style="--d:1.2s"><span class="n">2</span><svg><use href="#i-vdots" /></svg></span><span><b>Tik op ⋮</b><small>Rechtsboven in Chrome.</small></span></li>
+      <li><span class="ui row" style="--d:2.4s"><span class="n">3</span><span><em></em><svg><use href="#i-install" /></svg></span></span><span><b>Kies App installeren</b><small>Of Toevoegen aan startscherm.</small></span></li>
+      <li><span class="ui pill" style="--d:3.6s"><span class="n">4</span><span>Installeren</span></span><span><b>Tik op Installeren</b><small>Klaar. Open hem voortaan via het icoon.</small></span></li>
     </ol>
   </section>
 
-  <section id="beginnen">
-    <h2><span class="step">2</span>Zo begin je</h2>
-    <ol class="steps">
-      <li><span class="pic"><svg><use href="#i-play" /></svg></span><span><b>Probeer het demoteam</b><small>De app opent met een oefenteam. Zet gerust iemand op de bank, je eigen team blijft er los van.</small></span></li>
-      <li><span class="pic"><svg><use href="#i-team" /></svg></span><span><b>Maak je eigen team</b><small>Tik bij <span class="key">Team</span> op <span class="key">Start mijn eigen team</span>. Vul de spelvorm en je spelers in.</small></span></li>
-      <li><span class="pic hl"><svg><use href="#i-flag" /></svg></span><span><b>Op de wedstrijddag</b><small>Meld aan wie er is en tik <span class="key">Start</span> bij de aftrap. De app zegt wie wanneer wisselt.</small></span></li>
+  <section id="beginnen" class="rv">
+    <span class="kick"><b>2</b>Zo begin je</span>
+    <h2>Van oefenen naar de aftrap</h2>
+    <ol class="line">
+      <li><i><svg><use href="#i-play" /></svg></i><span><b>Probeer het demoteam</b><small>De app opent met een oefenteam. Zet gerust iemand op de bank, je eigen team blijft er los van.</small></span></li>
+      <li><i><svg><use href="#i-team" /></svg></i><span><b>Maak je eigen team</b><small>Tik bij <span class="key">Team</span> op <span class="key">Start mijn eigen team</span>. Vul de spelvorm en je spelers in.</small></span></li>
+      <li><i><svg><use href="#i-flag" /></svg></i><span><b>Op de wedstrijddag</b><small>Meld aan wie er is en tik <span class="key">Start</span> bij de aftrap. De app zegt wie wanneer wisselt.</small></span></li>
     </ol>
-    <div class="phones">
-      <figure class="phone"><div class="frame"><img src="uitleg/home.jpg" alt="Wedstrijdscherm vóór de aftrap: de opstelling en wie er op de bank zit" width="450" height="974" decoding="async" /></div><figcaption>Voor de aftrap</figcaption></figure>
-      <figure class="phone"><div class="frame"><img src="uitleg/live.jpg" alt="Tijdens de wedstrijd: klok, stand en de volgende wissel" width="450" height="974" decoding="async" /></div><figcaption>Tijdens de wedstrijd</figcaption></figure>
+    <div class="duo">
+      <figure><div class="frame"><img src="uitleg/home.jpg" alt="Wedstrijdscherm vóór de aftrap: de opstelling en wie er op de bank zit" width="450" height="974" decoding="async" /></div><figcaption>Voor de aftrap</figcaption></figure>
+      <figure><div class="frame"><img src="uitleg/live.jpg" alt="Tijdens de wedstrijd: klok, stand en de volgende wissel" width="450" height="974" decoding="async" /></div><figcaption>Tijdens de wedstrijd</figcaption></figure>
     </div>
   </section>
 
-  <section id="weten">
-    <h2><span class="badge"><svg><use href="#i-check" /></svg></span>Goed om te weten</h2>
+  <section id="weten" class="rv">
+    <span class="kick">Goed om te weten</span>
     <ul class="facts">
-      <li><i><svg><use href="#i-wifi" /></svg></i><span><b>Werkt zonder internet.</b> Langs het veld heb je geen bereik nodig.</span></li>
-      <li><i><svg><use href="#i-phone" /></svg></i><span><b>Alles blijft op je telefoon.</b> Geen account. Maak af en toe een back-up: Team › tandwiel › Gegevens.</span></li>
-      <li><i><svg><use href="#i-lock" /></svg></i><span><b>Speelkracht is voor de staf.</b> Die staat achter een pincode; laat hem niet zien aan ouders of spelers.</span></li>
+      <li><i><svg><use href="#i-wifi" /></svg></i><span><b>Zonder internet</b>Langs het veld geen bereik nodig.</span></li>
+      <li><i><svg><use href="#i-phone" /></svg></i><span><b>Op je telefoon</b>Geen account. Maak af en toe een back-up.</span></li>
+      <li><i><svg><use href="#i-lock" /></svg></i><span><b>Voor de staf</b>Speelkracht staat achter een pincode.</span></li>
     </ul>
   </section>
 
-  <footer>Van coaches, voor coaches. Gratis, niet commercieel en geen officiële app van een club of de KNHB. Gebruik op eigen risico: de app doet voorstellen, jij beslist langs het veld. Gebruik voornamen en volg de privacyregels van je club.<br /><a href="./">Open SpaBo Coach</a> · © 2026 SpaBo Coach</footer>
+  <section class="end rv">
+    <h2>Klaar voor de aftrap?</h2>
+    <p>Minder gedoe met wisselen, meer bezig met het spel.</p>
+    <a class="cta" href="./">Open de app <span class="arr" aria-hidden="true">›</span></a>
+  </section>
+
+  <footer>Van coaches, voor coaches. Gratis, niet commercieel en geen officiële app van een club of de KNHB. Gebruik op eigen risico: de app doet voorstellen, jij beslist langs het veld. Gebruik voornamen en volg de privacyregels van je club. © 2026 SpaBo Coach</footer>
 </main>
 <script src="installeren.js" defer></script>
 </body>
