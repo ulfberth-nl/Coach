@@ -1,6 +1,6 @@
 // Service worker: de app werkt ook zonder bereik langs het veld.
 // Verhoog VERSION bij elke nieuwe versie, dan halen telefoons de nieuwe bestanden op.
-const VERSION = 'coach-v0.47.24';
+const VERSION = 'coach-v0.47.25';
 const FILES = [
   './',
   'index.html',
@@ -82,7 +82,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   // De uitlegpagina (en haar plaatjes) wordt gedeeld als link: altijd eerst vers van de server, de opslag alleen zonder bereik.
   // Anders blijft een telefoon die de app al kent een oude uitleg tonen.
-  if (/\/installeren\.html$/.test(url.pathname) || url.pathname.includes('/uitleg/') || url.pathname.endsWith('/og-image.jpg')) {
+  if (/\/installeren\.(html|js)$/.test(url.pathname) || url.pathname.includes('/uitleg/') || url.pathname.endsWith('/og-image.jpg')) {
     event.respondWith(
       fetch(url.href, { cache: 'no-cache' }).then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(url.pathname, copy)); }
