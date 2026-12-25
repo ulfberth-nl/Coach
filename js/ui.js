@@ -604,6 +604,7 @@ export function Icon({ name, size = 22 }) {
     spark: 'M12 3.5l1.9 5.2 5.6 1.8-5.6 1.8L12 17.5l-1.9-5.2-5.6-1.8 5.6-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
     shield: 'M12 3l7 3v5.2c0 4.3-2.9 8-7 9.8-4.1-1.8-7-5.5-7-9.8V6z',
     warn: 'M12 4l9 16H3zM12 10v4.5M12 17.5v.3',
+    save: 'M12 4v10M7.5 9.5L12 14l4.5-4.5M5 15.5V19h14v-3.5',
     rotate: 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM3 9.5a9 9 0 0 1 2-4M21 14.5a9 9 0 0 1-2 4M1.8 7.2 3 9.6l2.3-1.1M22.2 16.8 21 14.4l-2.3 1.1'
   };
   const filled = name === 'play' || name === 'pause';
@@ -633,7 +634,7 @@ export function roomSpan(n, fh, START = 5, END = 78) {
   const b = (c1 - c0) / (n - 1);
   return [((c0 - b / 2) / fh) * 100, ((c1 + b / 2) / fh) * 100];
 }
-export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty = null, emptyHot = false, neon = [], marked = [], dashed = [], muted = [], selected = null, sub, below, height = 330, compact = false, picking = false, hot = null, hotKey = 0, ghosts = null, animate = false, accent = null, badges = null, cheer = null, formable = false, keeperDrag = false, deco = null, swaps = null, room = false }) {
+export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty = null, emptyHot = false, neon = [], marked = [], dashed = [], muted = [], selected = null, sub, below, height = 330, compact = false, picking = false, hot = null, hotKey = 0, ghosts = null, animate = false, accent = null, badges = null, cheer = null, formable = false, keeperDrag = false, deco = null, swaps = null, room = false, rail = false }) {
   // bij slepen (formable) blijft ook een lege linie zichtbaar, zodat je er iemand naartoe kunt slepen
   lines = { V: lines.V || 0, M: lines.M || 0, A: lines.A || 0 };
   const rows = ['V', 'M', 'A'].filter((l) => lines[l] > 0 || formable);
@@ -646,7 +647,7 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
   const [fh, setFh] = useState(0);
   useLayoutEffect(() => {
     const el = boxRef.current;
-    if (!room || !el) return undefined;
+    if (!el) return undefined;
     const upd = () => setFh(Math.round(el.clientHeight));
     upd();
     if (typeof ResizeObserver === 'undefined') return undefined;
@@ -655,8 +656,23 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
     return () => ro.disconnect();
   }, [room]);
   if (room) [START, END] = roomSpan(rows.length, fh, START, END);
+  else if (fh && keeperId && rows.length > 1) {
+    // v0.47.23: laag veld (iPhone SE eerste generatie, Wedstrijd-scherm vóór de aftrap): de achterste linie mag niet
+    // over de keeper vallen. Laatste linie houdt ±4 px boven de keeper, de bovenste blijft binnen het veld.
+    const n = rows.length, step0 = (END - START) / n;
+    const first = START + step0 / 2, last = START + (n - 0.5) * step0;
+    const maxLast = ((fh - 74) / fh) * 100;
+    if (last > maxLast) {
+      const F = Math.max((20 / fh) * 100, first - (last - maxLast)), step = (maxLast - F) / (n - 1);
+      START = F - step / 2; END = START + n * step;
+    }
+  }
   const tops = rows.map((_, r) => `${START + ((r + 0.5) * (END - START)) / rows.length}%`);
-  const where = (k) => { const l = k[0], i = +k.slice(1), r = rows.indexOf(l); return r === -1 ? null : { left: `${((i + 1) / (lines[l] + 1)) * 100}%`, top: tops[r] }; };
+  // v0.47.23: staat de focusrail links in het veld en is een linie breed (4 of meer, bijv. 11 spelers), dan schuift
+  // de opstelling een stukje naar rechts zodat de duim van de rail niemand afdekt
+  const padL = rail && Math.max(0, ...rows.map((l) => lines[l] || 0)) >= 4 ? 7 : 0;
+  const xAt = (i, n) => padL + ((i + 1) / (n + 1)) * (100 - padL);
+  const where = (k) => { const l = k[0], i = +k.slice(1), r = rows.indexOf(l); return r === -1 ? null : { left: `${xAt(i, lines[l])}%`, top: tops[r] }; };
   // wissel: wie eruit gaat zakt weg richting bank, wie erin komt stapt vanaf zijn zweefplek in; doorschuivers glijden
   const sk = JSON.stringify(slots);
   const mem = useRef(null);
@@ -761,11 +777,11 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
     ${formable && rows.map((l, r) => html`<span class="lane" key=${'ln' + l} data-l=${l} style=${`top:${(START + r * band).toFixed(2)}%;height:${band.toFixed(2)}%;--r:${r}`} aria-hidden="true"><b>${LANE_NAMES[l]}</b></span>`)}
     ${formable && rows.filter((l) => !lines[l]).map((l) => html`<span class="lane-empty" key=${'le' + l} style=${`top:${tops[rows.indexOf(l)]}`} aria-hidden="true">${LANE_NAMES[l][0].toUpperCase() + LANE_NAMES[l].slice(1)} leeg · sleep hierheen</span>`)}
     ${formable && rows.flatMap((l, r) => Array.from({ length: lines[l] + 1 }, (_, k) => html`<span class="addslot" key=${'ad' + l + k + ':' + lines[l]} data-pid=${'line:' + l + ':' + k} data-l=${l}
-      style=${`left:${(((k + 0.5) / (lines[l] + 1)) * 100).toFixed(2)}%;top:${tops[r]};--k:${k};--r:${r}`} aria-hidden="true"></span>`))}
+      style=${`left:${xAt(k - 0.5, lines[l]).toFixed(2)}%;top:${tops[r]};--k:${k};--r:${r}`} aria-hidden="true"></span>`))}
     ${mem.current.exits.map((x) => html`<span class="spot exitspot" key=${'x' + x.id + x.t} style=${`left:${x.left};top:${x.top};--d:${(x.i * 0.18).toFixed(2)}s`} aria-hidden="true"><span class="pill" style=${pillStyle}>${x.name}</span></span>`)}
     ${rows.flatMap((l, r) => {
       const n = lines[l];
-      return Array.from({ length: n }, (_, i) => spot(slots[l + i], `${((i + 1) / (n + 1)) * 100}%`, tops[r], l + i));
+      return Array.from({ length: n }, (_, i) => spot(slots[l + i], `${xAt(i, n)}%`, tops[r], l + i));
     })}
     ${keeperId && html`<button type="button" class=${'spot keeperspot' + (hot && hot === keeperId ? ' scored' : '') + (swaps && swaps.focus && swaps.involved.indexOf(keeperId) === -1 ? ' swdim' : '')} key=${'k' + keeperId + (hot === keeperId ? ':' + hotKey : '')} style="left:50%;bottom:16px;top:auto" disabled=${!onKeeper && !keeperDrag} data-pid=${keeperDrag ? keeperId : undefined} onClick=${() => onKeeper && onKeeper(keeperId)} aria-label=${'Keeper ' + nick(keeperId)}>${goalMark(keeperId, true)}<${KeeperPill} name=${nick(keeperId)} /></button>`}
   </div>`;

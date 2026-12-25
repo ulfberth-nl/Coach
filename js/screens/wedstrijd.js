@@ -13,7 +13,7 @@ import { scheduleRefresh } from '../refresh.js';
 import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo, isQuiet } from '../motion.js';
 import { switchPlanMode } from './plan.js';
 import { glassIn, walkOn } from '../intro.js';
-import { APP_VERSION } from './team.js';
+import { APP_VERSION, backupDue, backupDays, backupLocked, downloadBackup } from './team.js';
 import { Rooster } from './gameplan.js';
 import { mutate, undoAction, liveAct, SwapSheet, GroupSwapSheet, BenchSheet, GoalSheet, JoinSheet, KeeperSheet } from './live.js';
 import { GuestForm, GuestModeSeg, GuestMark, guestModeText } from '../guests.js';
@@ -285,6 +285,7 @@ function PrepView({ state, match, team }) {
     viewTransition('start', () => mutateConcept((m) => M.startClock(m)));
   };
   return html`<main class="matchscreen with-dock">
+    <${BackupNudge} state=${state} />
     <${PrepCard} match=${match} team=${team} think=${think} st=${gpSt} tooFew=${tooFew} onSheet=${setSheet} />
     ${tooFew
       ? html`<div class="card" style="flex:1 1 auto;justify-content:center;text-align:center"><span class="h2">Te weinig spelers</span><span class="sub">Je hebt ${F} veldspelers nodig${team.keeper ? ' plus een keeper' : ''}. Tik op <b>Spelers</b>.</span></div>`
@@ -982,7 +983,8 @@ function LiveView({ match, team }) {
     const said = (call || M.callStory(d.state.slots, lines, group.map((s) => ({ out: s.out, in: s.in, shift: s.shift })), movesNow)).tell;
     isl = {
       st: late ? 'hot late' : countdown <= 60 ? 'hot' : '',
-      k: late ? `Te laat · wissel ${n}` : countdown <= 60 ? `Bijna · wissel ${n} van ${counts.total}` : `Volgende wissel · ${n} van ${counts.total}`,
+      k: late ? `Te laat · wissel ${n}` : countdown <= 60 ? `Bijna · wissel ${n} van ${counts.total}` : html`<span class="i-kv">Volgende wissel · </span><span class="i-kw">Wissel </span>${n} van ${counts.total}`,
+      kt: `Volgende wissel ${n} van ${counts.total}`,
       t1: pgIn >= 0 ? html`<em>${ploegName(pgIn)}</em> erin` : group.length > 1 ? html`${group.length} spelers tegelijk` : html`<em>${nick(s0.in)}</em> erin voor ${nick(s0.out)}`,
       // in dezelfde taal als de uitleg: waar wie erin komt staat, en wie van plek verandert
       t2: (s0.fixed && !s0.own ? 'Aangepast · ' : '') + (pgIn >= 0 ? ploegLine(pgs[pgIn], group.map((s) => s.in), nick) : group.length > 1 ? group.map((s) => nick(s.in)).join(', ') + ' erin'
@@ -1052,7 +1054,7 @@ function LiveView({ match, team }) {
       onPointerDown=${isl.swap ? ringDown : undefined} onPointerUp=${isl.swap ? () => ringStop(false) : undefined} onPointerCancel=${isl.swap ? () => ringStop(true) : undefined} onPointerMove=${isl.swap ? ringMove : undefined}
       onContextMenu=${(e) => e.preventDefault()}
       onClick=${isl.swap ? (e) => { if (e.detail === 0) swapFromRing(); } : openNext}
-      aria-label=${isl.swap ? (moNow ? 'Schuif naar links: plekwissel zoals gepland' : 'Schuif naar links om nu te wisselen: ' + group.map((s) => nick(s.in) + ' erin voor ' + nick(s.out)).join(', ')) : isl.k}>
+      aria-label=${isl.swap ? (moNow ? 'Schuif naar links: plekwissel zoals gepland' : 'Schuif naar links om nu te wisselen: ' + group.map((s) => nick(s.in) + ' erin voor ' + nick(s.out)).join(', ')) : isl.kt || isl.k}>
       ${isl.swap && html`<span class="i-pull" aria-hidden="true"><i></i><i></i></span>`}
       <svg viewBox="0 0 80 80" aria-hidden="true"><circle class="track" cx="40" cy="40" r="33" /><circle class="arc" cx="40" cy="40" r="33" stroke-dasharray=${C} stroke-dashoffset=${isl.full || countdown <= 0 ? 0 : (C * (isl.frac || 0)).toFixed(1)} />${isl.swap && html`<circle class="holdarc" cx="40" cy="40" r="33" stroke-dasharray=${C} />`}</svg>
       ${isl.swap
@@ -1168,7 +1170,7 @@ function LiveView({ match, team }) {
           onTap=${tapField} onKeeper=${goal === 'scorer' ? (id) => scoreFor(id) : () => setSheet({ type: 'keeper' })}
           picking=${goal === 'scorer'} hot=${cele && cele.us ? cele.id : null} hotKey=${cele ? cele.key : 0}
           sub=${(id) => M.fmt(d.state.played[id])} swaps=${swaps}
-          ghosts=${ghosts} animate=${!flyOn} accent=${accent} badges=${d.goals} cheer=${cheer} room=${!restLu} />
+          ghosts=${ghosts} animate=${!flyOn} accent=${accent} badges=${d.goals} cheer=${cheer} room=${!restLu} rail=${!goal && !pending} />
         ${!goal && !pending && html`<${FocusRail} stand=${shownStand} auto=${team.rules.autoStand && match.standMode !== 'manual'} canAuto=${!!team.rules.autoStand}
           onSet=${(v) => mutate((m, t) => M.setStand(m, t, 'manual', v))} onAuto=${(on) => mutate((m, t) => M.setStand(m, t, on ? 'auto' : 'manual', stand))} />`}
         ${act && html`<div class=${'actpill' + (act.top ? ' top' : '') + (act.out || act.outs ? ' wide' : '') + (act.label ? ' labeled' : '')} key=${'a' + act.key} role="status">
@@ -1347,6 +1349,29 @@ function playRange(match, team, st, own) {
     warn: secs.length > 1 && Math.max(...secs) - Math.min(...secs) > (M.effRules(match, team).marge || 5) * 60 + 30,
   };
 }
+// Back-up-seintje (v0.47.23, Raymond: 'doe de herinnering voor de backup'): alles staat alleen op deze telefoon. Na de
+// eerste echte wedstrijd en daarna elke 14 dagen een rustige regel boven de wedstrijd, alleen vóór de aftrap.
+// Maken = meteen downloaden (met pincode eerst via Instellingen); het kruisje wacht 7 dagen.
+function BackupNudge({ state }) {
+  const [gone, setGone] = useState(false);
+  if (gone || !backupDue(state, devicePrefs())) return null;
+  const d = backupDays(state);
+  const locked = backupLocked(state);
+  const make = () => {
+    haptic('select');
+    if (locked) { go('/instellingen/backup'); return; }
+    downloadBackup();
+    toast('Back-up gemaakt · bewaar hem in Bestanden of mail hem naar jezelf');
+  };
+  const later = () => { setDevicePref('bkLater', Date.now() + 7 * 864e5); setGone(true); toast('Over een week vraag ik het weer'); };
+  return html`<div class="bk-nudge" role="status">
+    <span class="bkn-ic" aria-hidden="true"><${Icon} name="save" size=${18} /></span>
+    <span class="bkn-t"><b>${d == null ? 'Nog geen back-up' : html`Back-up ${d} dagen<span class="bkn-oud"> oud</span>`}</b><small>Alleen op deze telefoon</small></span>
+    <button type="button" class="bkn-go" onClick=${make}>${locked ? html`<${Icon} name="lock" size=${14} />` : ''}Maken</button>
+    <button type="button" class="bkn-x" aria-label="Later, over een week weer" onClick=${later}><${Icon} name="x" size=${16} /></button>
+  </div>`;
+}
+
 function PrepCard({ match, team, think, st, tooFew, onSheet }) {
   const setup = match.setup || {};
   const active = team.players.filter((p) => p.active !== false);

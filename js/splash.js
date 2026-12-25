@@ -77,12 +77,14 @@ export function Splash({ onDone }) {
   }, []);
   return html`<div class=${'splash' + (out ? ' out' : '') + (img ? ' loaded' : '')} role="dialog" aria-modal="true" aria-label=${'Quote van de dag: ' + q + ' ' + by}
       style=${`--ms:${ms}ms;--wd:${wordsDone.toFixed(2)}s`} onClick=${() => { haptic('select'); close(); }}>
+    <div class="sp-plate">
     <img class="sp-img" src="img/start.webp" alt="" decoding="async" onLoad=${() => setImg(true)} />
     <div class="sp-sheen" aria-hidden="true"></div>
     <div class="sp-streaks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="sp-pix" aria-hidden="true">${pix.map((p, k) => html`<i key=${k} class=${p.tw ? 'tw' : ''}
       style=${`left:${p.x}%;top:${p.y}%;width:${p.s}px;height:${p.s}px;background:${p.c};--dl:${p.dl}s;--dx:${p.dx}px;--dy:${p.dy}px;--tw:${p.tw}s`}></i>`)}</div>
     <div class="sp-shade" aria-hidden="true"></div>
+    </div>
     <div class="sp-top" aria-hidden="true"><b>SpaBo Coach</b><span>${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}</span></div>
     <figure class="sp-q" aria-hidden="true">
       <span class="sp-kick">Quote van de dag</span>

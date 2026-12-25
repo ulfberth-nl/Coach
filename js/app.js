@@ -140,6 +140,10 @@ function App() {
     window.addEventListener('spabo-news', open);
     return () => window.removeEventListener('spabo-news', open);
   }, []);
+  // vraag de browser de gegevens niet zelf op te ruimen bij weinig ruimte (v0.47.23; op het beginscherm al zo)
+  useEffect(() => {
+    try { const S = navigator.storage; if (S && S.persisted && S.persist) S.persisted().then((p) => { if (!p) S.persist(); }).catch(() => {}); } catch (e) { /* oudere browser */ }
+  }, []);
   let screen, tab = null;
   switch (r0) {
     case 'plan': screen = html`<${Plan} state=${state} />`; break;

@@ -5,7 +5,8 @@
   <!-- slot: de browser laadt en verbindt alleen met de app zelf (geen externe verbindingen, ook niet per ongeluk) -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#1F3C88" />
+  <meta name="theme-color" content="#E3E8EF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1C222C" media="(prefers-color-scheme: dark)" />
   <title>SpaBo Coach installeren · uitleg en tips</title>
   <meta name="description" content="Zo zet je SpaBo Coach op het beginscherm van je telefoon, en zo stel je hem in en gebruik je hem langs het veld." />
   <!-- linkvoorbeeld (WhatsApp, iMessage …): algemene tekst en plaatje, geen logo of namen -->
@@ -104,6 +105,35 @@
     footer { text-align: center; font-size: 13px; color: var(--muted); }
     footer a { color: var(--blue); font-weight: 900; }
     @media (max-width: 360px) { .flow { grid-template-columns: repeat(2, 1fr); } .usp { grid-template-columns: 1fr; } .card { grid-template-columns: 72px 1fr; } .card .art { width: 72px; height: 72px; } .card .art svg { width: 64px; height: 64px; } }
+
+    /* v0.47.23: in de stijl Zacht, net als de app: rustige vlakken met diepte; licht of donker volgt de telefoon */
+    :root { --sf: #E3E8EF; --sf-hi: #FFFFFF; --sf-lo: #BCC5D3; --bg: var(--sf); --ink: #0F1724; --muted: #3E4859;
+      --up: 5px 5px 12px var(--sf-lo), -5px -5px 12px var(--sf-hi); --up-s: 3px 3px 8px var(--sf-lo), -3px -3px 8px var(--sf-hi);
+      --in: inset 3px 3px 7px var(--sf-lo), inset -3px -3px 7px var(--sf-hi); --art: #FFFFFF; --ai-ink: #4C2FD6; --ai-tag: #5B21B6; --num-tx: #fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --sf: #1C222C; --sf-hi: #262D39; --sf-lo: #10141B; --ink: #EEF2F8; --muted: #AEB8C8; --blue: #9DB7FF; --blue-2: #86A6FF; --line: #2A3240;
+        --art: #E9EDF3; --ai-ink: #C2B2FF; --ai-tag: #D2C6FF; --num-tx: #0F1724; }
+      .note.demo { box-shadow: var(--in), inset 0 0 0 1.5px #8A5A2E; }
+    }
+    body { background: var(--sf); }
+    section { background: var(--sf); box-shadow: var(--up); }
+    .hero { box-shadow: 6px 6px 16px rgba(13,27,69,.45), -4px -4px 12px var(--sf-hi); }
+    nav a { background: var(--sf); box-shadow: var(--up-s); transition: box-shadow .2s ease; }
+    nav a:active { box-shadow: var(--in); }
+    h2 .badge, .key, .day li i { background: var(--sf); box-shadow: var(--up-s); }
+    .flow li, .card, .way, .usp div { background: var(--sf); box-shadow: var(--in); }
+    .flow .pic, .usp i { background: var(--sf); box-shadow: var(--up-s); }
+    .flow .pic.hl { background: var(--blue-2); color: var(--num-tx); }
+    .card .art { background: var(--art); box-shadow: var(--up-s); }
+    .flow li::before, .card .num { color: var(--num-tx); }
+    .note { background: var(--sf); box-shadow: var(--in); }
+    .note.demo { background: var(--sf); }
+    .way.ai { background: linear-gradient(var(--sf), var(--sf)) padding-box, var(--ai) border-box; box-shadow: var(--up-s); }
+    .way.ai b { color: var(--ai-ink); }
+    .way .tag { background: linear-gradient(var(--sf), var(--sf)) padding-box, var(--ai) border-box; color: var(--ai-tag); }
+    .usp i.ai { background: var(--ai); box-shadow: var(--up-s); }
+    .cta { box-shadow: 4px 4px 12px rgba(0,0,0,.25), -2px -2px 8px rgba(255,255,255,.08); }
+    .phone .frame { box-shadow: var(--up); }
     @media (prefers-reduced-motion: no-preference) {
       section, .hero { animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
       section:nth-of-type(2) { animation-delay: .05s; } section:nth-of-type(3) { animation-delay: .1s; }

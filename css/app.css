@@ -4286,3 +4286,46 @@ html[data-theme=dark] { --ro-trough: #263049; }
 .ro2 .ro-s { border-radius: 99px; min-width: 6px; }
 .ro2 .ro-s.off, html[data-theme=dark] .ro2 .ro-s.off { background: transparent; box-shadow: none; }
 .pz-lm .pz-code { letter-spacing: .05em; }
+
+/* ===== v0.47.23: back-up-seintje boven de wedstrijd (alleen vóór de aftrap) ===== */
+.bk-nudge { display: flex; align-items: center; gap: 10px; flex: none; min-height: 52px; padding: 8px 6px 8px 10px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); animation: bknIn .4s var(--spring-play) both; }
+.bkn-ic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px; background: var(--bg-orange-1, var(--bg)); color: var(--tx-orange-5); }
+.bkn-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.bkn-t b { overflow: hidden; font-size: 14px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+.bkn-t small { overflow: hidden; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.bkn-go { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 36px; padding: 0 14px; border: none; border-radius: 99px; background: var(--blue); color: var(--knob); font: inherit; font-size: 14px; font-weight: 800; }
+.bkn-x { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: none; border-radius: 99px; background: none; color: var(--muted); }
+@keyframes bknIn { from { opacity: 0; translate: 0 -6px; } }
+.reduce .bk-nudge { animation: none; }
+@media (max-height: 620px) {
+  .bk-nudge { min-height: 44px; padding: 4px 4px 4px 8px; gap: 8px; }
+  .bkn-ic { width: 28px; height: 28px; border-radius: 9px; }
+  .bkn-t small { display: none; }
+  .bkn-go { min-height: 32px; padding: 0 11px; font-size: 13.5px; }
+  .bkn-t b { font-size: 13px; }
+  .bkn-x { width: 32px; }
+}
+@media (max-width: 340px) { .bkn-oud { display: none; } }
+
+/* ===== v0.47.23: quote van de dag: de plaat in een eigen laag (in Strak schermvullend zoals altijd) ===== */
+.sp-plate { position: absolute; inset: 0; overflow: hidden; }
+
+/* ===== v0.47.23: planner met dezelfde bladeraar als het Wedstrijd-scherm ===== */
+.plfnav { margin: -2px 0 0; }
+.plnow { align-self: center; margin: -4px 0 0; }
+
+/* ===== v0.47.23: kleine teksten en hoofdletterlabels groter en meegroeiend met de tekstgrootte van de telefoon =====
+   --fs komt uit js/theme.js (iPhone: Instellingen › Beeldscherm › Tekstgrootte), standaard 1. Labels groeien tot 1,18
+   mee (ze staan vaak krap), uitlegtekst tot 1,3. */
+:root { --fs: 1; --fsl: min(var(--fs), 1.18); }
+.small { font-size: calc(12.5px * var(--fs)); }
+.sub { font-size: calc(13.5px * var(--fs)); }
+.duo-label, .plabel, .nc-when, .rp-k, .gd-tlrest-l, .pt-kicker { font-size: calc(12.5px * var(--fsl)); }
+.i-k, .pk-when, .gd-eyebrow, .call-k, .st-lab, .sq-lab, .gpb-lab, .sp-kick { font-size: calc(12px * var(--fsl)); }
+.mdate span, .f-bubble em, .oz-tag, .demo-tag { font-size: calc(11.5px * var(--fsl)); }
+.gh-rust, .field .lane b, .gb-lab span { font-size: calc(10.5px * var(--fsl)); }
+/* het eiland-kopje blijft op één regel (anders duwt het de wissel omlaag op een smal scherm) */
+.i-txt > .i-k { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 340px) { .i-txt > .i-k { letter-spacing: .04em; } }
+.i-kw { display: none; }
+@media (max-width: 340px) { .i-kv { display: none; } .i-kw { display: inline; } }

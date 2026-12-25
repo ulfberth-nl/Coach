@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.22';
+export const APP_VERSION = '0.47.23';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -473,6 +473,30 @@ export function Team({ state, sub = null }) {
   </main>`;
 }
 
+// ---------- back-up (v0.47.23) ----------
+// Alles staat alleen op deze telefoon. Na de eerste echte wedstrijd (niet het demoteam) en daarna elke 14 dagen een
+// seintje op het Wedstrijd-scherm; 'Later' wacht 7 dagen. Met een pincode eerst ontgrendelen (in een back-up staan ook
+// de beoordelingen), dat gebeurt in Instellingen.
+export const backupDays = (state) => (state.lastBackupAt ? Math.floor((Date.now() - state.lastBackupAt) / 864e5) : null);
+export function backupDue(state, dev) {
+  const real = new Set(state.teams.filter((t) => !t.demo).map((t) => t.id));
+  if (!state.matches.some((m) => m.finished && real.has(m.teamId))) return false;
+  const d = backupDays(state);
+  if (d != null && d <= 14) return false;
+  return !(dev && dev.bkLater && Date.now() < dev.bkLater);
+}
+export const backupLocked = (state) => !!state.pinHash && Date.now() >= pinOpenUntil();
+export function downloadBackup() {
+  const blob = new Blob([exportData()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'spabo-coach-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  update((d) => { d.lastBackupAt = Date.now(); });
+}
+
 // ---------- Instellingen: alles wat voor de hele app en deze telefoon geldt ----------
 export function Instellingen({ state }) {
   const [confirm, setConfirm] = useState(null);
@@ -482,18 +506,19 @@ export function Instellingen({ state }) {
   // In een back-up staan ook de beoordelingen: met een pincode eerst ontgrendelen (15 min, gedeeld met Spelers).
   const bkLocked = !!state.pinHash && Date.now() >= pinOpenUntil();
   const download = () => {
-    if (!!state.pinHash && Date.now() >= pinOpenUntil()) { setGate(true); return; }
-    const blob = new Blob([exportData()], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'spabo-coach-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    update((d) => { d.lastBackupAt = Date.now(); });
+    if (backupLocked(state)) { setGate(true); return; }
+    downloadBackup();
+    toast('Back-up gemaakt · bewaar hem in Bestanden of mail hem naar jezelf');
   };
+  // komt hij van het seintje op het Wedstrijd-scherm (#/instellingen/backup): meteen naar Gegevens, met pincode eerst
+  useEffect(() => {
+    if (!/\/backup$/.test(location.hash)) return;
+    history.replaceState(null, '', '#/instellingen');
+    if (backupLocked(state)) setGate(true);
+    else requestAnimationFrame(() => { const el = document.getElementById('gegevens'); if (el) el.scrollIntoView({ block: 'center' }); });
+  }, []);
   // wanneer was de laatste back-up (alles staat alleen op deze telefoon)
-  const bk = state.lastBackupAt ? Math.floor((Date.now() - state.lastBackupAt) / 864e5) : null;
+  const bk = backupDays(state);
   const bkText = bk == null ? 'Nog nooit een back-up gemaakt' : bk === 0 ? 'Laatste back-up: vandaag' : bk === 1 ? 'Laatste back-up: gisteren' : `Laatste back-up: ${bk} dagen geleden`;
   const bkWarn = (bk == null || bk > 14) && state.matches.some((m) => m.finished);
   const upload = (e) => {

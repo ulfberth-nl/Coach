@@ -28,4 +28,22 @@
     if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
   }
   window.spaboTheme = apply;
+  // Tekstgrootte van de telefoon (v0.47.23, 'Dynamic Type' op de iPhone): de kleine teksten en labels groeien mee.
+  // iOS geeft de gekozen grootte door via de systeemletter -apple-system-body (17 px is standaard). Andere telefoons
+  // houden 1. Opnieuw meten als je terugkomt in de app (je kunt de grootte intussen hebben aangepast).
+  function textScale() {
+    try {
+      if (!(window.CSS && CSS.supports && CSS.supports('font', '-apple-system-body'))) return;
+      var el = document.createElement('span');
+      el.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden;pointer-events:none';
+      el.textContent = 'x';
+      document.documentElement.appendChild(el);
+      var px = parseFloat(getComputedStyle(el).fontSize) || 17;
+      el.parentNode.removeChild(el);
+      var k = Math.min(1.3, Math.max(0.94, px / 17));
+      document.documentElement.style.setProperty('--fs', k.toFixed(3));
+    } catch (e) { /* geen meting: standaard */ }
+  }
+  textScale();
+  if (document.addEventListener) document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') textScale(); });
 })();

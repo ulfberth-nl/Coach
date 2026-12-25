@@ -878,14 +878,14 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
     return () => { if (netCtl.current === ctl) netCtl.current = null; ctl.stop(); setTimeout(ctl.clear, 500); };
   }, [eq === 'run']);
   return html`<div class=${'planview col' + (compact ? ' compact' : '') + (eq === 'run' ? ' eqrun' : eq === 'done' ? ' eqdone' : '')} style="gap:8px">
-    ${compact ? html`<div class="fnav" role="group" aria-label="Wissels doorbladeren">
+    ${compact || planner ? html`<div class=${'fnav' + (planner ? ' plfnav' : '')} role="group" aria-label="Wissels doorbladeren">
       <button type="button" class="fn-b prev" aria-label="Moment ervoor" disabled=${i === 0 || peek} onClick=${() => setF(Math.round(getF()) - 1, true)}><${Icon} name="chev" size=${18} /></button>
       <span class="fn-t" aria-live="polite">
         <span class="fn-1">${onLocked ? html`<span class="fc-lock" title="Game plan: alleen bekijken"><${Icon} name="lock" size=${13} /></span>` : null}${c.pinned && !c.past
           ? canUnpin
             ? html`<button type="button" class=${'fn-pin' + (unpinning === c.t ? ' out' : '')} aria-label=${'Speldje bij wissel ' + swapNo[i] + ' weghalen'} onClick=${() => unpinTap(c.t, swapNo[i])}><${Icon} name="pin" size=${12} /></button>`
             : html`<span class="fn-pin" aria-label="Vastgezet"><${Icon} name="pin" size=${12} /></span>`
-          : null}<b>${title}</b>${i === 0 ? html` · ${n} ${n === 1 ? 'wissel' : 'wissels'}` : ' · ' + label(c.t)}</span>
+          : null}<b>${planner && live && i === nowIndex ? 'Nu' : title}</b>${planner && live && i === nowIndex ? ' · ' + label(c.t) : i === 0 ? html` · ${n} ${n === 1 ? 'wissel' : 'wissels'}` : ' · ' + label(c.t)}</span>
         ${i > 0 && c.kind === 'swap' && html`<small class="fn-2">${pgC >= 0 ? html`<b>${ploegName(pgC)}</b> erin` : multi ? html`<b>${c.ins.map(nick).join(', ')}</b> erin` : html`<b>${nick(c.in)}</b> erin voor ${nick(c.out)}`}</small>`}
         ${i > 0 && c.kind === 'lineup' && html`<small class="fn-2">nieuwe opstelling</small>`}
       </span>
@@ -903,7 +903,8 @@ export function PlanView({ match, team, editable = false, onSwap, initialIndex =
       ${live && html`<span class="tl-now" style=${`left:${nowPct}%`}></span>`}
       <span class="tl-head" style=${`left:${headPct}%`}><span class="tl-time" style=${`transform:translateX(-${headPct}%)`}>${pillText}</span></span>
     </div>`}
-    ${!compact && html`<div class=${'between' + (planner ? ' plnav' : '')}>
+    ${planner && live && i !== nowIndex && html`<button type="button" class="tonow plnow" onClick=${() => setF(nowIndex, true)}>terug naar nu</button>`}
+    ${!compact && !planner && html`<div class=${'between' + (planner ? ' plnav' : '')}>
       <button type="button" class="iconbtn" aria-label="Vorige" onClick=${() => setF(i - 1, true)} disabled=${i === 0}><span style="transform:rotate(180deg);display:inline-flex"><${Icon} name="chev" /></span></button>
       <div class=${planner ? 'plnav-t' : 'col'} style=${planner ? '' : 'gap:0;align-items:center'}>
         <span class="h2">${planner && live && i === nowIndex ? 'Nu' : title}</span>
