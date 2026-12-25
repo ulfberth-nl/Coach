@@ -19,6 +19,9 @@
     var soft = prefs().style !== 'strak';
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     if (soft) document.documentElement.setAttribute('data-style', 'soft'); else document.documentElement.removeAttribute('data-style');
+    // clubkleur van het actieve team (v0.47.29), bewaard als apparaatvoorkeur zodat hij er meteen staat
+    var acc = prefs().accent;
+    if (acc && /^[a-z]{3,10}$/.test(acc)) document.documentElement.setAttribute('data-accent', acc); else document.documentElement.removeAttribute('data-accent');
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', soft ? (dark ? '#1A2029' : '#E3E8EF') : dark ? '#0D1322' : '#1F3C88');
   }

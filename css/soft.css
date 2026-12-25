@@ -567,3 +567,29 @@ html[data-style=soft] .sp-kick { box-shadow: var(--sf-up-xs); }
 html[data-style=soft] .sp-bar { height: 8px; padding: 2px; background: none; box-shadow: var(--sf-in-s); }
 html[data-style=soft] .sp-bar i { border-radius: 4px; }
 html[data-style=soft] .sp-tap { color: var(--muted); }
+
+/* v0.47.29: waar hij speelde, de goot van de staafjes ingedrukt */
+html[data-style=soft] .pzp-bar { background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .pzp-field { box-shadow: var(--sf-in-s); }
+
+/* v0.47.29: rondleiding in Zacht: ingedrukte plaatjes, bolle kaartjes */
+html[data-style=soft] .tr-pic { background: var(--sf); box-shadow: var(--sf-in); }
+html[data-style=soft] .tr-note, html[data-style=soft] .tr-chip { background: var(--sf); box-shadow: var(--sf-up-s); }
+html[data-style=soft] .tr-bar { background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .tr-ring > * { border-color: var(--sf); }
+html[data-style=soft] .sheet-foot:has(> .tr-foot) { background: var(--sf); box-shadow: 0 -10px 18px -8px var(--sf-lo); }
+html[data-style=soft] .tr-dots button { background: var(--sf); box-shadow: var(--sf-in-s); }
+html[data-style=soft] .tr-dots button.on { background: var(--blue); box-shadow: var(--sf-acc); }
+
+/* v0.47.29: clubkleur kiezen in Zacht */
+html[data-style=soft] .acc-sw { box-shadow: var(--sf-up-s); }
+html[data-style=soft] .acc-sw.on { box-shadow: 0 0 0 3px var(--sf), 0 0 0 5px var(--sw), var(--sf-up-s); }
+
+/* v0.47.29: clubkleur, de schaduw van gekleurde knoppen in Zacht licht */
+html[data-style=soft][data-accent=groen]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(20,108,67,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+html[data-style=soft][data-accent=rood]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(180,35,24,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+html[data-style=soft][data-accent=oranje]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(194,65,12,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+html[data-style=soft][data-accent=geel]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(154,91,5,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+html[data-style=soft][data-accent=paars]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(91,42,158,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+html[data-style=soft][data-accent=turkoois]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(14,116,144,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+html[data-style=soft][data-accent=zwart]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(31,41,55,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }

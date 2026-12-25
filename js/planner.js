@@ -44,6 +44,9 @@ function linePenalty(p, line) {
   if (p.main && p.main !== 'K' && p.main !== line) pen += p.flex === false ? FIXED_PENALTY : w.dom;
   const fp = fieldPrefs(p);
   if (fp.length && fp.indexOf(line) === -1) pen += w.pref;
+  // iedereen eens op een andere plek (v0.47.29): wie dit seizoen steeds op dezelfde linie stond, krijgt daar wat
+  // strafpunten en op een linie waar hij weinig stond wat bonus (p.sp, gezet in makeCtx)
+  if (p.sp) pen += p.sp[line] || 0;
   return pen;
 }
 

@@ -85,6 +85,7 @@ export function newConcept(d) {
     setProfile(t, t.defaultProfile, r);
     t.rules.priority = r.priority || 'eerlijk';
   }
+  M.syncSeen(d.matches, t);
   // het wisselprofiel rekent opnieuw uit met wie er deze wedstrijd is
   const m = M.createMatch(t, { present: plan.present, keeperId: plan.keeperId, priority: t.rules.priority, rules: matchRules(t, plan.present, plan.keeperId) });
   m.setup = { present: false, keeper: !t.keeper || !!(e && e.keeperId), opponent: false };
@@ -134,6 +135,7 @@ export function rebuildConcept(d, changes = {}) {
   const keep = changes.resetLines ? { planMode: m.planMode, guests: m.guests, ploegen: m.ploegen, jokers: m.jokers } : { guests: m.guests, ploegen: m.ploegen, jokers: m.jokers, pins: m.pins, fairness: m.fairness, standMode: m.standMode, manualStand: m.manualStand, planMode: m.planMode, periodLineups: m.periodLineups, ownStash: m.ownStash, planStyle: m.planStyle, planRhythm: m.planRhythm, ownSteps: m.ownSteps, gameplan: m.gameplan, breakLineups: m.breakLineups };
   if ('guests' in changes) keep.guests = changes.guests;
   if ('ploegen' in changes) { keep.ploegen = changes.ploegen; keep.jokers = changes.jokers || null; }
+  M.syncSeen(d.matches, t);
   const n = M.createMatch(t, { present, keeperId, priority: changes.priority || m.priority, opponent: m.opponent, date: m.date, lines, rules: matchRules(t, present, keeperId), ...keep });
   n.id = m.id;
   n.setup = m.setup || { present: false, keeper: false, opponent: false };

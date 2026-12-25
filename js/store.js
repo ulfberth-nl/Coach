@@ -304,6 +304,9 @@ export function cleanImport(s) {
       if (p.zmain != null && ZONES.indexOf(p.zmain) === -1) p.zmain = null;
       if (p.zprefs != null) p.zprefs = Array.isArray(p.zprefs) ? p.zprefs.filter((z) => ZONES.indexOf(z) !== -1).slice(0, ZONES.length) : [];
     }
+    // seizoenstijd per linie (v0.47.29) rekent de app zelf opnieuw uit
+    delete t.seen;
+    if (t.accent != null && ['groen', 'rood', 'oranje', 'geel', 'paars', 'turkoois', 'zwart'].indexOf(t.accent) === -1) delete t.accent;
     clampN(t, 'periods', 1, 4, 2);
     clampN(t, 'periodMin', 1, 60, 25);
     if (isObj(t.lines)) for (const k of Object.keys(t.lines)) clampN(t.lines, k, 0, 10, 1);

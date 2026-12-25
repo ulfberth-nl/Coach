@@ -1,7 +1,7 @@
 // Optimistisch bijwerken: een instelling verandert meteen op het scherm; het wedstrijdplan rekent de app
 // daarna rustig uit in de rekendraad (js/compute.js) en zet het pas neer als je even stopt met tikken.
 import { getState, update } from './store.js';
-import { replan } from './match.js';
+import { replan, syncSeen } from './match.js';
 import { PROFILES, profileOf, rememberTune } from './profiles.js';
 import { compute } from './compute.js';
 import { keeperCounts, suggestKeeper } from './screens/home.js';
@@ -35,8 +35,10 @@ async function run() {
   const s = getState();
   const m = s.matches.find((x) => x.id === s.currentMatchId);
   if (!m || m.finished) return;
-  const t = s.teams.find((x) => x.id === m.teamId);
+  let t = s.teams.find((x) => x.id === m.teamId);
   if (!t) return;
+  // iedereen eens op een andere plek: de seizoenstijd per linie moet kloppen voordat er gerekend wordt
+  if (syncSeen(s.matches, { ...t })) { update((d) => { const tt = d.teams.find((x) => x.id === t.id); if (tt) syncSeen(d.matches, tt); }); t = getState().teams.find((x) => x.id === m.teamId); }
   const key = profileOf(t.rules);
   const tuneKey = PROFILES[key] ? key : null;
 

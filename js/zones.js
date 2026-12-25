@@ -53,6 +53,9 @@ export const zoneState = (zs, z) => (zs.zmain === z ? 'main' : zs.zprefs.indexOf
 // Kant van plek i in een linie met n plekken (zelfde verdeling als posName: links, centraal, rechts).
 export const slotSide = (i, n) => (n <= 1 ? 'C' : i === 0 ? 'L' : i === n - 1 ? 'R' : 'C');
 
+// Vak van plek i in een linie met n plekken. Eén speler achterin is de laatste man.
+export const slotZone = (line, i, n) => (line === 'A' && n === 1 ? 'LM' : line + slotSide(i, n));
+
 // Hoe graag staat hij op deze kant van de linie: 3 = beste plek, 2 = graag, 0 = geen voorkeur of andere kant.
 // Alleen vakken die de coach echt aantikte tellen (p.zmain/p.zprefs uit playersMap).
 export function sideFit(p, line, side) {

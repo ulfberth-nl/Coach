@@ -1,7 +1,8 @@
 // Run: node tests/spelers.test.mjs  (posities als vakken op het veld, v0.47.16)
 import assert from 'node:assert/strict';
 import { toggleZone, bestZone, zonesOf, sideFit, zoneLine } from '../js/zones.js';
-import { makeSlots, reslot, sideShifts, playersMap } from '../js/match.js';
+import { makeSlots, reslot, sideShifts, playersMap, spreadAdj, SPREAD_MIN } from '../js/match.js';
+import { FIT_W } from '../js/planner.js';
 import { POS_NAMES } from '../js/ui.js';
 
 // tikken zet aan en uit; de beste plek kies je apart (v0.47.17)
@@ -57,4 +58,20 @@ assert.equal(steps2[0].shift, undefined, 'de ander gaat er niet op achteruit');
 const steps3 = [{ type: 'swap', t: 300, out: 'a', in: 'e', pinned: true, pos: { e: 'V', b: 'V', d: 'M' } }];
 sideShifts(steps3, { V0: 'a', V1: 'b', M0: 'd' }, players, { V: 2, M: 1 });
 assert.equal(steps3[0].shift, undefined, 'speldje: geen schuif');
+// iedereen eens op een andere plek (v0.47.29): straf op de vaste linie, bonus waar hij weinig stond
+{
+  const w = FIT_W.eerlijk;
+  const sp = spreadAdj({ A: 0, M: 3000, V: 0 }, { main: 'M', prefs: ['M', 'A'], flex: true }, w);
+  assert.ok(sp.M > 0 && sp.A < 0 && sp.V < 0, 'vaste linie kost, de andere krijgen bonus');
+  assert.ok(Math.abs(sp.A) > Math.abs(sp.V), 'meer bonus waar hij ook graag staat');
+  assert.ok(w.dom + sp.A < sp.M, 'een andere linie waar hij graag staat wordt goedkoper dan zijn vaste linie');
+  assert.ok(w.dom + w.pref + sp.V > sp.M, 'een linie waar hij niet graag staat blijft duurder');
+  const bz = spreadAdj({ A: 0, M: 3000, V: 0 }, { main: 'M', prefs: ['M', 'A'] }, FIT_W.bezetting);
+  assert.ok(FIT_W.bezetting.dom + FIT_W.bezetting.pref + bz.V > bz.M, 'ook bij beste bezetting');
+  assert.equal(spreadAdj({ A: 0, M: 3000, V: 0 }, { main: 'M', prefs: ['M'], flex: false }, w), null, 'altijd op zijn plek: doet niet mee');
+  assert.equal(spreadAdj({ A: 0, M: SPREAD_MIN - 1, V: 0 }, { main: 'M', prefs: ['M'] }, w), null, 'te weinig gespeeld');
+  const even = spreadAdj({ A: 1000, M: 1200, V: 1100 }, { main: 'M', prefs: ['M'] }, w);
+  assert.deepEqual([even.A, even.M, even.V], [0, 0, 0], 'al gespreid: niets');
+  assert.equal(spreadAdj({ A: 'x', M: 1e9 }, { main: 'M', prefs: ['M'] }, w).M > 0, true, 'rare waarden: geen fout');
+}
 console.log('Spelerstest geslaagd');

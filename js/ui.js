@@ -1156,12 +1156,20 @@ export function BenchScroll({ focus = null, children }) {
 export const justDragged = (ref) => !!(ref.current && ref.current.dataset.justDragged);
 
 // ---------- logo's ----------
+// Clubkleuren (v0.47.29): de kleur van knoppen, schuifjes en tabbladen volgt het team. Blauw is de standaard.
+// De waarden voor licht en donker staan in css/app.css (data-accent); hier de naam, het rondje en het schild.
+export const ACCENTS = [
+  { k: 'blauw', name: 'Blauw', c: '#1F3C88' }, { k: 'groen', name: 'Groen', c: '#146C43' }, { k: 'rood', name: 'Rood', c: '#B42318' },
+  { k: 'oranje', name: 'Oranje', c: '#C2410C' }, { k: 'geel', name: 'Geel', c: '#B7791F' }, { k: 'paars', name: 'Paars', c: '#5B2A9E' },
+  { k: 'turkoois', name: 'Turquoise', c: '#0E7490' }, { k: 'zwart', name: 'Zwart', c: '#1F2937' }
+];
+export const accentOf = (team) => (team && ACCENTS.find((a) => a.k === team.accent && a.k !== 'blauw')) || null;
 export function TeamBadge({ team, size = 64 }) {
   if (team.logo) return html`<img src=${team.logo} alt=${team.name} width=${size} height=${size} style=${`width:${size}px;height:${size}px;border-radius:999px;object-fit:cover;background:#fff`} />`;
   const short = (team.short || team.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2)).slice(0, 4).toUpperCase();
   return html`<svg width=${size} height=${size} viewBox="0 0 64 64" role="img" aria-label=${team.name}>
-    <circle cx="32" cy="32" r="31" fill=${team.demo ? '#F2701F' : '#1F3C88'} />
-    <circle cx="32" cy="32" r="25" fill="none" stroke=${team.demo ? '#fff' : '#F5A524'} stroke-opacity=${team.demo ? 0.55 : 1} stroke-width="5" />
+    <circle cx="32" cy="32" r="31" fill=${accentOf(team) ? accentOf(team).c : team.demo ? '#F2701F' : '#1F3C88'} />
+    <circle cx="32" cy="32" r="25" fill="none" stroke=${team.demo || accentOf(team) ? '#fff' : '#F5A524'} stroke-opacity=${team.demo || accentOf(team) ? 0.55 : 1} stroke-width="5" />
     <text x="32" y="38" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size=${short.length > 2 ? 15 : 19} fill="#fff">${short}</text>
   </svg>`;
 }

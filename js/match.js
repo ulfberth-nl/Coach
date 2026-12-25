@@ -2,8 +2,9 @@
 import { naturalMoments, project, candidates as ownCands, decideLineup, fitOf, inKracht, FIT } from './ownplanner.js';
 import { planRest, planPinned, planOwn, stateAt, advise, breakLineup, initialState, LINES, lineStatus, isDisabled, placeIn, FIT_W, assignLines } from './planner.js';
 import { uid } from './store.js';
+import { seasonOf, todayISO } from './season.js';
 import { splitPloegen, ploegShape, validPloegen, balancedStart } from './ploegen.js';
-import { sideFit, slotSide, hasSides } from './zones.js';
+import { sideFit, slotSide, hasSides, slotZone } from './zones.js';
 
 export const periodLen = (team) => team.periodMin * 60;
 // Opstelling van deze wedstrijd (de coach kan hem per wedstrijd veranderen door te slepen); anders die van het team.
@@ -390,8 +391,11 @@ export function derive(match, team, T) {
   const score = { us: 0, them: 0 };
   const goals = {};
   const lineTime = {};
+  // plek op het veld (v0.47.29): tijd per vak (linksvoor, centraal midden, laatste man, keeper …), uit de vaste plekken
+  const zoneTime = {};
+  let zk = null, zkOf = null;
   const late = [];
-  const init = (id) => { st.played[id] = 0; st.turns[id] = 0; st.since[id] = 0; lineTime[id] = { A: 0, M: 0, V: 0, K: 0 }; };
+  const init = (id) => { st.played[id] = 0; st.turns[id] = 0; st.since[id] = 0; lineTime[id] = { A: 0, M: 0, V: 0, K: 0 }; zoneTime[id] = {}; };
   for (const id of match.present) init(id);
   // reserve: staat op de bank maar doet niet mee, tot de coach hem inzet
   const reserves = reservesOf(match);
@@ -400,8 +404,13 @@ export function derive(match, team, T) {
   const advance = (to) => {
     const dt = Math.max(0, to - last);
     if (dt > 0) {
-      for (const id of Object.keys(st.pos)) { st.played[id] += dt; lineTime[id][st.pos[id]] += dt; }
-      if (st.keeper && lineTime[st.keeper]) lineTime[st.keeper].K += dt;
+      if (zkOf !== st.slots) { zkOf = st.slots; zk = slotZones(st.slots); }
+      for (const id of Object.keys(st.pos)) {
+        st.played[id] += dt; lineTime[id][st.pos[id]] += dt;
+        const z = zk[id] && zk[id][0] === st.pos[id] ? zk[id] : st.pos[id] === 'A' && zk[id] === 'LM' ? 'LM' : st.pos[id] + 'C';
+        zoneTime[id][z] = (zoneTime[id][z] || 0) + dt;
+      }
+      if (st.keeper && lineTime[st.keeper]) { lineTime[st.keeper].K += dt; zoneTime[st.keeper].K = (zoneTime[st.keeper].K || 0) + dt; }
     }
     last = Math.max(last, to);
   };
@@ -473,7 +482,16 @@ export function derive(match, team, T) {
   for (const id of Object.keys(st.disabled)) {
     if (st.disabled[id] !== 'wedstrijd' && !isDisabled(st, id, T, { periodLen: L })) delete st.disabled[id];
   }
-  return { state: st, score, goals, lineTime, late };
+  return { state: st, score, goals, lineTime, zoneTime, late };
+}
+
+// vak per speler bij deze vaste plekken: { id: 'VL' | 'MC' | 'LM' … }
+function slotZones(slots) {
+  const n = {};
+  for (const k in slots) n[k[0]] = (n[k[0]] || 0) + 1;
+  const out = {};
+  for (const k in slots) if (slots[k]) out[slots[k]] = slotZone(k[0], +k.slice(1), n[k[0]]);
+  return out;
 }
 
 // ---------- opstellingsstand ----------
@@ -513,6 +531,7 @@ export function makeCtx(match, team, stand) {
   const w = (match.priority || r.priority) === 'bezetting' ? FIT_W.bezetting : FIT_W.eerlijk;
   const players = playersMap(team);
   for (const id in players) players[id].w = w;
+  if (r.spread && team.seen) for (const id in players) { const sp = spreadAdj(team.seen[id], players[id], w); if (sp) players[id].sp = sp; }
   // invaller op halve tijd: rouleert mee in de eerste helft van de wedstrijd (bij kwarten de eerste twee),
   // daarna rust hij (vaak speelt hij die dag nog zijn eigen wedstrijd)
   const until = {};
@@ -533,6 +552,55 @@ export function makeCtx(match, team, stand) {
     ...pc
   };
 }
+// Iedereen eens op een andere plek (v0.47.29). Per speler de tijd per linie van dit seizoen (team.seen, uit de
+// afgelopen wedstrijden). Stond hij meer dan 60% op één linie, dan kost die linie wat; stond hij ergens minder dan 20%,
+// dan krijgt die linie wat bonus. Klein gehouden: eerst schuift hij naar een linie waar hij ook graag staat, heel af en
+// toe daarbuiten, en zodra hij wat elders speelde zakt het vanzelf weg. Spelers die altijd op hun plek staan, doen
+// niet mee; pas na zo'n twintig minuten veldtijd dit seizoen.
+export const SPREAD_MIN = 20 * 60;
+export function spreadAdj(seen, p, w) {
+  if (!seen || !p || (p.flex === false && p.main && p.main !== 'K')) return null;
+  const v = (l) => { const x = Number(seen[l]); return Number.isFinite(x) && x > 0 ? x : 0; };
+  const tot = v('A') + v('M') + v('V');
+  if (tot < SPREAD_MIN) return null;
+  const S = 0.6 * (w.dom + w.pref);
+  const fp = (p.prefs || []).filter((x) => x !== 'K');
+  const sp = {};
+  for (const l of LINES) {
+    const sh = v(l) / tot;
+    const over = Math.min(1, Math.max(0, (sh - 0.6) / 0.4));
+    // bonus vooral op een linie waar hij ook graag staat; daarbuiten de helft
+    const under = Math.min(1, Math.max(0, (0.2 - sh) / 0.2)) * (fp.indexOf(l) !== -1 ? 1 : 0.5);
+    sp[l] = Math.round(S * (over - under) * 10) / 10;
+  }
+  return sp;
+}
+
+// team.seen bijwerken (alleen als spreiden aanstaat); true als er iets veranderde
+export function syncSeen(matches, team) {
+  const next = team.rules && team.rules.spread ? seenOf(matches, team) : null;
+  if (JSON.stringify(next) === JSON.stringify(team.seen || null)) return false;
+  if (next) team.seen = next; else delete team.seen;
+  return true;
+}
+
+// Tijd per linie van dit seizoen per speler, uit de afgelopen wedstrijden van dit team.
+export function seenOf(matches, team) {
+  const season = seasonOf(todayISO());
+  const out = {};
+  for (const m of matches || []) {
+    if (m.teamId !== team.id || !m.finished || (m.season || seasonOf(m.date)) !== season) continue;
+    let s;
+    try { s = summary(m, team); } catch (e) { continue; }
+    for (const id in s.lineTime) {
+      const lt = s.lineTime[id];
+      const o = out[id] || (out[id] = { A: 0, M: 0, V: 0 });
+      for (const l of LINES) o[l] += Math.round(lt[l] || 0);
+    }
+  }
+  return out;
+}
+
 function ploegCtx(match, team) {
   const pg = ploegenOf(match, team);
   if (!pg) return {};

@@ -55,4 +55,32 @@ const ids = team.players.map((p) => p.id);
   assert.equal(d.teams.length, 2, 'niet dubbel');
 }
 
+// waar hij speelde (v0.47.29): tijd per vak telt op tot de tijd per linie
+{
+  const t = store.demoTeam();
+  const pr = t.players.map((p) => p.id);
+  const m = M.createMatch(t, { present: pr, keeperId: t.players.find((p) => p.main === 'K').id, priority: 'eerlijk' });
+  const L = M.periodLen(t);
+  M.startClock(m); M.pauseClock(m);
+  for (let g = 0; g < 80; g++) { const grp = M.nextGroup(m, t); if (!grp.length) break; const T = grp[0].t; const p = Math.floor(T / L); while (m.clock.period < p) { m.clock.accum = L; M.endPeriod(m, t); } m.clock.accum = T - p * L; M.doPlannedMoment(m, t); }
+  while (!m.finished) { m.clock.accum = L; M.endPeriod(m, t); }
+  const s = M.summary(m, t);
+  for (const id of pr) {
+    const lt = s.lineTime[id], zt = s.zoneTime[id];
+    const byLine = { A: 0, M: 0, V: 0, K: 0 };
+    for (const z in zt) byLine[z === 'K' ? 'K' : z === 'LM' ? 'A' : z[0]] += zt[z];
+    for (const k of ['A', 'M', 'V', 'K']) assert.ok(Math.abs(byLine[k] - lt[k]) < 0.01, 'vakken tellen op tot de linie: ' + id + ' ' + k);
+  }
+  assert.ok(Object.values(s.zoneTime).some((zt) => Object.keys(zt).some((z) => /[LR]$/.test(z) || z === 'LM')), 'kanten tellen mee');
+  // iedereen eens op een andere plek: seizoenstijd per linie uit afgelopen wedstrijden
+  m.date = store.todayISO ? store.todayISO() : new Date().toLocaleDateString('sv-SE');
+  t.rules.spread = true;
+  assert.equal(M.syncSeen([m], t), true, 'seizoenstijd gezet');
+  const j = t.players.find((p) => p.main !== 'K').id;
+  assert.ok(t.seen[j].A + t.seen[j].M + t.seen[j].V > 0, 'tijd per linie');
+  assert.equal(M.syncSeen([m], t), false, 'tweede keer niets nieuws');
+  t.rules.spread = false;
+  assert.equal(M.syncSeen([m], t), true); assert.equal(t.seen, undefined, 'uit: weg');
+}
+
 console.log('Demoteamtest geslaagd');

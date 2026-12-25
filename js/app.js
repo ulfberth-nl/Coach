@@ -6,14 +6,15 @@ import { Wedstrijd } from './screens/wedstrijd.js';
 import { Plan } from './screens/plan.js';
 import { Afloop } from './screens/afloop.js';
 import { Seizoen } from './screens/seizoen.js';
-import { Team, Instellingen, APP_VERSION } from './screens/team.js';
+import { Team, Instellingen, APP_VERSION, requestOwn } from './screens/team.js';
+import { Tour } from './tour.js';
 import { Spelers } from './screens/spelers.js';
 import { Splash, splashDue, markSplashSeen } from './splash.js';
 import { NewsSheet, NEWS, newsDue, markNewsSeen, cmpV } from './news.js';
 import { dayCandidates } from './speeldag.js';
 import { DayCheckSheet } from './screens/dagcheck.js';
 import { todayISO } from './season.js';
-import { getState, hasPrevious, restorePrevious, rawSaved } from './store.js';
+import { getState, hasPrevious, restorePrevious, rawSaved, activeTeam } from './store.js';
 
 // Soort overgang: tussen tabbladen schuift het scherm in de richting van het tabblad;
 // dieper gaan (Plan, Afloop, Spelers) schuift erin als een iOS-push, terug schuift het weer weg.
@@ -135,6 +136,24 @@ function App() {
     const tm = setTimeout(() => { setDevicePref('dayCheck', todayISO()); setDayCheck(items); }, 900);
     return () => clearTimeout(tm);
   }, [terms, splash, liveNow, news, wake]);
+  // clubkleur (v0.47.29): het actieve team bepaalt de kleur; bewaard als apparaatvoorkeur voor het eerste beeld
+  const accent = activeTeam(state).accent || null;
+  useEffect(() => { if ((devicePrefs().accent || null) !== accent) setDevicePref('accent', accent); }, [accent]);
+  // rondleiding (v0.47.29): eerste start in het demoteam, op het Wedstrijd-scherm, na Goed om te weten en de quote
+  const [tour, setTour] = useState(false);
+  useEffect(() => {
+    const dv = devicePrefs();
+    if (tour || terms || splash || liveNow || news || dayCheck || dv.seenTour || dv.seenDemo || navigator.webdriver) return undefined;
+    if (r0 && r0 !== 'wedstrijd') return undefined;
+    if (!activeTeam(getState()).demo) return undefined;
+    const tm = setTimeout(() => setTour(true), 600);
+    return () => clearTimeout(tm);
+  }, [terms, splash, liveNow, news, dayCheck, r0]);
+  useEffect(() => {
+    const open = () => setTour(true); // demoteam → Rondleiding, Instellingen → Rondleiding
+    window.addEventListener('spabo-tour', open);
+    return () => window.removeEventListener('spabo-tour', open);
+  }, []);
   useEffect(() => {
     const open = () => setNews(NEWS.filter((n) => cmpV(n.v, APP_VERSION) <= 0).slice(0, 3)); // Instellingen → Wat is er nieuw
     window.addEventListener('spabo-news', open);
@@ -165,6 +184,7 @@ function App() {
     ${news && !terms && !splash && html`<${NewsSheet} list=${news} version=${APP_VERSION} onClose=${() => { markNewsSeen(APP_VERSION); setNews(null); }} />`}
     ${splash && !terms && html`<${Splash} onDone=${() => setSplash(false)} />`}
     ${dayCheck && !terms && !splash && !news && html`<${DayCheckSheet} state=${state} items=${dayCheck} onClose=${() => setDayCheck(null)} />`}
+    ${tour && !terms && !splash && html`<${Tour} team=${activeTeam(state)} onOwn=${() => { requestOwn(); location.hash = '#/team'; }} onClose=${() => { setDevicePref('seenTour', true); setDevicePref('seenDemo', true); setTour(false); }} />`}
   `;
 }
 

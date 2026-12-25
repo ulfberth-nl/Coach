@@ -2,7 +2,7 @@ import { html, useEffect, useRef, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam, currentMatch, exportData, importData, restorePrevious, addDemo, resetDemo, dropTeam } from '../store.js';
 import { periodWord, ploegenOn } from '../match.js';
 import { suggestKeeper } from './home.js';
-import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS } from '../ui.js';
+import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS, ACCENTS } from '../ui.js';
 import { devicePrefs, setDevicePref, onDevicePrefs, osReduced, haptic } from '../motion.js';
 import { PROFILES, PROFILE_ORDER, profileOf, cachedTune, rememberTune, consequences, setProfile } from '../profiles.js';
 import { compute } from '../compute.js';
@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.28';
+export const APP_VERSION = '0.47.29';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -267,6 +267,8 @@ export function Team({ state, sub = null }) {
   const closeDemo = () => { setDevicePref('seenDemo', true); setDemoInfo(false); };
   // teamwisselaar: null = dicht, 'pick' = kiezen, 'new' = meteen een nieuw team (vanuit het demoteam)
   const [switcher, setSwitcher] = useState(null);
+  // vanuit de rondleiding: 'Start mijn eigen team'
+  useEffect(() => { if (takeOwnRequest()) startOwn(); }, []);
   const startOwn = () => {
     haptic('select');
     setDevicePref('seenDemo', true);
@@ -290,7 +292,7 @@ export function Team({ state, sub = null }) {
   const sums = {
     spelvorm: `${team.type === 'zaal' ? 'Zaal' : 'Veld'} · ${F}${team.keeper ? ' + keeper' : ' veldspelers'} · ${fKey(team.lines)} · ${team.periods}× ${team.periodMin} min`,
     wisselen: `${r.planMode === 'eigen' ? 'Zelf plannen' : 'Autopilot'} · ${profLabel}${team.defaultProfile && team.defaultProfile === prof ? ' (vast)' : ''}`,
-    opstelling: r.autoStand ? `Volgt de stand · achter: ${stLabel(r.standAchter)}, voor: ${stLabel(r.standVoor)}` : 'Volgt de stand niet'
+    opstelling: (r.autoStand ? `Volgt de stand · achter: ${stLabel(r.standAchter)}, voor: ${stLabel(r.standVoor)}` : 'Volgt de stand niet') + (r.spread ? ' · iedereen eens ergens anders' : '')
   };
 
   // ---------- onderdelen (op een eigen scherm) ----------
@@ -389,6 +391,9 @@ export function Team({ state, sub = null }) {
         <${Seg} label="Bij voorsprong" value=${r.standVoor} onChange=${(v) => setRule('standVoor', v)} options=${STANDS} />
       </div></${Reveal}>
       <span class="small">Verdedigen: sterkere wissels achterin. Aanvallen: sterkere wissels voorin. Het midden blijft altijd sterk.</span>
+    </section>
+    <section class="card">
+      <${Setting} title="Iedereen eens op een andere plek" sub="Wie dit seizoen steeds op dezelfde linie stond, zet Autopilot af en toe ergens anders. Eerst waar hij ook graag staat, en alleen als de balans het toelaat. Wie altijd op zijn plek staat, blijft staan."><${Switch} label="Iedereen eens op een andere plek" on=${!!r.spread} onChange=${(v) => setRule('spread', v)} /></${Setting}>
     </section>`;
 
   const confirmEl = confirm && html`<${Confirm} title=${confirm.title} text=${confirm.text} yes=${confirm.yes} danger=${confirm.danger} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`;
@@ -423,7 +428,7 @@ export function Team({ state, sub = null }) {
     ${team.demo && html`<section class="card demo-card">
       <div class="dm-top"><${TeamBadge} team=${team} size=${44} /><div class="col" style="gap:2px"><b>Dit is het demoteam</b><span>Oefen gerust: zet Duco op de bank of Yibbi voorin. Je eigen team blijft er los van.</span></div></div>
       <button type="button" class="btn primary block" onClick=${startOwn}>${own ? 'Naar ' + own.name : 'Start mijn eigen team'}</button>
-      <div class="dm-links"><button type="button" class="link" onClick=${() => { haptic('select'); setDemoInfo(true); }}>Hoe begin ik?</button><button type="button" class="link" onClick=${askReset}>Herstellen</button>${state.teams.length > 1 && html`<button type="button" class="link dm-drop" onClick=${askDrop}>Weghalen</button>`}</div>
+      <div class="dm-links"><button type="button" class="link" onClick=${() => { haptic('select'); openTour(); }}>Rondleiding</button><button type="button" class="link" onClick=${askReset}>Herstellen</button>${state.teams.length > 1 && html`<button type="button" class="link dm-drop" onClick=${askDrop}>Weghalen</button>`}</div>
     </section>`}
     ${fresh && html`<section class="card start-card">
       <span class="h2">Zo begin je</span>
@@ -461,6 +466,13 @@ export function Team({ state, sub = null }) {
           : html`<input class="input" style="width:96px" maxLength="4" aria-label="Afkorting op het logo" placeholder="SB" value=${team.short || ''} onChange=${(e) => set((t) => { t.short = e.target.value.trim(); })} />`}
       </div>
       <span class="small">Het logo zie je als je een doelpunt invoert. Het blijft op deze telefoon.</span>
+      <div class="col" style="gap:8px">
+        <span class="t" style="font-weight:800">Clubkleur</span>
+        <div class="acc-row" role="radiogroup" aria-label="Clubkleur">${ACCENTS.map((a) => { const on = (team.accent || 'blauw') === a.k;
+          return html`<button type="button" key=${a.k} role="radio" aria-checked=${on ? 'true' : 'false'} aria-label=${a.name} class=${'acc-sw' + (on ? ' on' : '')} style=${'--sw:' + a.c}
+            onClick=${() => { haptic('select'); set((t) => { if (a.k === 'blauw') delete t.accent; else t.accent = a.k; }); }}>${on && html`<${Icon} name="check" size=${16} />`}</button>`; })}</div>
+        <span class="small">Knoppen, schuifjes en tabbladen in de kleur van je club. Het veld blijft blauw.</span>
+      </div>
     </section>
 
     ${state.teams.length > 1 && html`<button type="button" class="link danger tdel" onClick=${() => setConfirm({ title: 'Team ' + team.name + ' verwijderen?', text: 'De spelers en wedstrijden van dit team worden ook verwijderd.', yes: 'Verwijderen', danger: true, run: () => update((d) => dropTeam(d, team.id)) })}>Team ${team.name} verwijderen</button>`}
@@ -472,6 +484,12 @@ export function Team({ state, sub = null }) {
     ${confirmEl}
   </main>`;
 }
+
+// ---------- rondleiding (v0.47.29) ----------
+export const openTour = () => window.dispatchEvent(new Event('spabo-tour'));
+let ownRequest = false;
+export const requestOwn = () => { ownRequest = true; };
+const takeOwnRequest = () => { const r = ownRequest; ownRequest = false; return r; };
 
 // ---------- back-up (v0.47.23) ----------
 // Alles staat alleen op deze telefoon. Na de eerste echte wedstrijd (niet het demoteam) en daarna elke 14 dagen een
@@ -603,6 +621,9 @@ export function Instellingen({ state }) {
       <span class="h2">Over deze app</span>
       <button type="button" class="choice" onClick=${() => { haptic('select'); openNews(); }}>
         <span class="col" style="gap:1px"><span style="font-weight:800;font-size:16px">Wat is er nieuw</span><span class="sub">De laatste veranderingen in de app</span></span>
+        <${Icon} name="chev" size=${18} /></button>
+      <button type="button" class="choice" onClick=${() => { haptic('select'); openTour(); }}>
+        <span class="col" style="gap:1px"><span style="font-weight:800;font-size:16px">Rondleiding</span><span class="sub">In vier kaarten hoe de app werkt</span></span>
         <${Icon} name="chev" size=${18} /></button>
       <${Terms} />
       <span class="small">© 2026 SpaBo Coach · alle rechten voorbehouden.</span>

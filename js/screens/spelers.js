@@ -287,13 +287,15 @@ function statsFor(state, team, id) {
   const season = seasonOf(todayISO());
   const ms = state.matches.filter((m) => m.teamId === team.id && m.finished && (m.season || seasonOf(m.date)) === season && (m.present || []).indexOf(id) !== -1);
   if (!ms.length) return null;
-  const st = { matches: ms.length, sec: 0, goals: 0, keeper: 0, lt: { A: 0, M: 0, V: 0, K: 0 } };
+  const st = { matches: ms.length, sec: 0, goals: 0, keeper: 0, lt: { A: 0, M: 0, V: 0, K: 0 }, zt: {} };
   for (const m of ms) {
     const s = M.summary(m, team);
     st.sec += s.state.played[id] || 0;
     st.goals += s.goals[id] || 0;
     if (m.keeperId === id) st.keeper += 1;
     if (s.lineTime[id]) for (const k of ['A', 'M', 'V', 'K']) st.lt[k] += s.lineTime[id][k] || 0;
+    const zt = (s.zoneTime && s.zoneTime[id]) || {};
+    for (const z in zt) st.zt[z] = (st.zt[z] || 0) + zt[z];
   }
   return st;
 }
@@ -470,6 +472,63 @@ function PosField({ p, onToggle, onBest }) {
   </div>`;
 }
 
+// Waar hij echt speelde (v0.47.29, Raymond: 'doe alles'): hetzelfde warmtebeeld als bij de posities, maar dan uit
+// de gespeelde tijd van dit seizoen. Het vak waar hij het meest stond is het warmst; zijn voorkeur heeft een
+// stippelring, zodat je in één blik ziet of die twee kloppen. Rechts de plekken op volgorde.
+const ZS = (z) => ZONE_INFO[z].name.toLowerCase();
+export function playedSay(zt, zs) {
+  const ALL = GRID.concat(['LM', 'K']);
+  const tot = ALL.reduce((a, z) => a + (zt[z] || 0), 0);
+  if (!tot) return null;
+  const top = ALL.slice().sort((a, b) => (zt[b] || 0) - (zt[a] || 0))[0];
+  const pct = (z) => Math.round(((zt[z] || 0) / tot) * 100);
+  if (!zs.zmain || zs.derived) return `Het meest ${ZS(top)} (${pct(top)}%).`;
+  if (zs.zmain === top) return `Het meest op zijn voorkeur: ${ZS(top)} (${pct(top)}%).`;
+  return `Het meest ${ZS(top)} (${pct(top)}%). ` + (pct(zs.zmain) ? `Op zijn voorkeur, ${ZS(zs.zmain)}, ${pct(zs.zmain)}%.` : `Op zijn voorkeur, ${ZS(zs.zmain)}, stond hij nog niet.`);
+}
+function PlayedField({ zt, zs }) {
+  const ALL = GRID.concat(['LM', 'K']);
+  const tot = ALL.reduce((a, z) => a + (zt[z] || 0), 0);
+  if (!tot) return null;
+  const share = (z) => (zt[z] || 0) / tot;
+  const max = Math.max(...ALL.map(share));
+  const lv = (z) => (share(z) < 0.03 ? 0 : 0.3 + 0.7 * Math.sqrt(share(z) / max));
+  const top = ALL.filter((z) => share(z) >= 0.03).sort((a, b) => share(b) - share(a)).slice(0, 4);
+  const root = document.documentElement;
+  const pal = HEAT[root.dataset.style === 'soft' && root.dataset.theme !== 'dark' ? 'light' : 'deep'];
+  const grow = top.length > 1 ? 1.15 : 1;
+  const best = !zs.derived && zs.zmain;
+  const pct = (z) => Math.round(share(z) * 100);
+  return html`<div class="pzp">
+    <div class="pz-field pzp-field" role="img" aria-label=${'Waar hij speelde: ' + top.map((z) => ZONE_INFO[z].name + ' ' + pct(z) + '%').join(', ')}>
+      <svg class="pz-lines" viewBox=${`${-FM} ${-FM} ${VW} ${VH}`} preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="pzp-g"><stop offset="0" stop-opacity="1" /><stop offset=".45" stop-opacity=".85" /><stop offset="1" stop-opacity="0" /></radialGradient>
+          <filter id="pzp-heatf" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" />
+            <feColorMatrix type="matrix" values="0 0 0 1 0  0 0 0 1 0  0 0 0 1 0  0 0 0 1 0" />
+            <feComponentTransfer><feFuncR type="table" tableValues=${pal.r} /><feFuncG type="table" tableValues=${pal.g} /><feFuncB type="table" tableValues=${pal.b} /><feFuncA type="table" tableValues=${pal.a} /></feComponentTransfer>
+          </filter>
+        </defs>
+        <g class="pz-cut" transform="translate(0 .24)">${FIELD_LINES}</g>
+        <g class="pz-ln">${FIELD_LINES}<circle class="dot" cx="27.5" cy="45.7" r=".45" /></g>
+        <g class="pz-heat" filter="url(#pzp-heatf)">${ALL.filter((z) => lv(z) > 0).map((z) => { const [x, y] = ZG[z];
+          return html`<g key=${z} class="pz-hz pzp-hz" style=${'--lv:' + lv(z).toFixed(3)}>${LOBES[z].map(([dx, dy, rx, ry, k], i) => { const g = i ? grow : 1;
+            return html`<ellipse key=${i} cx=${x + dx * g} cy=${y + dy * g} rx=${rx * g} ry=${ry * g} fill="url(#pzp-g)" style=${'--k:' + k} />`; })}</g>`; })}</g>
+        ${best && html`<ellipse class="pzp-ring" cx=${ZG[best][0]} cy=${ZG[best][1]} rx=${best === 'LM' || best === 'K' ? 7 : 6.2} ry=${best === 'LM' || best === 'K' ? 4.2 : 5.4} />`}
+      </svg>
+      ${ALL.map((z) => html`<span key=${z} style=${zStyle(z)} class=${'pz pzp-z pz-' + z.toLowerCase() + (lv(z) > 0 ? ' on' : ' none')} aria-hidden="true"><span class="pz-code">${ZONE_INFO[z].code}</span></span>`)}
+    </div>
+    <ol class="pzp-top">
+      ${top.map((z, i) => html`<li key=${z}><span class="pzp-n">${z === best ? html`<i class="pzp-ri" aria-label="voorkeur"></i>` : ''}<b>${ZONE_INFO[z].name}</b></span>
+        <span class="pzp-p num">${pct(z)}%</span><span class="pzp-bar"><i style=${`width:${Math.max(4, (share(z) / max) * 100)}%`} class=${i === 0 ? 'hot' : ''}></i></span></li>`)}
+      ${best && top.indexOf(best) === -1 && html`<li class="pzp-miss"><span class="pzp-n"><i class="pzp-ri" aria-label="voorkeur"></i><b>${ZONE_INFO[best].name}</b></span>
+        <span class="pzp-p num">${pct(best)}%</span><span class="pzp-bar"><i style=${`width:${Math.max(4, (share(best) / max) * 100)}%`}></i></span></li>`}
+      ${best && html`<li class="pzp-leg" aria-hidden="true"><span><i class="pzp-ri"></i>voorkeur</span></li>`}
+    </ol>
+  </div>`;
+}
+
 function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
   const [p, setP] = useState(player);
   const set = (k, v) => setP((q) => ({ ...q, [k]: v }));
@@ -518,10 +577,9 @@ function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
         <span><b class="num">${stats.goals}</b><small>goals</small></span>
         <span><b class="num">${stats.keeper}</b><small>keeper</small></span>
       </div>
-      ${tot > 0 && html`<div class="pe-split" role="img" aria-label=${['A', 'M', 'V', 'K'].filter((k) => stats.lt[k]).map((k) => POS_NAMES[k] + ' ' + Math.round((stats.lt[k] / tot) * 100) + '%').join(', ')}>
-        ${['A', 'M', 'V', 'K'].filter((k) => stats.lt[k] > 0).map((k) => html`<i key=${k} style=${`flex:${stats.lt[k]} 1 0;background:${POS_COLORS[k]}`}><b>${Math.round((stats.lt[k] / tot) * 100) >= 14 ? Math.round((stats.lt[k] / tot) * 100) + '%' : ''}</b></i>`)}
-      </div>
-      <div class="sp-legend">${['A', 'M', 'V', 'K'].filter((k) => stats.lt[k] > 0).map((k) => html`<span key=${k}><i style=${`background:${POS_COLORS[k]}`}></i>${POS_NAMES[k].toLowerCase()}</span>`)}</div>`}
+      ${tot > 0 && html`<span class="pe-sub">Waar hij speelde</span>
+      <${PlayedField} zt=${stats.zt} zs=${zonesOf(p)} />
+      ${playedSay(stats.zt, zonesOf(p)) && html`<p class="pzp-say">${playedSay(stats.zt, zonesOf(p))}</p>`}`}
     </section>`}
     <section class="card pe-card">
       <div class="pe-row"><span class="pe-rt"><b>In de selectie</b><small>Uit: hij blijft in je seizoensoverzicht, maar staat niet meer bij Wie is er.</small></span>

@@ -1,6 +1,6 @@
 // Service worker: de app werkt ook zonder bereik langs het veld.
 // Verhoog VERSION bij elke nieuwe versie, dan halen telefoons de nieuwe bestanden op.
-const VERSION = 'coach-v0.47.28';
+const VERSION = 'coach-v0.47.29';
 const FILES = [
   './',
   'index.html',
@@ -12,6 +12,7 @@ const FILES = [
   'js/theme.js',
   'js/store.js',
   'js/zones.js',
+  'js/tour.js',
   'js/planner.js',
   'js/match.js',
   'js/ui.js',
