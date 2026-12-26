@@ -179,7 +179,7 @@ export function Spelers({ state, sub = null }) {
     </div>
     <span class="small">Alleen voor coaches. Speelkracht en voorkeur zie je nergens anders in de app; ze sturen alleen de wisselberekening.</span>
     ${active.some((p) => p.review) && html`<div class="revnote"><b>Nieuw seizoen: kijk kracht en rollen even na</b><span>Kinderen groeien in een jaar. Open een speler, pas aan wat niet meer klopt en sluit; dan verdwijnt <i>nakijken</i>.</span></div>`}
-    ${active.length > 1 && html`<${TeamCharts} players=${active} />`}
+    ${active.length > 1 && html`<${TeamCharts} players=${active} elders=${oftenElsewhere(state, team, active)} onOpen=${(p) => setEdit({ ...p })} />`}
     <section class="card sp-list">
       ${active.map(row)}
       ${!active.length && html`<p class="sub sp-empty">Nog geen spelers.</p>`}
@@ -252,7 +252,7 @@ function LevelMeter({ kracht }) {
   return html`<span class=${'lvm' + (lv >= KR_KEY ? ' key' : '')} aria-hidden="true">${Array.from({ length: 9 }, (_, i) => html`<i class=${i <= lv ? 'on' : ''} style=${`--h:${30 + i * 8.75}%`}></i>`)}</span>`;
 }
 // overzicht van de selectie: hoe de kracht verdeeld is, en wie waar wil staan (zie je gaten?)
-function TeamCharts({ players }) {
+function TeamCharts({ players, elders = [], onOpen }) {
   const lv = Array.from({ length: 9 }, () => 0);
   for (const p of players) lv[levelOf(p.kracht)] += 1;
   const top = Math.max(1, ...lv);
@@ -279,7 +279,51 @@ function TeamCharts({ players }) {
       </div>`)}
       <div class="sp-legend"><span><i class="m"></i>voorkeur</span><span><i class="o"></i>staat er ook graag</span></div>
     </div>
+    ${elders.length > 0 && html`<div class="sp-ch sp-else">
+      <span class="sp-h">Vaak elders</span>
+      ${elders.map((e) => html`<button type="button" class="sp-er" key=${e.p.id} onClick=${() => { haptic('select'); onOpen(e.p); }}>
+        <span class="sp-en">${e.p.nick || e.p.name}</span>
+        <span class="sp-eb" aria-hidden="true"><i style=${`width:${e.pct}%`}></i></span>
+        <span class="sp-ep num">${e.pct}%</span>
+      </button>`)}
+      <span class="sp-enote">Niet op zijn voorkeur of graag-plek, dit seizoen. Tik voor waar hij speelde.</span>
+    </div>`}
   </section>`;
+}
+
+// Vaak elders (v0.47.33, Raymond): wie dit seizoen het vaakst niet op zijn voorkeur of graag-plek stond. Pas na
+// twee wedstrijden en twintig minuten veldtijd, alleen spelers met posities, vanaf 40%, de drie hoogste.
+// Elke afgelopen wedstrijd wordt één keer doorgerekend; het antwoord blijft tot de wedstrijden of het team veranderen.
+let elseMemo = { key: null, out: [] };
+function oftenElsewhere(state, team, players) {
+  const season = seasonOf(todayISO());
+  const ms = state.matches.filter((m) => m.teamId === team.id && m.finished && (m.season || seasonOf(m.date)) === season);
+  const key = ms.length ? [state.matches, team].map((x) => x) : null;
+  if (elseMemo.key && key && elseMemo.key[0] === key[0] && elseMemo.key[1] === key[1]) return elseMemo.out;
+  const zn = {}, games = {};
+  for (const m of ms) {
+    let s;
+    try { s = M.summary(m, team); } catch (e) { continue; }
+    for (const id in s.zoneN || {}) {
+      if (!s.state.played[id]) continue;
+      games[id] = (games[id] || 0) + 1;
+      const t = zn[id] || (zn[id] = {});
+      for (const k in s.zoneN[id]) t[k] = (t[k] || 0) + s.zoneN[id][k];
+    }
+  }
+  const out = [];
+  for (const p of players) {
+    const zs = zonesOf(p);
+    if (!zs.zmain && !zs.zprefs.length) continue;
+    if ((games[p.id] || 0) < 2 || !zn[p.id]) continue;
+    const sp = playedSplit(zn[p.id], zs);
+    if (sp.tot < 20 * 60) continue;
+    const pct = pcts([sp.best, sp.graag, sp.other])[2];
+    if (pct >= 40) out.push({ p, pct });
+  }
+  out.sort((a, b) => b.pct - a.pct);
+  elseMemo = { key, out: out.slice(0, 3) };
+  return elseMemo.out;
 }
 // wat een speler dit seizoen speelde (alleen afgelopen wedstrijden van dit team)
 function statsFor(state, team, id) {
