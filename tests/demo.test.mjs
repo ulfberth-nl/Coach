@@ -72,6 +72,11 @@ const ids = team.players.map((p) => p.id);
     for (const k of ['A', 'M', 'V', 'K']) assert.ok(Math.abs(byLine[k] - lt[k]) < 0.01, 'vakken tellen op tot de linie: ' + id + ' ' + k);
   }
   assert.ok(Object.values(s.zoneTime).some((zt) => Object.keys(zt).some((z) => /[LR]$/.test(z) || z === 'LM')), 'kanten tellen mee');
+  for (const id of pr) {
+    const byZone = {};
+    for (const k in s.zoneN[id]) { const z = k.replace(/\d+$/, ''); byZone[z] = (byZone[z] || 0) + s.zoneN[id][k]; assert.ok(/\d$/.test(k) && !/0$/.test(k), 'plekken bekend: ' + k); }
+    for (const z in s.zoneTime[id]) assert.ok(Math.abs(byZone[z] - s.zoneTime[id][z]) < 0.01, 'zoneN telt op tot zoneTime: ' + z);
+  }
   // iedereen eens op een andere plek: seizoenstijd per linie uit afgelopen wedstrijden
   m.date = store.todayISO ? store.todayISO() : new Date().toLocaleDateString('sv-SE');
   t.rules.spread = true;

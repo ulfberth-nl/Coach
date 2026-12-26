@@ -393,9 +393,12 @@ export function derive(match, team, T) {
   const lineTime = {};
   // plek op het veld (v0.47.29): tijd per vak (linksvoor, centraal midden, laatste man, keeper …), uit de vaste plekken
   const zoneTime = {};
+  // en per vak hoeveel plekken die linie toen had ('VL2', 'MC1'): nodig om te zien of hij op zijn voorkeur stond
+  // als die plek in deze opstelling niet bestond (v0.47.30)
+  const zoneN = {};
   let zk = null, zkOf = null;
   const late = [];
-  const init = (id) => { st.played[id] = 0; st.turns[id] = 0; st.since[id] = 0; lineTime[id] = { A: 0, M: 0, V: 0, K: 0 }; zoneTime[id] = {}; };
+  const init = (id) => { st.played[id] = 0; st.turns[id] = 0; st.since[id] = 0; lineTime[id] = { A: 0, M: 0, V: 0, K: 0 }; zoneTime[id] = {}; zoneN[id] = {}; };
   for (const id of match.present) init(id);
   // reserve: staat op de bank maar doet niet mee, tot de coach hem inzet
   const reserves = reservesOf(match);
@@ -407,10 +410,13 @@ export function derive(match, team, T) {
       if (zkOf !== st.slots) { zkOf = st.slots; zk = slotZones(st.slots); }
       for (const id of Object.keys(st.pos)) {
         st.played[id] += dt; lineTime[id][st.pos[id]] += dt;
-        const z = zk[id] && zk[id][0] === st.pos[id] ? zk[id] : st.pos[id] === 'A' && zk[id] === 'LM' ? 'LM' : st.pos[id] + 'C';
+        const zz = zk.z[id];
+        const z = zz && zz[0] === st.pos[id] ? zz : st.pos[id] === 'A' && zz === 'LM' ? 'LM' : st.pos[id] + 'C';
         zoneTime[id][z] = (zoneTime[id][z] || 0) + dt;
+        const zn = z + (z === zz ? zk.n[id] : zk.cnt[st.pos[id]] || 0);
+        zoneN[id][zn] = (zoneN[id][zn] || 0) + dt;
       }
-      if (st.keeper && lineTime[st.keeper]) { lineTime[st.keeper].K += dt; zoneTime[st.keeper].K = (zoneTime[st.keeper].K || 0) + dt; }
+      if (st.keeper && lineTime[st.keeper]) { lineTime[st.keeper].K += dt; zoneTime[st.keeper].K = (zoneTime[st.keeper].K || 0) + dt; zoneN[st.keeper].K1 = (zoneN[st.keeper].K1 || 0) + dt; }
     }
     last = Math.max(last, to);
   };
@@ -482,16 +488,17 @@ export function derive(match, team, T) {
   for (const id of Object.keys(st.disabled)) {
     if (st.disabled[id] !== 'wedstrijd' && !isDisabled(st, id, T, { periodLen: L })) delete st.disabled[id];
   }
-  return { state: st, score, goals, lineTime, zoneTime, late };
+  return { state: st, score, goals, lineTime, zoneTime, zoneN, late };
 }
 
-// vak per speler bij deze vaste plekken: { id: 'VL' | 'MC' | 'LM' … }
+// vak per speler bij deze vaste plekken: z = { id: 'VL' | 'MC' | 'LM' … }, n = { id: plekken in zijn linie },
+// cnt = plekken per linie
 function slotZones(slots) {
-  const n = {};
-  for (const k in slots) n[k[0]] = (n[k[0]] || 0) + 1;
-  const out = {};
-  for (const k in slots) if (slots[k]) out[slots[k]] = slotZone(k[0], +k.slice(1), n[k[0]]);
-  return out;
+  const cnt = {};
+  for (const k in slots) cnt[k[0]] = (cnt[k[0]] || 0) + 1;
+  const z = {}, n = {};
+  for (const k in slots) if (slots[k]) { z[slots[k]] = slotZone(k[0], +k.slice(1), cnt[k[0]]); n[slots[k]] = cnt[k[0]]; }
+  return { z, n, cnt };
 }
 
 // ---------- opstellingsstand ----------

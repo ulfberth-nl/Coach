@@ -6,7 +6,7 @@ import { seasonOf, todayISO } from '../season.js';
 import { haptic } from '../motion.js';
 import { KEY_KRACHT } from '../planner.js';
 import { GuestForm } from '../guests.js';
-import { ZONE_INFO, zonesOf, toggleZone, bestZone, zoneState, zLine, zoneLine } from '../zones.js';
+import { ZONE_INFO, zonesOf, toggleZone, bestZone, zoneState, zLine, zSide, zoneLine, onPref, splitZN } from '../zones.js';
 
 let unlockedUntil = 0;
 // tot wanneer het spelersdeel open staat (voor de status op de Team-pagina)
@@ -287,7 +287,7 @@ function statsFor(state, team, id) {
   const season = seasonOf(todayISO());
   const ms = state.matches.filter((m) => m.teamId === team.id && m.finished && (m.season || seasonOf(m.date)) === season && (m.present || []).indexOf(id) !== -1);
   if (!ms.length) return null;
-  const st = { matches: ms.length, sec: 0, goals: 0, keeper: 0, lt: { A: 0, M: 0, V: 0, K: 0 }, zt: {} };
+  const st = { matches: ms.length, sec: 0, goals: 0, keeper: 0, lt: { A: 0, M: 0, V: 0, K: 0 }, zt: {}, zn: {} };
   for (const m of ms) {
     const s = M.summary(m, team);
     st.sec += s.state.played[id] || 0;
@@ -296,6 +296,8 @@ function statsFor(state, team, id) {
     if (s.lineTime[id]) for (const k of ['A', 'M', 'V', 'K']) st.lt[k] += s.lineTime[id][k] || 0;
     const zt = (s.zoneTime && s.zoneTime[id]) || {};
     for (const z in zt) st.zt[z] = (st.zt[z] || 0) + zt[z];
+    const zn = (s.zoneN && s.zoneN[id]) || {};
+    for (const k in zn) st.zn[k] = (st.zn[k] || 0) + zn[k];
   }
   return st;
 }
@@ -476,17 +478,39 @@ function PosField({ p, onToggle, onBest }) {
 // de gespeelde tijd van dit seizoen. Het vak waar hij het meest stond is het warmst; zijn voorkeur heeft een
 // stippelring, zodat je in één blik ziet of die twee kloppen. Rechts de plekken op volgorde.
 const ZS = (z) => ZONE_INFO[z].name.toLowerCase();
-export function playedSay(zt, zs) {
+// Tijd op zijn voorkeur, rekening houdend met de opstelling (onPref): sec, en welke andere vakken meetelden
+function prefTime(zn, best) {
+  const out = { sec: 0, zones: new Set() };
+  if (!best) return out;
+  for (const k in zn) { const [z, n] = splitZN(k); if (onPref(best, z, n)) { out.sec += zn[k]; out.zones.add(z); } }
+  return out;
+}
+const LW = { V: ['voorin', 'aanvaller'], M: ['op het middenveld', 'middenvelder'], A: ['achterin', 'verdediger'] };
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+export function playedSay(zt, zs, zn = {}) {
   const ALL = GRID.concat(['LM', 'K']);
   const tot = ALL.reduce((a, z) => a + (zt[z] || 0), 0);
   if (!tot) return null;
   const top = ALL.slice().sort((a, b) => (zt[b] || 0) - (zt[a] || 0))[0];
   const pct = (z) => Math.round(((zt[z] || 0) / tot) * 100);
-  if (!zs.zmain || zs.derived) return `Het meest ${ZS(top)} (${pct(top)}%).`;
-  if (zs.zmain === top) return `Het meest op zijn voorkeur: ${ZS(top)} (${pct(top)}%).`;
-  return `Het meest ${ZS(top)} (${pct(top)}%). ` + (pct(zs.zmain) ? `Op zijn voorkeur, ${ZS(zs.zmain)}, ${pct(zs.zmain)}%.` : `Op zijn voorkeur, ${ZS(zs.zmain)}, stond hij nog niet.`);
+  const best = !zs.derived && zs.zmain;
+  if (!best) return `Het meest ${ZS(top)} (${pct(top)}%).`;
+  const pt = prefTime(zn, best);
+  const pp = Math.round((pt.sec / tot) * 100);
+  const others = [...pt.zones].filter((z) => z !== best);
+  if (top === best && !others.length) return `Het meest op zijn voorkeur: ${ZS(top)} (${pct(top)}%).`;
+  const head = top === best ? '' : `Het meest ${ZS(top)} (${pct(top)}%). `;
+  if (!pp) return head + `Op zijn voorkeur, ${ZS(best)}, stond hij nog niet.`;
+  if (!others.length) return head + `Op zijn voorkeur (${ZS(best)}) ${pp}% van de tijd.`;
+  // waarom die andere vakken meetellen: die plek bestond in die opstelling niet
+  const l = zLine(best), ps = zSide(best);
+  const why = ps === 'C' && others.some((z) => zSide(z) !== 'C') ? `${LW[l][0]} was er geen middenplek`
+    : ps !== 'C' ? `er was maar één ${LW[l][1]}`
+    : best === 'LM' ? `er stond meer dan één ${LW.A[1]}` : `er was maar één ${LW.A[1]}`;
+  if (others.length === 1 && others[0] === top && pp === pct(top)) return `Het meest ${ZS(top)} (${pct(top)}%). Dat telt als zijn voorkeur, ${ZS(best)}: ${why}.`;
+  return head + `Op zijn voorkeur (${ZS(best)}) ${pp}% van de tijd. ${cap(others.map(ZS).join(' en '))} ${others.length > 1 ? 'tellen' : 'telt'} mee: ${why}.`;
 }
-function PlayedField({ zt, zs }) {
+function PlayedField({ zt, zs, zn = {} }) {
   const ALL = GRID.concat(['LM', 'K']);
   const tot = ALL.reduce((a, z) => a + (zt[z] || 0), 0);
   if (!tot) return null;
@@ -499,6 +523,7 @@ function PlayedField({ zt, zs }) {
   const grow = top.length > 1 ? 1.15 : 1;
   const best = !zs.derived && zs.zmain;
   const pct = (z) => Math.round(share(z) * 100);
+  const pt = prefTime(zn, best);
   return html`<div class="pzp">
     <div class="pz-field pzp-field" role="img" aria-label=${'Waar hij speelde: ' + top.map((z) => ZONE_INFO[z].name + ' ' + pct(z) + '%').join(', ')}>
       <svg class="pz-lines" viewBox=${`${-FM} ${-FM} ${VW} ${VH}`} preserveAspectRatio="none" aria-hidden="true">
@@ -520,11 +545,11 @@ function PlayedField({ zt, zs }) {
       ${ALL.map((z) => html`<span key=${z} style=${zStyle(z)} class=${'pz pzp-z pz-' + z.toLowerCase() + (lv(z) > 0 ? ' on' : ' none')} aria-hidden="true"><span class="pz-code">${ZONE_INFO[z].code}</span></span>`)}
     </div>
     <ol class="pzp-top">
-      ${top.map((z, i) => html`<li key=${z}><span class="pzp-n">${z === best ? html`<i class="pzp-ri" aria-label="voorkeur"></i>` : ''}<b>${ZONE_INFO[z].name}</b></span>
+      ${top.map((z, i) => html`<li key=${z}><span class="pzp-n">${pt.zones.has(z) ? html`<i class="pzp-ri" aria-label="telt als voorkeur"></i>` : ''}<b>${ZONE_INFO[z].name}</b></span>
         <span class="pzp-p num">${pct(z)}%</span><span class="pzp-bar"><i style=${`width:${Math.max(4, (share(z) / max) * 100)}%`} class=${i === 0 ? 'hot' : ''}></i></span></li>`)}
-      ${best && top.indexOf(best) === -1 && html`<li class="pzp-miss"><span class="pzp-n"><i class="pzp-ri" aria-label="voorkeur"></i><b>${ZONE_INFO[best].name}</b></span>
-        <span class="pzp-p num">${pct(best)}%</span><span class="pzp-bar"><i style=${`width:${Math.max(4, (share(best) / max) * 100)}%`}></i></span></li>`}
-      ${best && html`<li class="pzp-leg" aria-hidden="true"><span><i class="pzp-ri"></i>voorkeur</span></li>`}
+      ${best && !top.some((z) => pt.zones.has(z)) && html`<li class="pzp-miss"><span class="pzp-n"><i class="pzp-ri" aria-label="voorkeur"></i><b>${ZONE_INFO[best].name}</b></span>
+        <span class="pzp-p num">${Math.round((pt.sec / tot) * 100)}%</span><span class="pzp-bar"><i style=${`width:${Math.max(4, (pt.sec / tot / max) * 100)}%`}></i></span></li>`}
+      ${best && html`<li class="pzp-leg" aria-hidden="true"><span><i class="pzp-ri"></i>telt als voorkeur</span></li>`}
     </ol>
   </div>`;
 }
@@ -578,8 +603,8 @@ function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
         <span><b class="num">${stats.keeper}</b><small>keeper</small></span>
       </div>
       ${tot > 0 && html`<span class="pe-sub">Waar hij speelde</span>
-      <${PlayedField} zt=${stats.zt} zs=${zonesOf(p)} />
-      ${playedSay(stats.zt, zonesOf(p)) && html`<p class="pzp-say">${playedSay(stats.zt, zonesOf(p))}</p>`}`}
+      <${PlayedField} zt=${stats.zt} zn=${stats.zn} zs=${zonesOf(p)} />
+      ${playedSay(stats.zt, zonesOf(p), stats.zn) && html`<p class="pzp-say">${playedSay(stats.zt, zonesOf(p), stats.zn)}</p>`}`}
     </section>`}
     <section class="card pe-card">
       <div class="pe-row"><span class="pe-rt"><b>In de selectie</b><small>Uit: hij blijft in je seizoensoverzicht, maar staat niet meer bij Wie is er.</small></span>

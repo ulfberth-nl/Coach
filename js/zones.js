@@ -56,6 +56,19 @@ export const slotSide = (i, n) => (n <= 1 ? 'C' : i === 0 ? 'L' : i === n - 1 ? 
 // Vak van plek i in een linie met n plekken. Eén speler achterin is de laatste man.
 export const slotZone = (line, i, n) => (line === 'A' && n === 1 ? 'LM' : line + slotSide(i, n));
 
+// Stond hij op zijn voorkeur (v0.47.30, Raymond)? Ja op hetzelfde vak, en ook op dezelfde linie als zijn
+// voorkeursplek in die opstelling niet bestond: voorkeur midvoor in 2-1-2 (geen middenplek voorin) telt links- en
+// rechtsvoor mee; voorkeur linksmidden met één middenvelder telt centraal midden mee. Laatste man = centraal achter.
+export function onPref(pref, z, n) {
+  if (!pref || !z || zLine(pref) !== zLine(z)) return false;
+  if (pref === 'K' || zSide(pref) === zSide(z)) return true;
+  if (!n) return false;
+  for (let i = 0; i < n; i++) if (slotSide(i, n) === zSide(pref)) return false;
+  return true;
+}
+// sleutel uit zoneN ('VL2', 'LM1', 'K1') → [vak, plekken]
+export const splitZN = (k) => { const m = /^([A-Z]{1,2}?)(\d+)$/.exec(k); return m ? [m[1], +m[2]] : [k, 0]; };
+
 // Hoe graag staat hij op deze kant van de linie: 3 = beste plek, 2 = graag, 0 = geen voorkeur of andere kant.
 // Alleen vakken die de coach echt aantikte tellen (p.zmain/p.zprefs uit playersMap).
 export function sideFit(p, line, side) {

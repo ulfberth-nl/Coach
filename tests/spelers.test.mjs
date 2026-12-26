@@ -74,4 +74,13 @@ assert.equal(steps3[0].shift, undefined, 'speldje: geen schuif');
   assert.deepEqual([even.A, even.M, even.V], [0, 0, 0], 'al gespreid: niets');
   assert.equal(spreadAdj({ A: 'x', M: 1e9 }, { main: 'M', prefs: ['M'] }, w).M > 0, true, 'rare waarden: geen fout');
 }
+// op zijn voorkeur, ook als die plek in de opstelling niet bestond (v0.47.30)
+{
+  const { onPref, splitZN } = await import('../js/zones.js');
+  const ok = [['VC', 'VL', 2], ['VC', 'VR', 2], ['ML', 'MC', 1], ['MR', 'MC', 1], ['AC', 'LM', 1], ['LM', 'AC', 3], ['LM', 'AR', 2], ['AL', 'LM', 1], ['VL', 'VL', 3], ['K', 'K', 1]];
+  const nee = [['VC', 'VL', 3], ['VC', 'VL', 4], ['ML', 'MC', 3], ['ML', 'MR', 3], ['VC', 'MC', 1], ['VL', 'VR', 2], ['AC', 'AL', 3], ['VC', 'VL', 0]];
+  for (const [p, z, n] of ok) assert.equal(onPref(p, z, n), true, `${p} telt ${z} bij ${n}`);
+  for (const [p, z, n] of nee) assert.equal(onPref(p, z, n), false, `${p} telt ${z} bij ${n} niet`);
+  assert.deepEqual(splitZN('VL2'), ['VL', 2]); assert.deepEqual(splitZN('LM1'), ['LM', 1]); assert.deepEqual(splitZN('K1'), ['K', 1]);
+}
 console.log('Spelerstest geslaagd');
