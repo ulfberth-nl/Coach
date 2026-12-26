@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.48.1';
+export const APP_VERSION = '0.48.2';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -476,7 +476,7 @@ export function Team({ state, sub = null }) {
               const next = at === -1 ? cur.concat(c.k) : cur.filter((k) => k !== c.k);
               set((t) => { t.colors = next; delete t.accent; });
             }}>${at !== -1 && html`<b class="acc-n">${at + 1}</b>`}</button>`; })}</div>
-        <span class="small">Kies tot drie, in volgorde. Standaard navy en oranje. Je ziet ze in het schild van je team en, met twee of meer, als strepen op het startscherm. Knoppen en schuifjes zijn altijd donkergrijs.</span>
+        <span class="small">Kies tot drie, in volgorde. Standaard navy en oranje. Je ziet ze in het schild van je team en als strepen op het startscherm. Knoppen en schuifjes zijn altijd donkergrijs.</span>
         <button type="button" class="link" style="align-self:flex-start" onClick=${() => { haptic('select'); window.dispatchEvent(new Event('spabo-splash')); }}>Bekijk het startscherm</button>
       </div>
     </section>

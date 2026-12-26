@@ -7,7 +7,7 @@
 import { html, useEffect, useRef, useState, useMemo } from '../vendor/preact-htm.js';
 import { quoteOfDay, dayKey } from './quotes.js';
 import { devicePrefs, setDevicePref, reduced, haptic } from './motion.js';
-import { teamColors } from './ui.js';
+import { teamColors, DEFAULT_COLORS, CLUB_COLORS } from './ui.js';
 import { playReveal, REVEAL_MS } from './reveal.js';
 
 const DAYS = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
@@ -36,6 +36,19 @@ const lum = (hex) => {
   const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
 };
+// Altijd strepen (v0.48.2, Raymond: 'bij 1 kleur zie ik nu het oude plaatje'): één kleur = die kleur met een
+// donkerder tint ervan (bij zwart en navy een lichtere); geen kleuren = navy en oranje.
+const tone = (hex) => {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const dark = lum(hex) < 0.06;
+  return '#' + rgb.map((c) => Math.round(dark ? c + (255 - c) * 0.16 : c * 0.72).toString(16).padStart(2, '0')).join('');
+};
+export function stripeColors(team) {
+  let cols = teamColors(team).map((c) => c.c);
+  if (!cols.length) cols = DEFAULT_COLORS.map((k) => CLUB_COLORS.find((x) => x.k === k).c);
+  if (cols.length === 1) cols = [cols[0], tone(cols[0])];
+  return cols;
+}
 const rgba = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
 function stripeStyle(cols) {
   const light = cols.find((c) => lum(c) >= 0.3) || '#F5A524';
@@ -76,7 +89,7 @@ function revealOpts(el, cols) {
 }
 
 export function Splash({ onDone, team }) {
-  const cols = teamColors(team).map((c) => c.c);
+  const cols = stripeColors(team);
   const striped = cols.length >= 2;
   const [q, by] = quoteOfDay();
   const words = q.split(/\s+/);
