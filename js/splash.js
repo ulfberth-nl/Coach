@@ -3,11 +3,12 @@
 // allereerste keer (dan komt 'Goed om te weten'), en uit te zetten bij Instellingen → Deze telefoon.
 // Aankleding in de stijl van de plaat: snelheidsstrepen bij binnenkomst, pixelblokjes die opspatten en twinkelen,
 // een glans over de plaat, het label als stempel, de quote woord voor woord met een markeerstift onder de laatste
-// zin, en weg met een schuine veeg. Alles op transform/opacity; bij Minder beweging alleen een fade.
+// zin, en weg met een slag (js/reveal.js): de quote wordt een bal die de banen openscheurt. Alles op transform/opacity; bij Minder beweging alleen een fade.
 import { html, useEffect, useRef, useState, useMemo } from '../vendor/preact-htm.js';
 import { quoteOfDay, dayKey } from './quotes.js';
 import { devicePrefs, setDevicePref, reduced, haptic } from './motion.js';
 import { teamColors } from './ui.js';
+import { playReveal, REVEAL_MS } from './reveal.js';
 
 const DAYS = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
@@ -38,10 +39,41 @@ const lum = (hex) => {
 const rgba = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
 function stripeStyle(cols) {
   const light = cols.find((c) => lum(c) >= 0.3) || '#F5A524';
-  return `--ss0:${cols[0]};--ss-k:${cols[0]};--ss-kt:${lum(cols[0]) > 0.45 ? '#0B1736' : '#FFFFFF'};--ss-l:${light};--ss-hl:${rgba(light, 0.5)};--ss-bar:linear-gradient(90deg, ${cols.join(', ')})`;
+  return `--ss0:${cols[0]};--ss-k:${cols[0]};--ss-kt:${lum(cols[0]) > 0.45 ? '#0B1736' : '#FFFFFF'};--ss-l:${light};--ss-hl:${rgba(light, 0.5)};--ss-bar:linear-gradient(90deg, ${cols.map((c) => (lum(c) < 0.04 ? light : c)).join(', ')})`;
 }
 // zes banen; bij twee kleuren om en om, bij drie in volgorde
 const BANDS = 6, SLOPE = 55, STEP = (200 + SLOPE) / BANDS;
+
+// wat de onthulling nodig heeft: de maten, de plek van de quote en de banen (of de plaat zoals hij nu in beeld staat)
+function revealOpts(el, cols) {
+  const W = el.clientWidth, H = el.clientHeight;
+  const box = el.querySelector(cols ? '.stp-card' : '.sp-q').getBoundingClientRect(), at = el.getBoundingClientRect();
+  const card = { x: box.left - at.left, y: box.top - at.top, w: box.width, h: box.height, alpha: cols ? 0.87 : 0 };
+  let plate = null;
+  if (!cols) {
+    plate = document.createElement('canvas');
+    const d = Math.min(2, window.devicePixelRatio || 1);
+    plate.width = Math.round(W * d); plate.height = Math.round(H * d);
+    const g = plate.getContext('2d'); g.scale(d, d);
+    g.fillStyle = getComputedStyle(el).backgroundColor; g.fillRect(0, 0, W, H);
+    // in Zacht is de plaat een kaart met ronde hoeken, in Strak vult hij het scherm
+    const pl = el.querySelector('.sp-plate'), b = pl.getBoundingClientRect(), x = b.left - at.left, y = b.top - at.top;
+    g.beginPath(); g.roundRect(x, y, b.width, b.height, parseFloat(getComputedStyle(pl).borderTopLeftRadius) || 0); g.clip();
+    const im = el.querySelector('.sp-img');
+    if (im && im.complete && im.naturalWidth) {
+      const r = im.getBoundingClientRect(), f = Math.max(r.width / im.naturalWidth, r.height / im.naturalHeight);
+      const w = im.naturalWidth * f, h = im.naturalHeight * f, pos = parseFloat(getComputedStyle(im).objectPosition.split(' ')[1]) / 100;
+      g.drawImage(im, r.left - at.left + (r.width - w) / 2, r.top - at.top + (r.height - h) * pos, w, h);
+    }
+    {
+      const soft = document.documentElement.dataset.style === 'soft'; // zelfde waas als .sp-shade in de css
+      const s = g.createLinearGradient(0, y, 0, y + b.height);
+      (soft ? [[0.55, 0], [1, 0.28]] : [[0, 0.6], [0.16, 0], [0.4, 0], [0.66, 0.78], [1, 0.96]]).forEach(([p, a]) => s.addColorStop(p, `rgba(8,14,40,${a})`));
+      g.fillStyle = s; g.fillRect(x, y, b.width, b.height);
+    }
+  }
+  return { W, H, cols, plate, card, step: STEP, slope: SLOPE, count: BANDS + 1 };
+}
 
 export function Splash({ onDone, team }) {
   const cols = teamColors(team).map((c) => c.c);
@@ -57,6 +89,8 @@ export function Splash({ onDone, team }) {
   const [out, setOut] = useState(false);
   const [img, setImg] = useState(false);
   const gone = useRef(false);
+  const root = useRef(null);
+  const stop = useRef(null);
   const d = new Date();
   const pix = useMemo(() => {
     const r = rng(d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate());
@@ -83,15 +117,18 @@ export function Splash({ onDone, team }) {
   const close = () => {
     if (gone.current) return;
     gone.current = true;
+    let played = false;
+    if (!reduced()) { try { stop.current = playReveal(root.current, revealOpts(root.current, striped ? cols : null)); played = true; } catch (e) { /* zonder canvas: een fade */ } }
+    if (!played) root.current.classList.add('plain');
     setOut(true);
-    setTimeout(onDone, reduced() ? 0 : 620);
+    setTimeout(onDone, reduced() ? 0 : played ? REVEAL_MS : 220);
   };
   useEffect(() => {
     markSplashSeen();
     const t = setTimeout(close, ms);
     const key = (e) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') close(); };
     window.addEventListener('keydown', key);
-    return () => { clearTimeout(t); window.removeEventListener('keydown', key); };
+    return () => { clearTimeout(t); if (stop.current) stop.current(); window.removeEventListener('keydown', key); };
   }, []);
   const quote = html`<figure class="sp-q" aria-hidden="true">
       <span class="sp-kick">Quote van de dag</span>
@@ -99,7 +136,7 @@ export function Splash({ onDone, team }) {
       <figcaption>— ${by}</figcaption>
     </figure>`;
   if (striped) {
-    return html`<div class=${'splash stripes' + (out ? ' out' : '')} role="dialog" aria-modal="true" aria-label=${'Quote van de dag: ' + q + ' ' + by}
+    return html`<div ref=${root} class=${'splash stripes' + (out ? ' out' : '')} role="dialog" aria-modal="true" aria-label=${'Quote van de dag: ' + q + ' ' + by}
         style=${`--ms:${ms}ms;--wd:${wordsDone.toFixed(2)}s;` + stripeStyle(cols)} onClick=${() => { haptic('select'); close(); }}>
       <svg class="stp-bg" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
         ${Array.from({ length: BANDS + 1 }, (_, i) => { const a = i * STEP - STEP * 0.5, b = a + STEP;
@@ -113,7 +150,7 @@ export function Splash({ onDone, team }) {
       </div>
     </div>`;
   }
-  return html`<div class=${'splash' + (out ? ' out' : '') + (img ? ' loaded' : '')} role="dialog" aria-modal="true" aria-label=${'Quote van de dag: ' + q + ' ' + by}
+  return html`<div ref=${root} class=${'splash' + (out ? ' out' : '') + (img ? ' loaded' : '')} role="dialog" aria-modal="true" aria-label=${'Quote van de dag: ' + q + ' ' + by}
       style=${`--ms:${ms}ms;--wd:${wordsDone.toFixed(2)}s`} onClick=${() => { haptic('select'); close(); }}>
     <div class="sp-plate">
     <img class="sp-img" src="img/start.webp" alt="" decoding="async" onLoad=${() => setImg(true)} />

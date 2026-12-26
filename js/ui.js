@@ -1156,27 +1156,26 @@ export function BenchScroll({ focus = null, children }) {
 export const justDragged = (ref) => !!(ref.current && ref.current.dataset.justDragged);
 
 // ---------- logo's ----------
-// Clubkleuren (v0.47.29): de kleur van knoppen, schuifjes en tabbladen volgt het team. Blauw is de standaard.
-// De waarden voor licht en donker staan in css/app.css (data-accent); hier de naam, het rondje en het schild.
+// Kleur van het schild bij oude teams (v0.47.29) die nog geen clubkleuren kozen. De knoppen volgen het team niet meer (v0.48.0).
 export const ACCENTS = [
   { k: 'blauw', name: 'Blauw', c: '#1F3C88' }, { k: 'groen', name: 'Groen', c: '#146C43' }, { k: 'rood', name: 'Rood', c: '#B42318' },
   { k: 'oranje', name: 'Oranje', c: '#C2410C' }, { k: 'geel', name: 'Geel', c: '#B7791F' }, { k: 'paars', name: 'Paars', c: '#5B2A9E' },
   { k: 'turkoois', name: 'Turquoise', c: '#0E7490' }, { k: 'zwart', name: 'Zwart', c: '#1F2937' }
 ];
 export const accentOf = (team) => (team && ACCENTS.find((a) => a.k === team.accent && a.k !== 'blauw')) || null;
-// Clubkleuren (v0.47.34): tot drie per team, in volgorde. De eerste die een knopkleur heeft (wit niet) kleurt de
-// knoppen; met twee of meer krijgt het startscherm diagonale strepen in deze kleuren.
+// Clubkleuren (v0.47.34): tot drie per team, in volgorde, voor het schild en (met twee of meer) de
+// diagonale strepen op het startscherm. De knoppen staan hier los van: die zijn altijd donkergrijs (v0.48.0).
 export const CLUB_COLORS = [
-  { k: 'blauw', name: 'Navy', c: '#1F3C88', acc: null }, { k: 'lichtblauw', name: 'Lichtblauw', c: '#3C8DDE', acc: null },
-  { k: 'rood', name: 'Rood', c: '#C8102E', acc: 'rood' }, { k: 'bordeaux', name: 'Bordeaux', c: '#7A1F33', acc: 'rood' },
-  { k: 'oranje', name: 'Oranje', c: '#F2701F', acc: 'oranje' }, { k: 'geel', name: 'Geel', c: '#F5C400', acc: 'geel' },
-  { k: 'groen', name: 'Groen', c: '#1E8A4C', acc: 'groen' }, { k: 'turkoois', name: 'Turquoise', c: '#0E8FA6', acc: 'turkoois' },
-  { k: 'paars', name: 'Paars', c: '#5B2A9E', acc: 'paars' }, { k: 'zwart', name: 'Zwart', c: '#1A1A1A', acc: 'zwart' },
-  { k: 'wit', name: 'Wit', c: '#FFFFFF', acc: undefined }
+  { k: 'blauw', name: 'Navy', c: '#1F3C88' }, { k: 'lichtblauw', name: 'Lichtblauw', c: '#3C8DDE' },
+  { k: 'rood', name: 'Rood', c: '#C8102E' }, { k: 'bordeaux', name: 'Bordeaux', c: '#7A1F33' },
+  { k: 'oranje', name: 'Oranje', c: '#F2701F' }, { k: 'geel', name: 'Geel', c: '#F5C400' },
+  { k: 'groen', name: 'Groen', c: '#1E8A4C' }, { k: 'turkoois', name: 'Turquoise', c: '#0E8FA6' },
+  { k: 'paars', name: 'Paars', c: '#5B2A9E' }, { k: 'zwart', name: 'Zwart', c: '#1A1A1A' },
+  { k: 'wit', name: 'Wit', c: '#FFFFFF' }
 ];
 export const CLUB_KEYS = CLUB_COLORS.map((x) => x.k);
 // de clubkleuren van een team; oude teams met alleen een knopkleur hebben die als eerste. Zonder keuze: navy en
-// oranje, de standaardkleuren van de app (Raymond, v0.47.35)
+// oranje, de standaardkleuren (Raymond, v0.47.35)
 export const DEFAULT_COLORS = ['blauw', 'oranje'];
 export function teamColors(team) {
   if (!team) return [];
@@ -1184,11 +1183,6 @@ export function teamColors(team) {
   if (Array.isArray(team.colors)) return pick(team.colors);
   const a = team.accent && CLUB_COLORS.find((x) => x.k === team.accent);
   return a ? [a] : pick(DEFAULT_COLORS);
-}
-// knopkleur bij deze clubkleuren: de eerste die er een heeft; wit slaat hij over, blauw is de standaard (null)
-export function accentOfColors(keys) {
-  for (const k of keys) { const c = CLUB_COLORS.find((x) => x.k === k); if (c && c.acc !== undefined) return c.acc; }
-  return null;
 }
 export function TeamBadge({ team, size = 64 }) {
   if (team.logo) return html`<img src=${team.logo} alt=${team.name} width=${size} height=${size} style=${`width:${size}px;height:${size}px;border-radius:999px;object-fit:cover;background:#fff`} />`;

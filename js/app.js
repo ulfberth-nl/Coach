@@ -136,9 +136,6 @@ function App() {
     const tm = setTimeout(() => { setDevicePref('dayCheck', todayISO()); setDayCheck(items); }, 900);
     return () => clearTimeout(tm);
   }, [terms, splash, liveNow, news, wake]);
-  // clubkleur (v0.47.29): het actieve team bepaalt de kleur; bewaard als apparaatvoorkeur voor het eerste beeld
-  const accent = activeTeam(state).accent || null;
-  useEffect(() => { if ((devicePrefs().accent || null) !== accent) setDevicePref('accent', accent); }, [accent]);
   // rondleiding (v0.47.29): eerste start in het demoteam, op het Wedstrijd-scherm, na Goed om te weten en de quote
   const [tour, setTour] = useState(false);
   useEffect(() => {

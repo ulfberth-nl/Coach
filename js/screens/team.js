@@ -2,7 +2,7 @@ import { html, useEffect, useRef, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam, currentMatch, exportData, importData, restorePrevious, addDemo, resetDemo, dropTeam } from '../store.js';
 import { periodWord, ploegenOn } from '../match.js';
 import { suggestKeeper } from './home.js';
-import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS, CLUB_COLORS, teamColors, accentOfColors } from '../ui.js';
+import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS, CLUB_COLORS, teamColors } from '../ui.js';
 import { devicePrefs, setDevicePref, onDevicePrefs, osReduced, haptic } from '../motion.js';
 import { PROFILES, PROFILE_ORDER, profileOf, cachedTune, rememberTune, consequences, setProfile } from '../profiles.js';
 import { compute } from '../compute.js';
@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.35';
+export const APP_VERSION = '0.48.0';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -474,9 +474,9 @@ export function Team({ state, sub = null }) {
               haptic('select');
               if (at === -1 && cur.length >= 3) { toast('Maximaal drie kleuren: tik er eerst een weg'); return; }
               const next = at === -1 ? cur.concat(c.k) : cur.filter((k) => k !== c.k);
-              set((t) => { t.colors = next; const a = accentOfColors(next); if (a) t.accent = a; else delete t.accent; });
+              set((t) => { t.colors = next; delete t.accent; });
             }}>${at !== -1 && html`<b class="acc-n">${at + 1}</b>`}</button>`; })}</div>
-        <span class="small">Kies tot drie, in volgorde. Standaard navy en oranje. De eerste kleurt ook knoppen en schuifjes; het veld blijft blauw. Met twee of meer krijgt het startscherm strepen in je clubkleuren.</span>
+        <span class="small">Kies tot drie, in volgorde. Standaard navy en oranje. Je ziet ze in het schild van je team en, met twee of meer, als strepen op het startscherm. Knoppen en schuifjes zijn altijd donkergrijs.</span>
         ${teamColors(team).length >= 2 && html`<button type="button" class="link" style="align-self:flex-start" onClick=${() => { haptic('select'); window.dispatchEvent(new Event('spabo-splash')); }}>Bekijk het startscherm</button>`}
       </div>
     </section>

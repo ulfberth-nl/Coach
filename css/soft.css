@@ -77,7 +77,7 @@ html[data-style=soft] .input, html[data-style=soft] textarea.input, html[data-st
 
 /* ---------- keuzes: een holle goot met een bolle knop erin ---------- */
 html[data-style=soft] .seg { border: none; background: var(--sf); box-shadow: var(--sf-in-s); }
-html[data-style=soft] .seg .seg-ind { box-shadow: 3px 3px 8px rgba(31,60,136,.35), -2px -2px 6px var(--sf-hi); }
+html[data-style=soft] .seg .seg-ind { box-shadow: 3px 3px 8px rgba(31,41,55,.35), -2px -2px 6px var(--sf-hi); }
 html[data-style=soft] .sheet-tabs .seg { background: var(--sf); box-shadow: var(--sf-in-s); }
 html[data-style=soft] .sheet-tabs .seg .seg-ind { background: var(--sf); box-shadow: var(--sf-up-xs); }
 
@@ -302,7 +302,7 @@ html[data-style=soft] .kpis > div { box-shadow: var(--sf-flat); }
 html[data-style=soft] .dockbtn { box-shadow: var(--sf-flat); }
 html[data-style=soft] .sheet-foot .btn.ghostblue { box-shadow: var(--sf-flat); }
 html[data-style=soft] .card .seg, html[data-style=soft] .sheet .seg, html[data-style=soft] .seg { box-shadow: var(--sf-flat); background: var(--sf-deep); }
-html[data-style=soft] .seg .seg-ind { box-shadow: 0 2px 6px rgba(31,60,136,.28); }
+html[data-style=soft] .seg .seg-ind { box-shadow: 0 2px 6px rgba(31,41,55,.28); }
 html[data-style=soft] .sheet-tabs .seg .seg-ind { background: var(--sf); box-shadow: 0 1px 4px rgba(20,30,50,.18); }
 html[data-style=soft] .input, html[data-style=soft] textarea.input, html[data-style=soft] select.input { box-shadow: var(--sf-flat); background: var(--sf-deep); }
 html[data-style=soft] .island.calm { box-shadow: var(--sf-flat); }
@@ -586,13 +586,7 @@ html[data-style=soft] .acc-sw { box-shadow: var(--sf-up-s); }
 html[data-style=soft] .acc-sw.on { box-shadow: 0 0 0 3px var(--sf), 0 0 0 5px var(--sw), var(--sf-up-s); }
 
 /* v0.47.29: clubkleur, de schaduw van gekleurde knoppen in Zacht licht */
-html[data-style=soft][data-accent=groen]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(20,108,67,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
-html[data-style=soft][data-accent=rood]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(180,35,24,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
-html[data-style=soft][data-accent=oranje]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(194,65,12,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
-html[data-style=soft][data-accent=geel]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(154,91,5,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
-html[data-style=soft][data-accent=paars]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(91,42,158,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
-html[data-style=soft][data-accent=turkoois]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(14,116,144,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
-html[data-style=soft][data-accent=zwart]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(31,41,55,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+html[data-style=soft][data-accent=grijs]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(31,41,55,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
 
 /* v0.47.31: meters en goten in Zacht: echt ingedrukt, het midden bol */
 html[data-style=soft] .pzr-g { background: var(--sf); box-shadow: var(--sf-in); }
