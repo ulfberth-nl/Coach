@@ -308,7 +308,7 @@ export function cleanImport(s) {
     delete t.seen;
     if (t.accent != null && ['groen', 'rood', 'oranje', 'geel', 'paars', 'turkoois', 'zwart'].indexOf(t.accent) === -1) delete t.accent;
     if (t.colors != null) {
-      const ok = ['blauw', 'lichtblauw', 'rood', 'bordeaux', 'oranje', 'geel', 'groen', 'turkoois', 'paars', 'zwart', 'wit'];
+      const ok = ['blauw', 'lichtblauw', 'rood', 'bordeaux', 'oranje', 'geel', 'groen', 'turkoois', 'paars', 'zwart', 'lichtgrijs', 'wit'];
       t.colors = Array.isArray(t.colors) ? [...new Set(t.colors.filter((k) => ok.indexOf(k) !== -1))].slice(0, 3) : [];
     }
     clampN(t, 'periods', 1, 4, 2);

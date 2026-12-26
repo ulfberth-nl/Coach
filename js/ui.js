@@ -1171,7 +1171,7 @@ export const CLUB_COLORS = [
   { k: 'oranje', name: 'Oranje', c: '#F2701F' }, { k: 'geel', name: 'Geel', c: '#F5C400' },
   { k: 'groen', name: 'Groen', c: '#1E8A4C' }, { k: 'turkoois', name: 'Turquoise', c: '#0E8FA6' },
   { k: 'paars', name: 'Paars', c: '#5B2A9E' }, { k: 'zwart', name: 'Zwart', c: '#1A1A1A' },
-  { k: 'wit', name: 'Wit', c: '#FFFFFF' }
+  { k: 'lichtgrijs', name: 'Lichtgrijs', c: '#C5CAD1' }, { k: 'wit', name: 'Wit', c: '#FFFFFF' }   // lichtgrijs: v0.48.1 (Raymond), twaalf = twee volle rijen
 ];
 export const CLUB_KEYS = CLUB_COLORS.map((x) => x.k);
 // de clubkleuren van een team; oude teams met alleen een knopkleur hebben die als eerste. Zonder keuze: navy en
@@ -1191,7 +1191,7 @@ export function TeamBadge({ team, size = 64 }) {
   const cc = Array.isArray(team.colors) ? teamColors(team) : [];
   const fillC = cc.find((c) => c.k !== 'wit');
   const ringC = fillC && cc.find((c) => c !== fillC);
-  const light = fillC && (fillC.k === 'geel');
+  const light = fillC && (fillC.k === 'geel' || fillC.k === 'lichtgrijs');   // donkere letters op een lichte kleur
   const fill = fillC ? fillC.c : accentOf(team) ? accentOf(team).c : team.demo ? '#F2701F' : '#1F3C88';
   const ring = ringC ? ringC.c : team.demo || accentOf(team) || fillC ? '#fff' : '#F5A524';
   const ringOp = ringC ? 1 : team.demo || accentOf(team) || fillC ? 0.55 : 1;

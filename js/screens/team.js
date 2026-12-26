@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.48.0';
+export const APP_VERSION = '0.48.1';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -469,7 +469,7 @@ export function Team({ state, sub = null }) {
       <div class="col" style="gap:8px">
         <span class="t" style="font-weight:800">Clubkleuren</span>
         <div class="acc-row club" role="group" aria-label="Clubkleuren, tot drie">${CLUB_COLORS.map((c) => { const cur = teamColors(team).map((x) => x.k); const at = cur.indexOf(c.k);
-          return html`<button type="button" key=${c.k} aria-pressed=${at !== -1 ? 'true' : 'false'} aria-label=${c.name + (at !== -1 ? ', kleur ' + (at + 1) : '')} class=${'acc-sw' + (at !== -1 ? ' on' : '') + (c.k === 'wit' ? ' wit' : '') + (c.k === 'geel' ? ' licht' : '')} style=${'--sw:' + c.c}
+          return html`<button type="button" key=${c.k} aria-pressed=${at !== -1 ? 'true' : 'false'} aria-label=${c.name + (at !== -1 ? ', kleur ' + (at + 1) : '')} class=${'acc-sw' + (at !== -1 ? ' on' : '') + (c.k === 'wit' ? ' wit' : '') + (c.k === 'geel' || c.k === 'lichtgrijs' ? ' licht' : '')} style=${'--sw:' + c.c}
             onClick=${() => {
               haptic('select');
               if (at === -1 && cur.length >= 3) { toast('Maximaal drie kleuren: tik er eerst een weg'); return; }
@@ -477,7 +477,7 @@ export function Team({ state, sub = null }) {
               set((t) => { t.colors = next; delete t.accent; });
             }}>${at !== -1 && html`<b class="acc-n">${at + 1}</b>`}</button>`; })}</div>
         <span class="small">Kies tot drie, in volgorde. Standaard navy en oranje. Je ziet ze in het schild van je team en, met twee of meer, als strepen op het startscherm. Knoppen en schuifjes zijn altijd donkergrijs.</span>
-        ${teamColors(team).length >= 2 && html`<button type="button" class="link" style="align-self:flex-start" onClick=${() => { haptic('select'); window.dispatchEvent(new Event('spabo-splash')); }}>Bekijk het startscherm</button>`}
+        <button type="button" class="link" style="align-self:flex-start" onClick=${() => { haptic('select'); window.dispatchEvent(new Event('spabo-splash')); }}>Bekijk het startscherm</button>
       </div>
     </section>
 
