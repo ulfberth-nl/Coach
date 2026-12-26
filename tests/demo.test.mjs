@@ -88,4 +88,26 @@ const ids = team.players.map((p) => p.id);
   assert.equal(M.syncSeen([m], t), true); assert.equal(t.seen, undefined, 'uit: weg');
 }
 
+// andere opstelling halverwege (2-1-2 → 2-2-1): elk stuk telt met het aantal plekken van dat moment (v0.47.30)
+{
+  const t = store.demoTeam();
+  const pr = t.players.map((p) => p.id);
+  const m = M.createMatch(t, { present: pr, keeperId: t.players.find((p) => p.main === 'K').id, priority: 'eerlijk' });
+  const L = M.periodLen(t);
+  M.startClock(m); M.pauseClock(m);
+  m.clock.accum = Math.round(L / 2);
+  const st = M.derive(m, t, M.gameTime(m, t)).state;
+  const fw = Object.keys(st.pos).find((id) => st.pos[id] === 'V');
+  assert.ok(M.changeFormation(m, t, fw, 'M'), 'opstelling gewisseld');
+  while (!m.finished) { m.clock.accum = L; M.endPeriod(m, t); }
+  const s = M.summary(m, t);
+  const keys = new Set(); for (const id in s.zoneN) for (const k in s.zoneN[id]) keys.add(k);
+  assert.ok(keys.has('VL2') && keys.has('VC1'), 'twee aanvallers en daarna één: ' + [...keys].join(' '));
+  const { onPref, splitZN } = await import('../js/zones.js');
+  const alone = Object.keys(s.zoneN).find((id) => s.zoneN[id].VC1);
+  const zn = s.zoneN[alone]; let pref = 0, tot = 0;
+  for (const k in zn) { const [z, n] = splitZN(k); tot += zn[k]; if (onPref('VC', z, n)) pref += zn[k]; }
+  assert.ok(Math.abs(pref - tot) < 0.01, 'voorkeur midvoor: buitenplek bij twee aanvallers en midvoor bij één tellen allebei');
+}
+
 console.log('Demoteamtest geslaagd');
