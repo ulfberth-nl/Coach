@@ -1167,7 +1167,7 @@ export const accentOf = (team) => (team && ACCENTS.find((a) => a.k === team.acce
 // Clubkleuren (v0.47.34): tot drie per team, in volgorde. De eerste die een knopkleur heeft (wit niet) kleurt de
 // knoppen; met twee of meer krijgt het startscherm diagonale strepen in deze kleuren.
 export const CLUB_COLORS = [
-  { k: 'blauw', name: 'Blauw', c: '#1F3C88', acc: null }, { k: 'lichtblauw', name: 'Lichtblauw', c: '#3C8DDE', acc: null },
+  { k: 'blauw', name: 'Navy', c: '#1F3C88', acc: null }, { k: 'lichtblauw', name: 'Lichtblauw', c: '#3C8DDE', acc: null },
   { k: 'rood', name: 'Rood', c: '#C8102E', acc: 'rood' }, { k: 'bordeaux', name: 'Bordeaux', c: '#7A1F33', acc: 'rood' },
   { k: 'oranje', name: 'Oranje', c: '#F2701F', acc: 'oranje' }, { k: 'geel', name: 'Geel', c: '#F5C400', acc: 'geel' },
   { k: 'groen', name: 'Groen', c: '#1E8A4C', acc: 'groen' }, { k: 'turkoois', name: 'Turquoise', c: '#0E8FA6', acc: 'turkoois' },
@@ -1175,12 +1175,15 @@ export const CLUB_COLORS = [
   { k: 'wit', name: 'Wit', c: '#FFFFFF', acc: undefined }
 ];
 export const CLUB_KEYS = CLUB_COLORS.map((x) => x.k);
-// de clubkleuren van een team; oude teams met alleen een knopkleur hebben die als eerste
+// de clubkleuren van een team; oude teams met alleen een knopkleur hebben die als eerste. Zonder keuze: navy en
+// oranje, de standaardkleuren van de app (Raymond, v0.47.35)
+export const DEFAULT_COLORS = ['blauw', 'oranje'];
 export function teamColors(team) {
   if (!team) return [];
-  if (Array.isArray(team.colors)) return team.colors.map((k) => CLUB_COLORS.find((x) => x.k === k)).filter(Boolean).slice(0, 3);
+  const pick = (keys) => keys.map((k) => CLUB_COLORS.find((x) => x.k === k)).filter(Boolean).slice(0, 3);
+  if (Array.isArray(team.colors)) return pick(team.colors);
   const a = team.accent && CLUB_COLORS.find((x) => x.k === team.accent);
-  return a ? [a] : [];
+  return a ? [a] : pick(DEFAULT_COLORS);
 }
 // knopkleur bij deze clubkleuren: de eerste die er een heeft; wit slaat hij over, blauw is de standaard (null)
 export function accentOfColors(keys) {

@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.34';
+export const APP_VERSION = '0.47.35';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -476,7 +476,7 @@ export function Team({ state, sub = null }) {
               const next = at === -1 ? cur.concat(c.k) : cur.filter((k) => k !== c.k);
               set((t) => { t.colors = next; const a = accentOfColors(next); if (a) t.accent = a; else delete t.accent; });
             }}>${at !== -1 && html`<b class="acc-n">${at + 1}</b>`}</button>`; })}</div>
-        <span class="small">Kies tot drie, in volgorde. De eerste kleurt ook knoppen en schuifjes; het veld blijft blauw. Met twee of meer krijgt het startscherm strepen in je clubkleuren.</span>
+        <span class="small">Kies tot drie, in volgorde. Standaard navy en oranje. De eerste kleurt ook knoppen en schuifjes; het veld blijft blauw. Met twee of meer krijgt het startscherm strepen in je clubkleuren.</span>
         ${teamColors(team).length >= 2 && html`<button type="button" class="link" style="align-self:flex-start" onClick=${() => { haptic('select'); window.dispatchEvent(new Event('spabo-splash')); }}>Bekijk het startscherm</button>`}
       </div>
     </section>
