@@ -4473,3 +4473,16 @@ html[data-theme=dark][data-accent=zwart] { --blue: #4B5563; --blue-ink: #E5E7EB;
 .pzp-wrap { padding-bottom: 14px; }
 .reduce .pzr-f { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pzr-f { animation: none; } }
+
+/* ===== v0.47.32: ruime goten (Raymond): elk staafje ligt in een ingedrukte goot met lucht eromheen ===== */
+:root { --goot-bg: var(--bg); --goot-sh: inset 0 1px 3px var(--pzp-sh); }
+.pbar { box-sizing: border-box; height: 20px; padding: 4px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
+.pbar > span { gap: 2px; }
+.posbar { box-sizing: border-box; gap: 3px; height: 20px; padding: 4px; border-radius: 99px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
+.posbar span { min-width: 8px; }
+.sp-pb { box-sizing: border-box; height: 20px; padding: 4px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
+.pzp-bar { height: 18px; padding: 4px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
+.bt-bar { box-sizing: border-box; height: 10px; padding: 2px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
+.bt-bar b { top: -1px; bottom: -1px; }
+/* het vak van zijn voorkeur in het veld vet, zonder ring */
+.pzp-z.best .pz-code { color: var(--pz-ink); font-weight: 900; opacity: 1; text-shadow: none; }

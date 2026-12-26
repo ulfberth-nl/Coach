@@ -558,7 +558,7 @@ function PlayedField({ zt, zs, zn = {}, p }) {
             return html`<g key=${z} class="pz-hz pzp-hz" style=${'--lv:' + lv(z).toFixed(3)}>${LOBES[z].map(([dx, dy, rx, ry, k], i) => { const g = i ? grow : 1;
               return html`<ellipse key=${i} cx=${x + dx * g} cy=${y + dy * g} rx=${rx * g} ry=${ry * g} fill="url(#pzp-g)" style=${'--k:' + k} />`; })}</g>`; })}</g>
         </svg>
-        ${ALL.map((z) => html`<span key=${z} style=${zStyle(z)} class=${'pz pzp-z pz-' + z.toLowerCase() + (lv(z) > 0 ? ' on' : ' none')} aria-hidden="true"><span class="pz-code">${ZONE_INFO[z].code}</span></span>`)}
+        ${ALL.map((z) => html`<span key=${z} style=${zStyle(z)} class=${'pz pzp-z pz-' + z.toLowerCase() + (lv(z) > 0 ? ' on' : ' none') + (!zs.derived && z === zs.zmain ? ' best' : '')} aria-hidden="true"><span class="pz-code">${ZONE_INFO[z].code}</span></span>`)}
       </div>
       <ol class="pzp-top">
         ${top.map((z, i) => html`<li key=${z}><span class="pzp-n"><b>${ZONE_INFO[z].name}</b></span>

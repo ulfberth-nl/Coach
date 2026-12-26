@@ -597,3 +597,10 @@ html[data-style=soft][data-accent=zwart]:not([data-theme=dark]) { --sf-acc: 5px 
 /* v0.47.31: meters en goten in Zacht: echt ingedrukt, het midden bol */
 html[data-style=soft] .pzr-g { background: var(--sf); box-shadow: var(--sf-in); }
 html[data-style=soft] .pzr-c { background: var(--sf); box-shadow: var(--sf-up-s); }
+
+/* v0.47.32: ruime goten in Zacht: dezelfde ingedrukte goot overal, iets dieper en met meer lucht */
+html[data-style=soft] { --goot-bg: color-mix(in oklab, var(--sf-lo) 8%, transparent); --goot-sh: var(--gl-in); }
+html[data-style=soft] .pbar, html[data-style=soft] .posbar, html[data-style=soft] .sp-pb, html[data-style=soft] .pzp-bar { height: 20px; padding: 4px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
+html[data-style=soft] .pzp-bar { height: 18px; }
+html[data-style=soft] .bt-bar { height: 10px; padding: 2px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
+html[data-style=soft] .pt-track::before { inset: -5px -6px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
