@@ -4331,8 +4331,8 @@ html[data-theme=dark] { --ro-trough: #263049; }
 @media (max-width: 340px) { .i-kv { display: none; } .i-kw { display: inline; } }
 
 /* ===== v0.47.29: waar hij echt speelde (warmtebeeld uit de gespeelde tijd, met de voorkeur als stippelring) ===== */
-:root { --pzp-ring: #C48CFF; --pzp-hot: linear-gradient(90deg, #F59A3C, #9B5CF0); --pzp-bar: #F59A3C; }
-html[data-theme=dark] { --pzp-ring: #D9B8FF; }
+:root { --pzp-hot: linear-gradient(90deg, #F59A3C, #9B5CF0); --pzp-bar: #F59A3C; --pzp-sh: rgba(13,27,69,.16); --pzr-best: #9B5CF0; --pzr-graag: #F59A3C; --pzr-other: #8A97AE; }
+html[data-theme=dark] { --pzp-sh: rgba(0,0,0,.55); --pzr-best: #B184FF; --pzr-other: #6E7A90; }
 .pe-sub { display: block; padding: 4px 14px 8px; font-size: 12.5px; font-weight: 800; letter-spacing: .02em; color: var(--muted); }
 .pzp { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); gap: 14px; align-items: center; padding: 0 14px; }
 .pzp-field { max-width: none; border-radius: 16px; }
@@ -4342,20 +4342,12 @@ html[data-theme=dark] { --pzp-ring: #D9B8FF; }
 .pzp-z.none .pz-code { opacity: .55; }
 .pzp-z.on .pz-code { color: var(--pz-ink); text-shadow: none; }
 .pzp-hz { scale: 1; transition: none; }
-.pzp-ring { fill: none; stroke: var(--pzp-ring); stroke-width: .55; stroke-dasharray: 1.4 1; }
 .pzp-top { display: flex; flex-direction: column; gap: 11px; margin: 0; padding: 0; list-style: none; }
 .pzp-top li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
 .pzp-n { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .pzp-n b { min-width: 0; font-size: calc(13.5px * var(--fsl)); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
-.pzp-ri { flex: none; width: 12px; height: 12px; border: 2px dashed var(--pzp-ring); border-radius: 99px; box-sizing: border-box; }
-.pzp-top li.pzp-leg { display: flex; margin-top: -2px; }
-.pzp-leg span { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800; color: var(--muted); }
 .pzp-p { font-size: calc(13px * var(--fsl)); font-weight: 900; }
-.pzp-bar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--bg); overflow: hidden; }
-.pzp-bar i { display: block; height: 100%; border-radius: 99px; background: var(--pzp-bar); }
 .pzp-bar i.hot { background: var(--pzp-hot); }
-.pzp-miss { opacity: .8; }
-.pzp-say { margin: 12px 14px 14px; font-size: calc(13.5px * var(--fs)); font-weight: 700; line-height: 1.4; color: var(--muted); }
 @media (max-width: 340px) { .pzp { grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: 10px; } .pzp-n b { font-size: 12.5px; } }
 
 /* ===== v0.47.29: rondleiding (vier kaarten om opzij te vegen, eerste start in het demoteam) ===== */
@@ -4456,3 +4448,28 @@ html[data-theme=dark][data-accent=zwart] { --blue: #4B5563; --blue-ink: #E5E7EB;
 .acc-sw::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); pointer-events: none; }
 .acc-sw { position: relative; }
 .acc-sw:active { scale: .9; }
+
+/* ===== v0.47.31: waar hij speelde opnieuw ingedeeld: voorkeur in woorden, ruimere goten, drie ronde meters ===== */
+.pzp-pref { display: flex; flex-direction: column; gap: 2px; margin: 0 14px 12px; font-size: calc(15px * var(--fs)); line-height: 1.35; color: var(--muted); }
+.pzp-pref b { color: var(--ink); font-weight: 900; }
+.pzp-pref span { font-size: calc(13.5px * var(--fs)); }
+.pzp-pref .pzp-pm { font-size: inherit; }
+.pzp-top { gap: 14px; }
+.pzp-bar { grid-column: 1 / -1; box-sizing: border-box; height: 14px; padding: 3px; border-radius: 99px; background: var(--bg); box-shadow: inset 0 1px 3px var(--pzp-sh); overflow: hidden; }
+.pzp-bar i { display: block; height: 100%; border-radius: 99px; background: var(--pzp-bar); }
+.pzr-row { display: flex; justify-content: center; gap: clamp(10px, 4vw, 22px); margin: 18px 14px 4px; }
+.pzr { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pzr-g { position: relative; width: clamp(68px, 22vw, 86px); aspect-ratio: 1; border-radius: 99px; background: var(--bg); box-shadow: inset 0 2px 5px var(--pzp-sh); }
+.pzr-g svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; overflow: visible; }
+.pzr-f { fill: none; stroke-width: 9; stroke-linecap: round; stroke-dashoffset: var(--off); animation: pzrIn 1.1s var(--spring-play) both; }
+.pzr.best .pzr-f { stroke: var(--pzr-best); }
+.pzr.graag .pzr-f { stroke: var(--pzr-graag); }
+.pzr.other .pzr-f { stroke: var(--pzr-other); }
+@keyframes pzrIn { from { stroke-dashoffset: var(--c); } }
+.pzr-c { position: absolute; inset: 15%; display: grid; place-items: center; border-radius: 99px; background: var(--card); box-shadow: 0 1px 3px var(--pzp-sh); }
+.pzr-c b { font-size: clamp(15px, 4.6vw, 19px); font-weight: 900; }
+.pzr-l { font-size: calc(13px * var(--fsl)); font-weight: 800; color: var(--muted); }
+.pzr-note { margin: 10px 14px 0; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.pzp-wrap { padding-bottom: 14px; }
+.reduce .pzr-f { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pzr-f { animation: none; } }

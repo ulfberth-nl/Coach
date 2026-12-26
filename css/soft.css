@@ -593,3 +593,7 @@ html[data-style=soft][data-accent=geel]:not([data-theme=dark]) { --sf-acc: 5px 5
 html[data-style=soft][data-accent=paars]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(91,42,158,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
 html[data-style=soft][data-accent=turkoois]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(14,116,144,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
 html[data-style=soft][data-accent=zwart]:not([data-theme=dark]) { --sf-acc: 5px 5px 12px rgba(31,41,55,.38), -4px -4px 10px var(--sf-hi), inset 1px 1px 0 rgba(255,255,255,.22); }
+
+/* v0.47.31: meters en goten in Zacht: echt ingedrukt, het midden bol */
+html[data-style=soft] .pzr-g { background: var(--sf); box-shadow: var(--sf-in); }
+html[data-style=soft] .pzr-c { background: var(--sf); box-shadow: var(--sf-up-s); }
