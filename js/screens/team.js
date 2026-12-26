@@ -2,7 +2,7 @@ import { html, useEffect, useRef, useState } from '../../vendor/preact-htm.js';
 import { update, activeTeam, currentMatch, exportData, importData, restorePrevious, addDemo, resetDemo, dropTeam } from '../store.js';
 import { periodWord, ploegenOn } from '../match.js';
 import { suggestKeeper } from './home.js';
-import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS, ACCENTS } from '../ui.js';
+import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS, CLUB_COLORS, teamColors, accentOfColors } from '../ui.js';
 import { devicePrefs, setDevicePref, onDevicePrefs, osReduced, haptic } from '../motion.js';
 import { PROFILES, PROFILE_ORDER, profileOf, cachedTune, rememberTune, consequences, setProfile } from '../profiles.js';
 import { compute } from '../compute.js';
@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.47.33';
+export const APP_VERSION = '0.47.34';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -467,11 +467,17 @@ export function Team({ state, sub = null }) {
       </div>
       <span class="small">Het logo zie je als je een doelpunt invoert. Het blijft op deze telefoon.</span>
       <div class="col" style="gap:8px">
-        <span class="t" style="font-weight:800">Clubkleur</span>
-        <div class="acc-row" role="radiogroup" aria-label="Clubkleur">${ACCENTS.map((a) => { const on = (team.accent || 'blauw') === a.k;
-          return html`<button type="button" key=${a.k} role="radio" aria-checked=${on ? 'true' : 'false'} aria-label=${a.name} class=${'acc-sw' + (on ? ' on' : '')} style=${'--sw:' + a.c}
-            onClick=${() => { haptic('select'); set((t) => { if (a.k === 'blauw') delete t.accent; else t.accent = a.k; }); }}>${on && html`<${Icon} name="check" size=${16} />`}</button>`; })}</div>
-        <span class="small">Knoppen, schuifjes en tabbladen in de kleur van je club. Het veld blijft blauw.</span>
+        <span class="t" style="font-weight:800">Clubkleuren</span>
+        <div class="acc-row club" role="group" aria-label="Clubkleuren, tot drie">${CLUB_COLORS.map((c) => { const cur = teamColors(team).map((x) => x.k); const at = cur.indexOf(c.k);
+          return html`<button type="button" key=${c.k} aria-pressed=${at !== -1 ? 'true' : 'false'} aria-label=${c.name + (at !== -1 ? ', kleur ' + (at + 1) : '')} class=${'acc-sw' + (at !== -1 ? ' on' : '') + (c.k === 'wit' ? ' wit' : '') + (c.k === 'geel' ? ' licht' : '')} style=${'--sw:' + c.c}
+            onClick=${() => {
+              haptic('select');
+              if (at === -1 && cur.length >= 3) { toast('Maximaal drie kleuren: tik er eerst een weg'); return; }
+              const next = at === -1 ? cur.concat(c.k) : cur.filter((k) => k !== c.k);
+              set((t) => { t.colors = next; const a = accentOfColors(next); if (a) t.accent = a; else delete t.accent; });
+            }}>${at !== -1 && html`<b class="acc-n">${at + 1}</b>`}</button>`; })}</div>
+        <span class="small">Kies tot drie, in volgorde. De eerste kleurt ook knoppen en schuifjes; het veld blijft blauw. Met twee of meer krijgt het startscherm strepen in je clubkleuren.</span>
+        ${teamColors(team).length >= 2 && html`<button type="button" class="link" style="align-self:flex-start" onClick=${() => { haptic('select'); window.dispatchEvent(new Event('spabo-splash')); }}>Bekijk het startscherm</button>`}
       </div>
     </section>
 

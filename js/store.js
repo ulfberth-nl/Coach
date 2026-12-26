@@ -307,6 +307,10 @@ export function cleanImport(s) {
     // seizoenstijd per linie (v0.47.29) rekent de app zelf opnieuw uit
     delete t.seen;
     if (t.accent != null && ['groen', 'rood', 'oranje', 'geel', 'paars', 'turkoois', 'zwart'].indexOf(t.accent) === -1) delete t.accent;
+    if (t.colors != null) {
+      const ok = ['blauw', 'lichtblauw', 'rood', 'bordeaux', 'oranje', 'geel', 'groen', 'turkoois', 'paars', 'zwart', 'wit'];
+      t.colors = Array.isArray(t.colors) ? [...new Set(t.colors.filter((k) => ok.indexOf(k) !== -1))].slice(0, 3) : [];
+    }
     clampN(t, 'periods', 1, 4, 2);
     clampN(t, 'periodMin', 1, 60, 25);
     if (isObj(t.lines)) for (const k of Object.keys(t.lines)) clampN(t.lines, k, 0, 10, 1);

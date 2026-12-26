@@ -604,3 +604,14 @@ html[data-style=soft] .pbar, html[data-style=soft] .posbar, html[data-style=soft
 html[data-style=soft] .pzp-bar { height: 18px; }
 html[data-style=soft] .bt-bar { height: 10px; padding: 2px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
 html[data-style=soft] .pt-track::before { inset: -5px -6px; background: var(--goot-bg); box-shadow: var(--goot-sh); }
+
+/* v0.47.34: startscherm met clubstrepen ook in Zacht: zelfde strepen, het vlak iets ronder */
+html[data-style=soft] .splash.stripes { background: var(--ss0); color: #fff; }
+html[data-style=soft] .splash.stripes .sp-q { margin: 0; }
+html[data-style=soft] .splash.stripes .sp-q blockquote { font-size: clamp(22px, min(6.8vw, 5vh), 32px); }
+html[data-style=soft] .splash.stripes .sp-q .w.hl { background-image: linear-gradient(transparent 62%, var(--ss-hl) 62%, var(--ss-hl) 92%, transparent 92%); }
+html[data-style=soft] .splash.stripes .sp-q figcaption { color: var(--ss-l); }
+html[data-style=soft] .splash.stripes .sp-kick { box-shadow: 0 0 0 1px rgba(255,255,255,.24); }
+html[data-style=soft] .splash.stripes .sp-bar { height: 4px; padding: 0; background: rgba(255,255,255,.22); box-shadow: none; }
+html[data-style=soft] .splash.stripes .sp-tap { color: rgba(255,255,255,.75); }
+html[data-style=soft] .splash.stripes .stp-card { border-radius: 30px; }

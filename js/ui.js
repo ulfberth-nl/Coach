@@ -1164,13 +1164,44 @@ export const ACCENTS = [
   { k: 'turkoois', name: 'Turquoise', c: '#0E7490' }, { k: 'zwart', name: 'Zwart', c: '#1F2937' }
 ];
 export const accentOf = (team) => (team && ACCENTS.find((a) => a.k === team.accent && a.k !== 'blauw')) || null;
+// Clubkleuren (v0.47.34): tot drie per team, in volgorde. De eerste die een knopkleur heeft (wit niet) kleurt de
+// knoppen; met twee of meer krijgt het startscherm diagonale strepen in deze kleuren.
+export const CLUB_COLORS = [
+  { k: 'blauw', name: 'Blauw', c: '#1F3C88', acc: null }, { k: 'lichtblauw', name: 'Lichtblauw', c: '#3C8DDE', acc: null },
+  { k: 'rood', name: 'Rood', c: '#C8102E', acc: 'rood' }, { k: 'bordeaux', name: 'Bordeaux', c: '#7A1F33', acc: 'rood' },
+  { k: 'oranje', name: 'Oranje', c: '#F2701F', acc: 'oranje' }, { k: 'geel', name: 'Geel', c: '#F5C400', acc: 'geel' },
+  { k: 'groen', name: 'Groen', c: '#1E8A4C', acc: 'groen' }, { k: 'turkoois', name: 'Turquoise', c: '#0E8FA6', acc: 'turkoois' },
+  { k: 'paars', name: 'Paars', c: '#5B2A9E', acc: 'paars' }, { k: 'zwart', name: 'Zwart', c: '#1A1A1A', acc: 'zwart' },
+  { k: 'wit', name: 'Wit', c: '#FFFFFF', acc: undefined }
+];
+export const CLUB_KEYS = CLUB_COLORS.map((x) => x.k);
+// de clubkleuren van een team; oude teams met alleen een knopkleur hebben die als eerste
+export function teamColors(team) {
+  if (!team) return [];
+  if (Array.isArray(team.colors)) return team.colors.map((k) => CLUB_COLORS.find((x) => x.k === k)).filter(Boolean).slice(0, 3);
+  const a = team.accent && CLUB_COLORS.find((x) => x.k === team.accent);
+  return a ? [a] : [];
+}
+// knopkleur bij deze clubkleuren: de eerste die er een heeft; wit slaat hij over, blauw is de standaard (null)
+export function accentOfColors(keys) {
+  for (const k of keys) { const c = CLUB_COLORS.find((x) => x.k === k); if (c && c.acc !== undefined) return c.acc; }
+  return null;
+}
 export function TeamBadge({ team, size = 64 }) {
   if (team.logo) return html`<img src=${team.logo} alt=${team.name} width=${size} height=${size} style=${`width:${size}px;height:${size}px;border-radius:999px;object-fit:cover;background:#fff`} />`;
   const short = (team.short || team.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2)).slice(0, 4).toUpperCase();
+  // met clubkleuren (v0.47.34): het schild in de eerste kleur (wit niet), de ring in de tweede
+  const cc = Array.isArray(team.colors) ? teamColors(team) : [];
+  const fillC = cc.find((c) => c.k !== 'wit');
+  const ringC = fillC && cc.find((c) => c !== fillC);
+  const light = fillC && (fillC.k === 'geel');
+  const fill = fillC ? fillC.c : accentOf(team) ? accentOf(team).c : team.demo ? '#F2701F' : '#1F3C88';
+  const ring = ringC ? ringC.c : team.demo || accentOf(team) || fillC ? '#fff' : '#F5A524';
+  const ringOp = ringC ? 1 : team.demo || accentOf(team) || fillC ? 0.55 : 1;
   return html`<svg width=${size} height=${size} viewBox="0 0 64 64" role="img" aria-label=${team.name}>
-    <circle cx="32" cy="32" r="31" fill=${accentOf(team) ? accentOf(team).c : team.demo ? '#F2701F' : '#1F3C88'} />
-    <circle cx="32" cy="32" r="25" fill="none" stroke=${team.demo || accentOf(team) ? '#fff' : '#F5A524'} stroke-opacity=${team.demo || accentOf(team) ? 0.55 : 1} stroke-width="5" />
-    <text x="32" y="38" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size=${short.length > 2 ? 15 : 19} fill="#fff">${short}</text>
+    <circle cx="32" cy="32" r="31" fill=${fill} />
+    <circle cx="32" cy="32" r="25" fill="none" stroke=${ring} stroke-opacity=${ringOp} stroke-width="5" />
+    <text x="32" y="38" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size=${short.length > 2 ? 15 : 19} fill=${light ? '#0B1736' : '#fff'}>${short}</text>
   </svg>`;
 }
 

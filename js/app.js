@@ -182,7 +182,7 @@ function App() {
     <${FlashHost} />
     ${terms && html`<${TermsSheet} onDone=${() => { setDevicePref('seenTerms', true); markNewsSeen(APP_VERSION); markSplashSeen(); setTerms(false); }} />`}
     ${news && !terms && !splash && html`<${NewsSheet} list=${news} version=${APP_VERSION} onClose=${() => { markNewsSeen(APP_VERSION); setNews(null); }} />`}
-    ${splash && !terms && html`<${Splash} onDone=${() => setSplash(false)} />`}
+    ${splash && !terms && html`<${Splash} team=${activeTeam(state)} onDone=${() => setSplash(false)} />`}
     ${dayCheck && !terms && !splash && !news && html`<${DayCheckSheet} state=${state} items=${dayCheck} onClose=${() => setDayCheck(null)} />`}
     ${tour && !terms && !splash && html`<${Tour} team=${activeTeam(state)} onOwn=${() => { requestOwn(); location.hash = '#/team'; }} onClose=${() => { setDevicePref('seenTour', true); setDevicePref('seenDemo', true); setTour(false); }} />`}
   `;
