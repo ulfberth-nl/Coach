@@ -55,15 +55,41 @@ export function toast(text, action) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => dismissToast(), action ? 5000 : 2600);
 }
-export function dismissToast(instant) {
+// Blijvende melding (v0.48.4, nieuwe versie): blijft staan tot je erop tikt of hem wegveegt. Na een andere melding komt hij
+// terug, en hij wacht zolang de app op de achtergrond staat, er een venster open is, de quote van de dag in beeld is of er een
+// wedstrijd loopt (dan hoort de bovenkant bij het scorebord).
+let sticky = null;
+let stickyTimer = null;
+export const overlayBusy = () => typeof document === 'undefined' || document.visibilityState === 'hidden'
+  || document.documentElement.classList.contains('sheet-open') || !!document.querySelector('.splash, .matchscreen.live');
+function stickyLater(ms) { clearTimeout(stickyTimer); stickyTimer = setTimeout(stickyShow, ms); }
+function stickyShow() {
+  if (!sticky || toastState) return; // na de melding die er nu staat
+  if (overlayBusy()) { stickyLater(1500); return; }
+  toastState = { ...sticky, key: Date.now(), leaving: false, sticky: true };
+  emit();
+}
+export function stickyToast(text, action) {
+  sticky = { text, action };
+  if (toastState && toastState.sticky) { toastState = { ...toastState, text, action }; emit(); return; }
+  stickyLater(0);
+}
+// gewone melding zodra er niets voor staat (geeft het na ±20 s op)
+export function toastWhenFree(text, tries = 14) {
+  if (!overlayBusy() && !toastState) { toast(text); return; }
+  if (tries > 0) setTimeout(() => toastWhenFree(text, tries - 1), 1500);
+}
+function cleared() { toastState = null; emit(); if (sticky) stickyLater(500); }
+export function dismissToast(instant, byUser) {
   if (!toastState) return;
   clearTimeout(toastTimer);
-  if (instant || reduced()) { toastState = null; emit(); return; }
+  if (byUser && toastState.sticky) sticky = null;
+  if (instant || reduced()) { cleared(); return; }
   if (toastState.leaving) return;
   const k = toastState.key;
   toastState = { ...toastState, leaving: true };
   emit();
-  toastTimer = setTimeout(() => { if (toastState && toastState.key === k) { toastState = null; emit(); } }, T.outSmall + 40);
+  toastTimer = setTimeout(() => { if (toastState && toastState.key === k) cleared(); }, T.outSmall + 40);
 }
 export function ToastHost() {
   const [t, setT] = useState(toastState);
@@ -96,7 +122,7 @@ export function ToastHost() {
     if (Math.abs(s.dx) > 70 || s.dy > 40 || fast) {
       const to = Math.abs(s.dx) >= s.dy ? `${s.dx > 0 ? 420 : -420}px ${s.dy}px` : `${s.dx}px 160px`;
       try { el.animate([{ translate: el.style.translate || '0px 0px', opacity: el.style.opacity || '1' }, { translate: to, opacity: 0 }], { duration: T.outSmall, easing: EASE_IN, fill: 'forwards' }); } catch (x) { /* oud toestel */ }
-      setTimeout(() => dismissToast(true), T.outSmall);
+      setTimeout(() => dismissToast(true, true), T.outSmall);
     } else {
       el.style.translate = '';
       el.style.opacity = '';
@@ -105,7 +131,7 @@ export function ToastHost() {
   return html`<div ref=${ref} class=${'toast' + (t.leaving ? ' leaving' : '')} role="status" key=${t.key}
     onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
     <span>${t.text}</span>
-    ${t.action && html`<button type="button" onClick=${() => { const a = t.action; dismissToast(true); a.run(); }}>${t.action.label}</button>`}
+    ${t.action && html`<button type="button" onClick=${() => { const a = t.action; dismissToast(true, true); a.run(); }}>${t.action.label}</button>`}
   </div>`;
 }
 

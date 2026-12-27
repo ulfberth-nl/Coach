@@ -1,7 +1,7 @@
 import { html, render, useEffect, useRef, useState, useErrorBoundary } from '../vendor/preact-htm.js';
 import { useStore } from './store.js';
 import { installPress, viewTransition, canTransition, takeSkipVT, devicePrefs, setDevicePref, markQuiet } from './motion.js';
-import { ToastHost, FlashHost, Icon, toast, appInfo, TermsSheet } from './ui.js';
+import { ToastHost, FlashHost, Icon, stickyToast, toastWhenFree, appInfo, TermsSheet } from './ui.js';
 import { Wedstrijd } from './screens/wedstrijd.js';
 import { Plan } from './screens/plan.js';
 import { Afloop } from './screens/afloop.js';
@@ -215,6 +215,15 @@ function Root() {
 }
 render(html`<${Root} />`, document.getElementById('app'));
 
+// na het bijwerken één keer laten weten dat het gelukt is (v0.48.4). Nog geen ranVersion maar wel al eerder gebruikt
+// (Goed om te weten gezien): ook melden, dan zie je het al bij de eerste versie met deze melding.
+{
+  const dv = devicePrefs();
+  if (dv.ranVersion !== APP_VERSION) {
+    setDevicePref('ranVersion', APP_VERSION);
+    if ((dv.ranVersion || dv.seenTerms) && !navigator.webdriver) setTimeout(() => toastWhenFree('Bijgewerkt naar versie ' + APP_VERSION), 1200);
+  }
+}
 // offline werken + nieuwe versie melden
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadController = !!navigator.serviceWorker.controller;
@@ -229,6 +238,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     setInterval(() => check(true), 30 * 60 * 1000);
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) { appInfo.updateReady = true; toast('Nieuwe versie klaar', { label: 'Vernieuwen', run: () => location.reload() }); }
+    if (hadController) { appInfo.updateReady = true; stickyToast('Nieuwe versie klaar', { label: 'Vernieuwen', run: () => location.reload() }); }
   });
 }

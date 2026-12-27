@@ -4538,3 +4538,6 @@ html[data-theme=dark][data-accent=grijs] { --blue: #4B5563; --blue-ink: #E5E7EB;
 .bp-n > b { overflow: hidden; font-weight: inherit; white-space: nowrap; text-overflow: ellipsis; }
 .bp-n .jk, .bp-n .bgoal { flex: none; margin-left: 0; }
 .benchcard .benchpill > .bp-n { grid-column: 1; grid-row: 1; }
+
+/* v0.48.4: meldingen op het voorbereidingsscherm boven de startknop, niet eroverheen (de melding Nieuwe versie klaar blijft staan) */
+body:has(.prepdock) .toast { bottom: calc(82px + var(--safe-b)); }
