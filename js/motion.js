@@ -182,6 +182,15 @@ let quietUntil = 0;
 export const markQuiet = () => { quietUntil = performance.now() + 800; };
 export const isQuiet = () => performance.now() < quietUntil;
 
+// Wachten tot een lopende schermovergang klaar is (v0.48.3): meten en ander niet-dringend werk niet tijdens de
+// overgang zelf doen, anders hapert hij. Zonder overgang meteen (in het volgende beeld).
+let vtFinished = null;
+export function afterVT(fn) {
+  let off = false;
+  const go = () => { if (!off) requestAnimationFrame(() => { if (!off) fn(); }); };
+  if (vtFinished && typeof document !== 'undefined' && document.documentElement.dataset.vt) vtFinished.then(go, go); else go();
+  return () => { off = true; };
+}
 export function viewTransition(kind, fn, after) {
   if (!canTransition()) { fn(); return; }
   const root = document.documentElement;
@@ -190,6 +199,7 @@ export function viewTransition(kind, fn, after) {
     const t = document.startViewTransition(() => new Promise((res) => { fn(); setTimeout(() => { if (after) after(); res(); }, 0); }));
     if (t.ready) t.ready.catch(() => {});
     if (t.updateCallbackDone) t.updateCallbackDone.catch(() => {});
+    vtFinished = t.finished.catch(() => {});
     t.finished.catch(() => {}).finally(() => { if (root.dataset.vt === kind) delete root.dataset.vt; });
   } catch (e) {
     delete root.dataset.vt;

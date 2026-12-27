@@ -1,7 +1,7 @@
 // Gedeelde bouwstenen voor de schermen.
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { getState, update } from './store.js';
-import { haptic, reduced, cancelPress, T, EASE_OUT, EASE_IN, SPRING, audioCtx, unlockAudio } from './motion.js';
+import { haptic, reduced, cancelPress, T, EASE_OUT, EASE_IN, SPRING, audioCtx, unlockAudio, afterVT } from './motion.js';
 import { findClub, searchClubs, withClub, clubColors, clubAbbr, colorKey, splitTeam, norm } from './clubs.js';
 
 export const POS_COLORS = { K: 'var(--pos-K)', A: 'var(--pos-A)', M: 'var(--pos-M)', V: 'var(--pos-V)' };
@@ -634,6 +634,7 @@ export function roomSpan(n, fh, START = 5, END = 78) {
   const b = (c1 - c0) / (n - 1);
   return [((c0 - b / 2) / fh) * 100, ((c1 + b / 2) / fh) * 100];
 }
+const FH_LAST = { room: 0, plain: 0 };
 export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty = null, emptyHot = false, neon = [], marked = [], dashed = [], muted = [], selected = null, sub, below, height = 330, compact = false, picking = false, hot = null, hotKey = 0, ghosts = null, animate = false, accent = null, badges = null, cheer = null, formable = false, keeperDrag = false, deco = null, swaps = null, room = false, rail = false }) {
   // bij slepen (formable) blijft ook een lege linie zichtbaar, zodat je er iemand naartoe kunt slepen
   lines = { V: lines.V || 0, M: lines.M || 0, A: lines.A || 0 };
@@ -644,11 +645,13 @@ export function Field({ slots, lines, keeperId, nick, onTap, onKeeper, onEmpty =
   // Daarvoor is de echte hoogte van het veld nodig; de hele opstelling zakt mee (ook de achterste linie,
   // zolang er lucht boven de keeper blijft). Te kort veld (iPhone SE 1e generatie): zoals het was.
   const boxRef = useRef(null);
-  const [fh, setFh] = useState(0);
+  // v0.48.3: de laatst gemeten hoogte als begin, zodat het live-veld bij de aftrap niet twee keer getekend wordt
+  // (eerst zonder hoogte, dan met): dat gaf een extra rekenslag midden in de overgang
+  const [fh, setFh] = useState(() => (room ? FH_LAST.room : FH_LAST.plain));
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el) return undefined;
-    const upd = () => setFh(Math.round(el.clientHeight));
+    const upd = () => { const h = Math.round(el.clientHeight); if (h) FH_LAST[room ? 'room' : 'plain'] = h; setFh(h); };
     upd();
     if (typeof ResizeObserver === 'undefined') return undefined;
     const ro = new ResizeObserver(upd);
@@ -1087,11 +1090,31 @@ export function BenchScroll({ focus = null, children }) {
     const el = ref.current;
     if (!el) return;
     const ovf = el.scrollWidth > el.clientWidth + 2;
-    el.classList.toggle('ovf', ovf);
-    el.classList.toggle('at-start', !ovf || el.scrollLeft < 4);
-    el.classList.toggle('at-end', !ovf || el.scrollLeft + el.clientWidth > el.scrollWidth - 4);
+    const set = (c, on) => { if (el.classList.contains(c) !== on) el.classList.toggle(c, on); };
+    set('ovf', ovf);
+    set('at-start', !ovf || el.scrollLeft < 4);
+    set('at-end', !ovf || el.scrollLeft + el.clientWidth > el.scrollWidth - 4);
   };
-  useLayoutEffect(upd);
+  // v0.48.3: niet bij elke tekening meten (de klok tekent het live-scherm twee keer per seconde opnieuw en dwong
+  // zo steeds een rekenslag af), maar als de bank verandert, bij scrollen en bij een andere breedte; nooit midden in
+  // een schermovergang
+  const sigOf = (el) => [...el.querySelectorAll('[data-pid], [data-hold]')].map((n) => n.dataset.pid || 'h' + n.dataset.hold).join();
+  const updSig = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const sig = sigOf(el);
+    if (sig === updSig.current) return undefined;
+    updSig.current = sig;
+    return afterVT(upd);
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => upd());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // spelers die op de bank van plek veranderen glijden naar hun nieuwe plek (FLIP). Gemeten binnen de bank zelf,
   // zodat een veeg over het veld (dat even meeschuift) geen grote sprong geeft; nieuwe spelers komen zacht in beeld.
   const at = useRef(null);
@@ -1111,9 +1134,14 @@ export function BenchScroll({ focus = null, children }) {
     }
     rows.current = sig;
   });
+  const flipSig = useRef(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // alleen meten als er iemand bij, weg of van plek is (v0.48.3)
+    const sig = sigOf(el);
+    if (sig === flipSig.current) return;
+    flipSig.current = sig;
     const now = {};
     const first = at.current === null;
     // de plek in de layout (offsetLeft), niet de getekende plek: zo herstart een lopende animatie niet bij elke

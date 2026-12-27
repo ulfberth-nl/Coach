@@ -214,7 +214,8 @@ function writeNow() {
 }
 function persist() {
   if (typeof window === 'undefined') return;
-  if (!saveTimer) saveTimer = setTimeout(writeNow, 120);
+  // tijdens een schermovergang (data-vt) wat later, zodat het opslaan de beweging niet laat haperen (v0.48.3)
+  if (!saveTimer) saveTimer = setTimeout(writeNow, typeof document !== 'undefined' && document.documentElement.dataset.vt ? 900 : 120);
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   window.addEventListener('pagehide', writeNow);

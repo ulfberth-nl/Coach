@@ -10,7 +10,7 @@ import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfil
 import { compute } from '../compute.js';
 import { PlayTimeSheet, PlayNowSheet, liveData, shortIds, levelOf as playLevel } from '../playtime.js';
 import { scheduleRefresh } from '../refresh.js';
-import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo, isQuiet } from '../motion.js';
+import { viewTransition, haptic, reduced, T as TEMPO, devicePrefs, setDevicePref, zoomTo, isQuiet, afterVT, audioCtx } from '../motion.js';
 import { switchPlanMode } from './plan.js';
 import { glassIn, walkOn } from '../intro.js';
 import { APP_VERSION, backupDue, backupDays, backupLocked, downloadBackup } from './team.js';
@@ -283,7 +283,8 @@ function PrepView({ state, match, team }) {
   }, []);
   // aftrap: het veld en het affiche gaan vloeiend over in het live-scherm, het scorebord valt erin
   const start = () => {
-    unlockAudio();
+    const ac = audioCtx();
+    if (!ac || ac.state !== 'running') unlockAudio();
     viewTransition('start', () => mutateConcept((m) => M.startClock(m)));
   };
   return html`<main class="matchscreen with-dock">
@@ -444,7 +445,7 @@ function OpponentSheet({ match, upcoming = [], onClose }) {
 // Boven = aanvallen, midden = balans, onder = verdedigen (zoals het veld: aanval boven, eigen doel onder).
 const FOCUS = [['aanvallen', 'Aanvallen', 'up2'], ['balans', 'Balans', 'even'], ['verdedigen', 'Verdedigen', 'down2']];
 const FOCUS_TXT = { aanvallen: 'Meer kracht voorin', balans: 'Kracht gelijk verdeeld', verdedigen: 'Meer kracht achterin' };
-function FocusRail({ stand, auto, canAuto, onSet, onAuto }) {
+function FocusRail({ stand, auto, canAuto, onSet, onAuto, sig = '' }) {
   const [open, setOpen] = useState(false);
   // stop waar de duim nu boven hangt tijdens het slepen (null = niet aan het slepen)
   const [hk, setHk] = useState(null);
@@ -496,7 +497,11 @@ function FocusRail({ stand, auto, canAuto, onSet, onAuto }) {
   const hover = hk != null ? FOCUS[hk] : null;
   // het labeltje onder de duim wijkt als het een speler raakt (smal scherm, brede linie): dan zie je alleen de duim
   const cap = useRef(null);
-  useLayoutEffect(() => {
+  // v0.48.3: alleen opnieuw kijken als de duim of de opstelling verandert (niet bij elke tik van de klok), en nooit
+  // midden in een schermovergang: dit meten dwong steeds een rekenslag af
+  const [vw, setVw] = useState(0);
+  useEffect(() => { const r = () => setVw(window.innerWidth); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
+  useLayoutEffect(() => afterVT(() => {
     const c = cap.current, tr = track.current;
     if (!c || !tr || (st.current && st.current.moved)) return;
     const box = tr.closest('.fieldbox');
@@ -512,7 +517,7 @@ function FocusRail({ stand, auto, canAuto, onSet, onAuto }) {
       if (q.width && q.left < a.r && q.right > a.l && q.top < a.b && q.bottom > a.t) { hit = true; break; }
     }
     c.classList.toggle('hide', hit);
-  });
+  }), [idx, sig, vw, hk]);
   return html`${open && html`<button type="button" class="f-scrim" aria-label="Sluiten" onClick=${() => setOpen(false)}></button>`}
   <div class=${'focus f-' + stand + (open ? ' open' : '') + (hk != null ? ' dragging' : '')}>
     <div class="f-track" ref=${track}>
@@ -558,7 +563,16 @@ function ScoreSheet({ match, team, onClose }) {
   </${Sheet}>`;
 }
 
+let BENCH_H = 0;
 function LiveView({ match, team }) {
+  // v0.48.3 (Raymond: 'bij Start hapert de animatie richting het live-scherm'): bij de aftrap eerst het scorebord,
+  // het eiland en het veld; de bank komt pas als de overgang klaar is, en schuift dan omhoog. Zo hoeft de overgang
+  // minder op te bouwen voordat hij kan beginnen.
+  const [benchReady, setBenchReady] = useState(() => typeof document === 'undefined' || document.documentElement.dataset.vt !== 'start');
+  const benchLate = useRef(!benchReady);
+  useEffect(() => (benchReady ? undefined : afterVT(() => setBenchReady(true))), []);
+  // de hoogte van de bank onthouden, zodat de lege plek bij de volgende aftrap even hoog is (het veld springt niet)
+  useEffect(() => { if (!benchReady) return undefined; const r = requestAnimationFrame(() => { const el = document.querySelector('.matchscreen.live .benchcard'); if (el && el.offsetHeight) BENCH_H = el.offsetHeight; }); return () => cancelAnimationFrame(r); }, [benchReady]);
   const now = useNow(match.clock.running ? 500 : 1000);
   const L = M.periodLen(team);
   const T = M.gameTime(match, team, now);
@@ -1174,6 +1188,7 @@ function LiveView({ match, team }) {
           sub=${(id) => M.fmt(d.state.played[id])} swaps=${swaps}
           ghosts=${ghosts} animate=${!flyOn} accent=${accent} badges=${d.goals} cheer=${cheer} room=${!restLu} rail=${!goal && !pending} />
         ${!goal && !pending && html`<${FocusRail} stand=${shownStand} auto=${team.rules.autoStand && match.standMode !== 'manual'} canAuto=${!!team.rules.autoStand}
+          sig=${Object.keys(d.state.slots).map((k) => k + d.state.slots[k]).join() + '|' + (ghosts ? ghosts.length : 0) + '|' + (swaps ? swaps.length : 0)}
           onSet=${(v) => mutate((m, t) => M.setStand(m, t, 'manual', v))} onAuto=${(on) => mutate((m, t) => M.setStand(m, t, on ? 'auto' : 'manual', stand))} />`}
         ${act && html`<div class=${'actpill' + (act.top ? ' top' : '') + (act.out || act.outs ? ' wide' : '') + (act.label ? ' labeled' : '')} key=${'a' + act.key} role="status">
           ${act.label && html`<span class="ap-who">${act.label}</span>`}
@@ -1183,7 +1198,7 @@ function LiveView({ match, team }) {
           <button type="button" class="ap-undo" onClick=${undoAct} aria-label="Ongedaan maken"><${Icon} name="undo" size=${16} />${act.out || (act.outs && act.outs.length === 1) ? '' : html`<span>${act.label ? 'Ongedaan' : 'Ongedaan maken'}</span>`}</button>
         </div>`}
       </div>
-      <div class="benchrow benchcard">
+      ${!benchReady ? html`<div class="benchrow benchcard bench-wait" aria-hidden="true" style=${BENCH_H ? `height:${BENCH_H}px` : ''}></div>` : html`<div class=${'benchrow benchcard' + (benchLate.current ? ' bench-in' : '')}>
         <div class="bc-head"><span class="bc-title">Bank<small>${d.state.bench.length}</small><span class="bc-key">gespeeld + nog gepland</span></span>
         <button type="button" class="benchlbl" aria-label=${'Speeltijd van alle spelers' + (nowShort ? `: ${nowShort} komt tekort` : ': iedereen op schema')} disabled=${!!goal}
           onClick=${() => { const sw = nowSwipe.current; nowSwipe.current = null; if (!sw || !sw.done) openNow(); }}
@@ -1195,17 +1210,17 @@ function LiveView({ match, team }) {
             // vaste ploegen: een naambordje voor elke ploeg op de bank (de volgende ploeg zit vooraan)
             const pi = pgOf(id);
             const tag = pi >= 0 && arr.slice(0, k).every((x) => pgOf(x) !== pi) ? html`<span class=${'benchtag p' + pi} key=${'tag' + pi} aria-hidden="true">${ploegName(pi)}</span>` : null;
-            if (!restLu && hold.held.indexOf(id) !== -1) { const hc = accent(id); return [tag, html`<span class=${'benchpill hold' + (hc ? ' acc' : '')} style=${hc ? '--acc:' + hc : ''} key=${'h' + id} data-hold=${id} aria-hidden="true">${nick(id)}${benchPlan(id)}</span>`]; }
+            if (!restLu && hold.held.indexOf(id) !== -1) { const hc = accent(id); return [tag, html`<span class=${'benchpill hold' + (hc ? ' acc' : '')} style=${hc ? '--acc:' + hc : ''} key=${'h' + id} data-hold=${id} aria-hidden="true"><span class="bp-n"><b>${nick(id)}</b></span>${benchPlan(id)}</span>`]; }
             const dis = d.state.disabled[id];
             const ac = accent(id);
             const pill = html`<button type="button" key=${id} data-pid=${id} class=${'benchpill' + (dis ? ' off' : '') + (everDropped(id) ? ' dropped' : '') + (dropped(id) && !flyOn ? ' drop' : '') + (ac ? ' acc' : '')} style=${ac ? '--acc:' + ac : ''} onClick=${() => tapBench(id)}>
-              ${nick(id)}${jks.indexOf(id) !== -1 ? html`<span class="jk" aria-label="joker">J</span>` : ''}${M.guestMode(match, id) ? html`<${GuestMark} />` : ''}${d.goals[id] ? html`<span class="bgoal">${d.goals[id]}</span>` : ''}${dis && !restLu ? html`<span class="t">${dis === 'wedstrijd' ? (M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar') : 'rust'}</span>` : M.guestMode(match, id) === 'half' && M.gameTime(match, team) >= M.halfAt(team) ? html`<span class="t">rust</span>` : benchPlan(id)}
+              <span class="bp-n"><b>${nick(id)}</b>${jks.indexOf(id) !== -1 ? html`<span class="jk" aria-label="joker">J</span>` : ''}${M.guestMode(match, id) ? html`<${GuestMark} />` : ''}${d.goals[id] ? html`<span class="bgoal">${d.goals[id]}</span>` : ''}</span>${dis && !restLu ? html`<span class="t">${dis === 'wedstrijd' ? (M.guestMode(match, id) === 'reserve' ? 'reserve' : 'klaar') : 'rust'}</span>` : M.guestMode(match, id) === 'half' && M.gameTime(match, team) >= M.halfAt(team) ? html`<span class="t">rust</span>` : benchPlan(id)}
             </button>`;
             return [tag, pill];
           })}
           ${!d.state.bench.length && html`<span class="small">Niemand</span>`}
         </${BenchScroll}>
-      </div>
+      </div>`}
     </div>
 
     ${sheet && sheet.type === 'swap' && html`<${SwapSheet} match=${match} team=${team} d=${d} init=${sheet} counts=${counts} onClose=${() => setSheet(null)} onDone=${showAct} />`}
