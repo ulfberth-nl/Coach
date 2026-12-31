@@ -595,7 +595,7 @@ export function Confirm({ title, text, yes, no = 'Annuleren', danger, done = 'Ge
 }
 
 // ---------- Vasthouden om te bevestigen (v0.48.5) ----------
-// Voor wat niet zomaar terug kan: team, speler of wedstrijd weg, een wedstrijd weggooien, een back-up terugzetten.
+// Voor wat niet zomaar terug kan: team, speler of wedstrijd weg, een wedstrijd stoppen, een back-up terugzetten.
 // Je houdt de knop ±1,1 s vast: rood loopt van links naar rechts vol (met een lichte rand voorop), de tekst kleurt mee,
 // het deksel van de prullenbak gaat langzaam open en trilt vlak voor het eind; vol = deksel dicht, knop veert, tikje.
 // Eerder loslaten: hij loopt terug en zegt hoe het moet. Een gewone tik doet niets (alleen de uitleg). Werkt ook met

@@ -1132,6 +1132,7 @@ export function endPeriod(match, team) {
     match.finished = true;
     match.endT = p * L + Math.min(match.clock.accum, L);
     match.plan = { ...(match.plan || {}), steps: [] };
+    delete match.preStart;
   } else {
     match.clock.period = p + 1;
     match.clock.accum = 0;
@@ -1149,6 +1150,7 @@ export function finishNow(match, team) {
   match.finished = true;
   match.started = true;
   match.endT = T;
+  delete match.preStart;
   match.firstAt = null;
   match.fixed = null;
   match.plan = { ...(match.plan || {}), steps: [] };

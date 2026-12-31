@@ -116,6 +116,26 @@ export function useScheduleInConcept(d, e) {
   n.setup = { ...(n.setup || {}), opponent: true, keeper: n.setup && n.setup.keeper ? true : !!e.keeperId };
 }
 
+// Stoppen tijdens de wedstrijd (v0.48.6): terug naar de voorbereiding. Tijd, wissels en doelpunten vervallen; de wedstrijd
+// blijft staan zoals hij bij de aftrap klaarstond (preStart, bewaard bij Start), dus met wie er zijn, de keeper, de
+// opstelling en het game plan. Oudere wedstrijden zonder preStart: opnieuw opbouwen uit wat er nu staat.
+export function resetToPrep(d, id) {
+  const i = d.matches.findIndex((x) => x.id === id);
+  if (i === -1) return;
+  const m = d.matches[i];
+  d.currentMatchId = m.id;
+  if (m.preStart) {
+    const n = m.preStart;
+    n.id = m.id;
+    d.matches[i] = n;
+    return;
+  }
+  m.started = false;
+  m.finished = false;
+  m.clock = { period: 0, running: false, startedAt: 0, accum: 0 };
+  rebuildConcept(d, {});
+}
+
 // gegevens uit het programma overnemen
 export function applySchedule(m, e) {
   Object.assign(m, { scheduleId: e.id, opponent: e.opponent || '', date: e.date, time: e.time || '', meet: e.meet || '', field: e.field || '', home: e.home !== false, season: e.season || null });
@@ -285,7 +305,8 @@ function PrepView({ state, match, team }) {
   const start = () => {
     const ac = audioCtx();
     if (!ac || ac.state !== 'running') unlockAudio();
-    viewTransition('start', () => mutateConcept((m) => M.startClock(m)));
+    // zoals hij nu klaarstaat bewaren: bij 'Stoppen' kom je hier weer terug (v0.48.6)
+    viewTransition('start', () => mutateConcept((m) => { const snap = JSON.parse(JSON.stringify(m)); delete snap.preStart; m.preStart = snap; M.startClock(m); }));
   };
   return html`<main class="matchscreen with-dock">
     <${BackupNudge} state=${state} />
@@ -1243,8 +1264,10 @@ function LiveView({ match, team }) {
       onClose=${() => setSheet((s) => (s && s.type === 'end' ? null : s))} />`}
     ${sheet && sheet.type === 'finish' && html`<${Confirm} title="Wedstrijd nu afsluiten?" text="Bijvoorbeeld als hij eerder stopt. De tijd die niet gespeeld is telt niet mee."
       yes="Afsluiten" onYes=${() => { mutate((m, t) => M.finishNow(m, t)); setTimeout(() => go('/afloop/' + match.id), 0); }} onClose=${() => setSheet(null)} />`}
-    ${sheet && sheet.type === 'delete' && html`<${Confirm} title="Wedstrijd stoppen en weggooien?" text="Alles van deze wedstrijd verdwijnt (tijd, wissels, doelpunten)." yes="Weggooien" danger done="Weggegooid"
-      onYes=${() => { const undo = snapshot(); update((dd) => { dd.matches = dd.matches.filter((x) => x.id !== match.id); if (dd.currentMatchId === match.id) dd.currentMatchId = null; }); toast('Wedstrijd weggegooid', { label: 'Ongedaan', run: undo }); }} onClose=${() => setSheet(null)} />`}
+    ${sheet && sheet.type === 'delete' && html`<${Confirm} title="Wedstrijd stoppen?"
+      text="Je gaat terug naar de voorbereiding. De tijd, wissels en doelpunten van nu gooi je weg. De wedstrijd zelf blijft staan, met wie er zijn, de keeper en je opstelling, zodat je hem later opnieuw kunt starten."
+      yes="Stoppen" danger done="Gestopt" icon="undo"
+      onYes=${() => { const undo = snapshot(); update((dd) => resetToPrep(dd, match.id)); scheduleRefresh(); toast('Terug naar de voorbereiding', { label: 'Ongedaan', run: undo }); }} onClose=${() => setSheet(null)} />`}
   </main>`;
 }
 
@@ -1293,7 +1316,7 @@ function GameMenu({ match, team, live, onClose, onSheet, onTour = null }) {
     ${live && item('Wedstrijdgegevens', 'Tegenstander, tijd, veld', () => onSheet('opp'))}
     ${!live && !M.isOwn(match, team) && item('Basisopstelling', (team.bases || []).length ? 'Begin met een bewaarde opstelling, of bewaar deze' : 'Bewaar deze opstelling om later met één tik te kiezen', () => onSheet('base'))}
     ${live && item('Wedstrijd nu afsluiten', 'Bewaren en naar het overzicht', () => onSheet('finish'))}
-    ${live && item('Wedstrijd stoppen en weggooien', 'Niets bewaren', () => onSheet('delete'), true)}
+    ${live && item('Stoppen en opnieuw beginnen', 'Terug naar de voorbereiding: tijd, wissels en doelpunten vervallen', () => onSheet('delete'), true)}
     ${!live && !M.isOwn(match, team) && item('Opstelling opnieuw laten voorstellen', 'Je eigen sleepwerk vervalt', () => { reproposeLines(); onClose(); }, true)}
     <span class="appver-mini">SpaBo Coach · versie ${APP_VERSION}</span>
   </${Sheet}>`;

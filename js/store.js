@@ -352,6 +352,7 @@ export function cleanImport(s) {
   } else delete s.clubColors;
   s.matches = Array.isArray(s.matches) ? s.matches.filter((m) => isObj(m) && (m.events == null || Array.isArray(m.events))).slice(0, 1000) : [];
   for (const m of s.matches) if (Array.isArray(m.events)) m.events = m.events.filter(isObj);
+  for (const m of s.matches) delete m.preStart; // beginpunt voor 'Stoppen' gaat niet mee in een back-up
   if (s.pinHash != null && !(typeof s.pinHash === 'string' && /^[0-9a-f]{64}$/.test(s.pinHash))) s.pinHash = null;
   return s;
 }
