@@ -1,6 +1,6 @@
 // Service worker: de app werkt ook zonder bereik langs het veld.
 // Verhoog VERSION bij elke nieuwe versie, dan halen telefoons de nieuwe bestanden op.
-const VERSION = 'coach-v0.48.6';
+const VERSION = 'coach-v0.48.7';
 const FILES = [
   './',
   'index.html',
@@ -73,7 +73,8 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    // alleen onze eigen oude versies weg (v0.48.7): andere apps op ulfberth-nl.github.io gebruiken dezelfde opslag
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('coach-v') && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
