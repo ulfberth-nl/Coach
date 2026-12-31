@@ -1,6 +1,6 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from '../../vendor/preact-htm.js';
-import { update, activeTeam, hashPin, uid } from '../store.js';
-import { Icon, Sheet, Confirm, Switch, Reveal, toast, POS_COLORS, POS_NAMES } from '../ui.js';
+import { update, activeTeam, hashPin, uid, snapshot } from '../store.js';
+import { Icon, Sheet, Confirm, HoldButton, Switch, Reveal, toast, POS_COLORS, POS_NAMES } from '../ui.js';
 import * as M from '../match.js';
 import { seasonOf, todayISO } from '../season.js';
 import { haptic } from '../motion.js';
@@ -143,7 +143,7 @@ export function Spelers({ state, sub = null }) {
         onComplete=${async (pin) => ((await hashPin(pin)) === state.pinHash ? 'ok' : { error: 'Onjuiste pincode' })}
         onDone=${() => { unlockedUntil = Date.now() + 15 * 60 * 1000; if (viaPin) setStage({ change: true }); else force((x) => x + 1); }}
         footer=${html`<button type="button" class="pin-key text small" data-press="none" onClick=${() => setConfirm({
-          title: 'Pincode vergeten?', text: 'Je kunt een nieuwe pincode kiezen. Dan worden alle beoordelingen en voorkeursposities gewist; namen en wedstrijden blijven.', yes: 'Wissen en nieuwe pincode', danger: true,
+          title: 'Pincode vergeten?', text: 'Je kunt een nieuwe pincode kiezen. Dan worden alle beoordelingen en voorkeursposities gewist; namen en wedstrijden blijven.', yes: 'Wissen en nieuwe pincode', danger: true, done: 'Gewist',
           run: () => update((d) => { d.pinHash = null; for (const t of d.teams) for (const p of t.players) { p.kracht = 50; p.prefs = []; p.strengths = []; } })
         })}>Vergeten?</button>`} />
       ${confirm && html`<${Confirm} ...${confirm} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`}
@@ -211,10 +211,12 @@ export function Spelers({ state, sub = null }) {
         if (auto) toast(p.id ? `${p.nick || p.name} bewaard` : `${p.nick || p.name} toegevoegd`, { label: 'Ongedaan', run: () => update((d) => { activeTeam(d).players = prev; }) });
         else toast('Opgeslagen');
       }}
-      onDelete=${(p) => setConfirm({
-        title: (p.nick || p.name) + ' verwijderen?', text: 'Liever bewaren voor het seizoensoverzicht? Zet dan "In de selectie" uit.', yes: 'Verwijderen', danger: true,
-        run: () => { update((d) => { const t = activeTeam(d); t.players = t.players.filter((x) => x.id !== p.id); }); setEdit(null); toast('Verwijderd'); }
-      })} />`}
+      onDelete=${(p) => {
+        const undo = snapshot();
+        update((d) => { const t = activeTeam(d); t.players = t.players.filter((x) => x.id !== p.id); });
+        setEdit(null);
+        toast((p.nick || p.name) + ' verwijderd', { label: 'Ongedaan', run: undo });
+      }} />`}
     ${confirm && html`<${Confirm} ...${confirm} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`}
   </main>`;
 }
@@ -673,7 +675,7 @@ function PlayerEditor({ player, stats, onClose, onSave, onDelete }) {
       <div class="pe-row"><span class="pe-rt"><b>In de selectie</b><small>Uit: hij blijft in je seizoensoverzicht, maar staat niet meer bij Wie is er.</small></span>
         <${Switch} label="In de selectie" on=${p.active !== false} onChange=${(v) => set('active', v)} /></div>
     </section>
-    ${player.id && html`<button type="button" class="link pe-del" onClick=${() => onDelete(player)}>Speler verwijderen</button>`}
+    ${player.id && html`<${HoldButton} cls="pe-del" label="Speler verwijderen" onHold=${() => onDelete(player)} />`}
   </${Sheet}>`;
 }
 

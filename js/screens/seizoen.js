@@ -1,9 +1,9 @@
 import { html, useEffect, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
-import { update, activeTeam, uid, getState } from '../store.js';
+import { update, activeTeam, uid, getState, snapshot } from '../store.js';
 import { dayCandidates } from '../speeldag.js';
 import { DayCheckSheet } from './dagcheck.js';
 import * as M from '../match.js';
-import { Icon, Sheet, Seg, Switch, Confirm, TabPane, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
+import { Icon, Sheet, Seg, Switch, HoldButton, TabPane, toast, POS_COLORS, OpponentInput, ShieldColors, OppBadge } from '../ui.js';
 import { TeamChip } from '../teamswitch.js';
 import { todayISO, seasonOf, shiftSeason, seasonShort, seasonLabel, seasonStartDate } from '../season.js';
 import { SeasonCard, NewSeasonSheet, seasonTarget } from '../newseason.js';
@@ -488,7 +488,6 @@ export function fairTasks(team, matches, e) {
 
 function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
   const [e, setE] = useState(entry);
-  const [confirm, setConfirm] = useState(false);
   const [showText, setShowText] = useState(!!entry.showText);
   const set = (k, v) => setE((x) => ({ ...x, [k]: v }));
   const active = team.players.filter((p) => p.active !== false);
@@ -726,7 +725,8 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
       <div class="col" style="width:118px"><label class="label" for="s-meet">Verzamelen</label><input id="s-meet" type="time" class="input" value=${e.meet} onInput=${(ev) => set('meet', ev.target.value)} onChange=${(ev) => set('meet', ev.target.value)} /></div>
       <div class="col grow"><label class="label" for="s-field">Veld / locatie</label><input id="s-field" class="input" value=${e.field} placeholder="Bijv. veld 3" onInput=${(ev) => set('field', ev.target.value)} /></div>
     </div>
-    ${e.id && html`<button type="button" class="btn danger block" onClick=${() => setConfirm(true)}>${games ? 'Speeldag verwijderen' : 'Wedstrijd verwijderen'}</button>`}`}
+    ${e.id && html`<${HoldButton} cls="s-del" label=${games ? 'Speeldag verwijderen' : 'Wedstrijd verwijderen'} hint=${games ? 'Alle wedstrijden van die dag gaan eruit' : ''}
+      onHold=${() => { const undo = snapshot(); update((d) => { const t = activeTeam(d); t.schedule = (t.schedule || []).filter((x) => x.id !== e.id && !(e.group && x.group === e.group)); }); toast(games ? 'Speeldag verwijderd' : 'Wedstrijd verwijderd', { label: 'Ongedaan', run: undo }); onClose(); }} />`}`}
 
     ${tab === 'spelers' && html`
     <div class="col">
@@ -793,7 +793,5 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
 
     ${msgOpen && html`<${MessageSettings} team=${team} sample=${e} season=${e.season || seasonOf(e.date)} onClose=${() => setMsgOpen(false)} />`}
     ${pick && html`<${SlotPicker} team=${team} e=${e} slot=${pick} best=${pick.kind === 'coach' ? '' : suggest(pick.key, pick.i, slotHolder(e, pick))} onApply=${apply} onClose=${() => setPick(null)} />`}
-    ${confirm && html`<${Confirm} title=${games ? 'Speeldag uit het programma halen?' : 'Wedstrijd uit het programma halen?'} text=${games ? 'Alle wedstrijden van deze dag gaan eruit.' : ''} yes="Verwijderen" danger
-      onYes=${() => { update((d) => { const t = activeTeam(d); t.schedule = (t.schedule || []).filter((x) => x.id !== e.id && !(e.group && x.group === e.group)); }); toast('Verwijderd'); onClose(); }} onClose=${() => setConfirm(false)} />`}
   </${Sheet}>`;
 }

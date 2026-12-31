@@ -583,13 +583,117 @@ export function Sheet({ onClose, children, label, x = false, footer = null, onDi
   </div></${Portal}>`;
 }
 
-export function Confirm({ title, text, yes, no = 'Annuleren', danger, onYes, onClose }) {
+export function Confirm({ title, text, yes, no = 'Annuleren', danger, done = 'Gedaan', how = 'Houd vast om te bevestigen', icon, onYes, onClose }) {
   return html`<${Sheet} onClose=${onClose} label=${title}>
     <h2 class="h2" style="font-size:20px">${title}</h2>
     ${text && html`<p class="sub" style="margin:0">${text}</p>`}
-    <button type="button" class=${'btn block ' + (danger ? 'danger' : 'primary')} onClick=${() => { onYes(); onClose(); }}>${yes}</button>
+    ${danger
+      ? html`<${HoldButton} label=${yes} how=${how} done=${done} icon=${icon} onHold=${() => { onYes(); onClose(); }} />`
+      : html`<button type="button" class="btn block primary" onClick=${() => { onYes(); onClose(); }}>${yes}</button>`}
     <button type="button" class="btn block plain" onClick=${onClose}>${no}</button>
   </${Sheet}>`;
+}
+
+// ---------- Vasthouden om te bevestigen (v0.48.5) ----------
+// Voor wat niet zomaar terug kan: team, speler of wedstrijd weg, een wedstrijd weggooien, een back-up terugzetten.
+// Je houdt de knop ±1,1 s vast: rood loopt van links naar rechts vol (met een lichte rand voorop), de tekst kleurt mee,
+// het deksel van de prullenbak gaat langzaam open en trilt vlak voor het eind; vol = deksel dicht, knop veert, tikje.
+// Eerder loslaten: hij loopt terug en zegt hoe het moet. Een gewone tik doet niets (alleen de uitleg). Werkt ook met
+// spatie of enter ingedrukt houden. Verticaal vegen over de knop scrolt gewoon (dan stopt het vasthouden).
+const HOLD_MS = 1100;
+let holdN = 0;
+const easeOut = (k) => 1 - (1 - k) * (1 - k) * (1 - k);
+const TRASH = html`<svg class="hb-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g class="hb-lid"><path d="M3.5 6.5h17" /><path d="M9.3 6.5V4.9a1.4 1.4 0 0 1 1.4-1.4h2.6a1.4 1.4 0 0 1 1.4 1.4v1.6" /></g>
+  <path d="M5.9 6.5l.9 12.3a2 2 0 0 0 2 1.9h6.4a2 2 0 0 0 2-1.9l.9-12.3" /><path class="hb-in" d="M10 10.5v6M14 10.5v6" /></svg>`;
+export function HoldButton({ label, how = 'Houd vast om te verwijderen', hint = '', done = 'Verwijderd', icon = 'trash', ms = HOLD_MS, onHold, cls = '' }) {
+  const ref = useRef(null);
+  const st = useRef(null);
+  if (!st.current) st.current = { t0: 0, p: 0, raf: 0, on: false, fired: false, x: 0, y: 0, ticks: 0, nudge: 0, kb: false, id: 'hb-' + (++holdN) };
+  const s = st.current;
+  const [phase, setPhase] = useState('idle'); // idle | hold | nudge | done
+  useEffect(() => () => { cancelAnimationFrame(s.raf); clearTimeout(s.nudge); }, []);
+  const paint = (p) => {
+    s.p = p;
+    const el = ref.current;
+    if (!el) return;
+    el.style.setProperty('--hbp', p.toFixed(4));
+    el.classList.toggle('late', s.on && p > 0.72);
+  };
+  const finish = () => {
+    s.on = false; s.fired = true;
+    paint(1);
+    setPhase('done');
+    haptic('success');
+    setTimeout(() => { if (onHold) onHold(); }, reduced() ? 80 : 420);
+  };
+  const loop = (now) => {
+    if (!s.on) return;
+    const p = Math.min(1, (now - s.t0) / ms);
+    paint(p);
+    const tick = Math.floor(p * 3);
+    if (tick > s.ticks && p < 1) { s.ticks = tick; haptic('select'); }
+    if (p >= 1) { finish(); return; }
+    s.raf = requestAnimationFrame(loop);
+  };
+  const begin = () => {
+    if (s.fired || s.on) return;
+    clearTimeout(s.nudge);
+    s.on = true;
+    s.ticks = Math.floor(s.p * 3);
+    s.t0 = performance.now() - s.p * ms; // verder vanaf waar hij aan het teruglopen was
+    cancelAnimationFrame(s.raf);
+    setPhase('hold');
+    s.raf = requestAnimationFrame(loop);
+  };
+  const stop = (nudge) => {
+    if (!s.on) return;
+    s.on = false;
+    cancelAnimationFrame(s.raf);
+    if (ref.current) ref.current.classList.remove('late');
+    const from = s.p;
+    const t0 = performance.now();
+    const dur = reduced() ? 120 : 260 + 220 * from;
+    const back = (now) => {
+      if (s.on || s.fired) return;
+      const k = Math.min(1, (now - t0) / dur);
+      paint(from * (1 - easeOut(k)));
+      if (k < 1) s.raf = requestAnimationFrame(back);
+    };
+    s.raf = requestAnimationFrame(back);
+    if (nudge) {
+      setPhase('nudge');
+      haptic('no');
+      s.nudge = setTimeout(() => setPhase('idle'), 2200);
+    } else setPhase('idle');
+  };
+  const cap = phase === 'done' ? done : phase === 'hold' ? 'Blijf vasthouden…' : phase === 'nudge' ? 'Blijf vasthouden tot hij helemaal vol is' : how;
+  const face = html`<span class="hb-face">${icon === 'trash' ? TRASH : html`<${Icon} name=${icon} size=${20} />`}<span class="hb-l">${label}</span></span>`;
+  return html`<div class=${'hb-wrap ' + cls}>
+    <button ref=${ref} type="button" class=${'hb hb-' + phase} data-press="none" aria-describedby=${s.id} disabled=${phase === 'done'}
+      onPointerDown=${(e) => {
+        if (e.button !== 0 || s.fired) return;
+        s.x = e.clientX; s.y = e.clientY;
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* oudere browser */ }
+        begin();
+      }}
+      onPointerMove=${(e) => { if (s.on && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 26) stop(false); }}
+      onPointerUp=${() => stop(true)}
+      onPointerCancel=${() => stop(false)}
+      onContextMenu=${(e) => e.preventDefault()}
+      onKeyDown=${(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { s.kb = true; begin(); } } }}
+      onKeyUp=${(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); s.kb = false; stop(true); } }}
+      onBlur=${() => stop(false)}
+      onClick=${(e) => {
+        e.preventDefault();
+        // een klik zonder vasthouden (bijv. een schermlezer): alleen uitleggen
+        if (e.detail === 0 && !s.on && !s.fired && phase !== 'nudge') { setPhase('nudge'); clearTimeout(s.nudge); s.nudge = setTimeout(() => setPhase('idle'), 2200); }
+      }}>
+      ${face}
+      <span class="hb-fill" aria-hidden="true">${face}</span>
+    </button>
+    <span class=${'hb-cap' + (phase === 'nudge' ? ' warn' : '')} id=${s.id} aria-live="polite">${cap}${hint && html`<span class="hb-hint">${hint}</span>`}</span>
+  </div>`;
 }
 
 export function Icon({ name, size = 22 }) {

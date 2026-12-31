@@ -609,3 +609,8 @@ html[data-style=soft] .splash.stripes .sp-kick { box-shadow: 0 0 0 1px rgba(255,
 html[data-style=soft] .splash.stripes .sp-bar { height: 4px; padding: 0; background: rgba(255,255,255,.22); box-shadow: none; }
 html[data-style=soft] .splash.stripes .sp-tap { color: rgba(255,255,255,.75); }
 html[data-style=soft] .splash.stripes .stp-card { border-radius: 30px; }
+
+/* v0.48.5: vasthouden om te bevestigen. Bol op het scherm, vlak in kaarten en vensters; tijdens vasthouden hol (ingedrukt) */
+html[data-style=soft] .hb { border: none; background: var(--sf); box-shadow: var(--sf-up-s); transition: none; }
+html[data-style=soft] .card .hb, html[data-style=soft] .sheet .hb { box-shadow: var(--sf-flat); }
+html[data-style=soft] .hb.hb-hold, html[data-style=soft] .card .hb.hb-hold, html[data-style=soft] .sheet .hb.hb-hold { box-shadow: var(--sf-in-s); }

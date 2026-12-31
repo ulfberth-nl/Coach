@@ -4541,3 +4541,39 @@ html[data-theme=dark][data-accent=grijs] { --blue: #4B5563; --blue-ink: #E5E7EB;
 
 /* v0.48.4: meldingen op het voorbereidingsscherm boven de startknop, niet eroverheen (de melding Nieuwe versie klaar blijft staan) */
 body:has(.prepdock) .toast { bottom: calc(82px + var(--safe-b)); }
+
+/* ---------- v0.48.5: vasthouden om te bevestigen (HoldButton in ui.js) ---------- */
+:root { --hb-fill: #D92D20; --hb-on: #fff; --hb-edge: rgba(255,255,255,.42); --hb-glow: rgba(217,45,32,.30); }
+.hb-wrap { display: flex; flex-direction: column; align-items: stretch; gap: 7px; width: 100%; }
+.hb {
+  --r: 999px; position: relative; isolation: isolate; overflow: hidden; width: 100%; min-height: 52px; padding: 0 18px;
+  border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, var(--card)); color: var(--danger);
+  font-size: 16px; font-weight: 800; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  scale: calc(1 - var(--hbp, 0) * 0.03); transition: box-shadow .25s;
+}
+.hb:disabled { opacity: 1; }
+.hb-face { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; pointer-events: none; }
+.hb-fill { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 0 18px;
+  background: var(--hb-fill); color: var(--hb-on); pointer-events: none;
+  clip-path: inset(0 calc(100% - var(--hbp, 0) * 100%) 0 0 round var(--r)); }
+.hb-fill > .hb-face { width: 100%; }
+/* lichte rand voorop de vloeistof */
+.hb-fill::after { content: ''; position: absolute; top: 0; bottom: 0; width: 22px; left: calc(var(--hbp, 0) * 100% - 22px);
+  background: linear-gradient(90deg, transparent, var(--hb-edge)); opacity: calc(1 - var(--hbp, 0) * var(--hbp, 0)); }
+.hb-hold { box-shadow: 0 0 0 calc(var(--hbp, 0) * 5px) var(--hb-glow); }
+.hb-ic { flex: none; overflow: visible; }
+.hb-lid { transform-box: view-box; transform-origin: 20.5px 6.5px; transform: translateY(calc(var(--hbp, 0) * -1.6px)) rotate(calc(var(--hbp, 0) * 30deg)); }
+.hb.late .hb-ic { animation: holdShiver .09s linear infinite; }
+.hb-done { scale: 1; animation: holdPop .42s cubic-bezier(.3, 1.5, .5, 1); }
+.hb-done .hb-lid { transform: none; transition: transform .3s cubic-bezier(.3, 1.7, .5, 1); }
+.hb-done .hb-fill::after { opacity: 0; }
+.hb-nudge { animation: holdNudge .38s ease-out; }
+.hb-cap { align-self: center; max-width: 100%; text-align: center; text-wrap: balance; font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; color: var(--muted); }
+.hb-cap.warn { color: var(--danger); }
+.hb-hint { display: block; margin-top: 1px; font-weight: 500; color: var(--muted); opacity: .85; }
+.hb-l { min-width: 0; text-wrap: balance; }
+@keyframes holdShiver { 0%, 100% { translate: 0 0; } 25% { translate: -0.7px 0; } 75% { translate: 0.7px 0; } }
+@keyframes holdPop { 0% { scale: .97; } 50% { scale: 1.025; } 100% { scale: 1; } }
+@keyframes holdNudge { 0%, 100% { translate: 0 0; } 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+html.reduce .hb, html.reduce .hb-done, html.reduce .hb-nudge, html.reduce .hb.late .hb-ic { animation: none; scale: 1; }

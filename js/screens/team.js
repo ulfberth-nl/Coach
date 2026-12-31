@@ -1,8 +1,8 @@
 import { html, useEffect, useRef, useState } from '../../vendor/preact-htm.js';
-import { update, activeTeam, currentMatch, exportData, importData, restorePrevious, addDemo, resetDemo, dropTeam } from '../store.js';
+import { update, activeTeam, currentMatch, exportData, importData, restorePrevious, addDemo, resetDemo, dropTeam, snapshot } from '../store.js';
 import { periodWord, ploegenOn } from '../match.js';
 import { suggestKeeper } from './home.js';
-import { Seg, Switch, Setting, Stepper, Icon, Confirm, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS, CLUB_COLORS, teamColors } from '../ui.js';
+import { Seg, Switch, Setting, Stepper, Icon, Confirm, HoldButton, TeamBadge, Reveal, Sheet, toast, STANDS, appInfo, Terms, POS_COLORS, CLUB_COLORS, teamColors } from '../ui.js';
 import { devicePrefs, setDevicePref, onDevicePrefs, osReduced, haptic } from '../motion.js';
 import { PROFILES, PROFILE_ORDER, profileOf, cachedTune, rememberTune, consequences, setProfile } from '../profiles.js';
 import { compute } from '../compute.js';
@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.48.4';
+export const APP_VERSION = '0.48.5';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -277,7 +277,7 @@ export function Team({ state, sub = null }) {
     else setSwitcher('new');
   };
   const askReset = () => setConfirm({ title: 'Demoteam herstellen?', text: 'Spelers, instellingen en oefenwedstrijden van het demoteam gaan terug naar het begin.', yes: 'Herstellen', run: () => { update((d) => resetDemo(d, team.id)); scheduleRefresh({ force: true }); toast('Demoteam hersteld'); } });
-  const askDrop = () => setConfirm({ title: 'Demoteam weghalen?', text: 'De oefenwedstrijden gaan ook weg. Terugzetten kan altijd bij Instellingen → De app delen.', yes: 'Weghalen', danger: true, run: () => { update((d) => dropTeam(d, team.id)); toast('Demoteam weggehaald'); } });
+  const askDrop = () => setConfirm({ title: 'Demoteam weghalen?', text: 'De oefenwedstrijden gaan ook weg. Terugzetten kan altijd bij Instellingen → De app delen.', yes: 'Weghalen', danger: true, done: 'Weggehaald', run: () => { const undo = snapshot(); update((d) => dropTeam(d, team.id)); toast('Demoteam weggehaald', { label: 'Ongedaan', run: undo }); } });
   const fresh = !team.demo && !team.players.some((p) => !p.guest);
   const named = team.name !== 'Mijn team' && team.name !== 'Nieuw team';
 
@@ -396,7 +396,7 @@ export function Team({ state, sub = null }) {
       <${Setting} title="Iedereen eens op een andere plek" sub="Wie dit seizoen steeds op dezelfde linie stond, zet Autopilot af en toe ergens anders. Eerst waar hij ook graag staat, en alleen als de balans het toelaat. Wie altijd op zijn plek staat, blijft staan."><${Switch} label="Iedereen eens op een andere plek" on=${!!r.spread} onChange=${(v) => setRule('spread', v)} /></${Setting}>
     </section>`;
 
-  const confirmEl = confirm && html`<${Confirm} title=${confirm.title} text=${confirm.text} yes=${confirm.yes} danger=${confirm.danger} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`;
+  const confirmEl = confirm && html`<${Confirm} title=${confirm.title} text=${confirm.text} yes=${confirm.yes} danger=${confirm.danger} done=${confirm.done} icon=${confirm.icon} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`;
   const SUBS = { spelvorm: ['Spelvorm', spelvorm], wisselen: ['Wisselen', wisselen], opstelling: ['Opstelling en stand', opstelling] };
   if (sub && SUBS[sub]) {
     return html`<main class="screen tsub">
@@ -481,7 +481,8 @@ export function Team({ state, sub = null }) {
       </div>
     </section>
 
-    ${state.teams.length > 1 && html`<button type="button" class="link danger tdel" onClick=${() => setConfirm({ title: 'Team ' + team.name + ' verwijderen?', text: 'De spelers en wedstrijden van dit team worden ook verwijderd.', yes: 'Verwijderen', danger: true, run: () => update((d) => dropTeam(d, team.id)) })}>Team ${team.name} verwijderen</button>`}
+    ${state.teams.length > 1 && html`<${HoldButton} cls="tdel" key=${'del-' + team.id} label="Team verwijderen" hint=${'Ook de spelers en wedstrijden van ' + team.name}
+      onHold=${() => { const undo = snapshot(); const nm = team.name; update((d) => dropTeam(d, team.id)); toast('Team ' + nm + ' verwijderd', { label: 'Ongedaan', run: undo }); }} />`}
 
     <a class="tset" href="#/instellingen" onClick=${() => haptic('select')}><${Icon} name="gear" size=${18} /> Instellingen van de app <span class="small">telefoon, back-up, pincode, delen, versie ${APP_VERSION}</span></a>
 
@@ -549,7 +550,7 @@ export function Instellingen({ state }) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     file.text().then((txt) => {
-      setConfirm({ title: 'Back-up terugzetten?', text: 'Alles op deze telefoon wordt vervangen door de back-up.', yes: 'Terugzetten', danger: true, run: () => {
+      setConfirm({ title: 'Back-up terugzetten?', text: 'Alles op deze telefoon wordt vervangen door de back-up.', yes: 'Terugzetten', danger: true, done: 'Teruggezet', icon: 'undo', run: () => {
         try { importData(txt); toast('Back-up teruggezet', { label: 'Ongedaan', run: () => { if (restorePrevious()) toast('Je eigen gegevens staan er weer'); } }); } catch (err) { toast(err.message || 'Dit bestand herken ik niet'); }
       } });
     });
@@ -641,6 +642,6 @@ export function Instellingen({ state }) {
         ? html`<button type="button" class="link" onClick=${() => location.reload()}>Nieuwe versie klaar · Vernieuwen</button>`
         : html`<${UpdateCheck} />`}
     </footer>
-    ${confirm && html`<${Confirm} title=${confirm.title} text=${confirm.text} yes=${confirm.yes} danger=${confirm.danger} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`}
+    ${confirm && html`<${Confirm} title=${confirm.title} text=${confirm.text} yes=${confirm.yes} danger=${confirm.danger} done=${confirm.done} icon=${confirm.icon} onYes=${confirm.run} onClose=${() => setConfirm(null)} />`}
   </main>`;
 }

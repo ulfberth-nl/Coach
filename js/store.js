@@ -232,6 +232,12 @@ export function update(fn) {
   listeners.forEach((l) => l(state));
 }
 
+// stand van nu vastleggen; de teruggegeven functie zet alles terug (Ongedaan na verwijderen, v0.48.5)
+export function snapshot() {
+  const s = state;
+  return () => update(() => s);
+}
+
 export function subscribe(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);

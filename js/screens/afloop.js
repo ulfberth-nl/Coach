@@ -1,11 +1,10 @@
 import { html, useState } from '../../vendor/preact-htm.js';
-import { update } from '../store.js';
+import { update, snapshot } from '../store.js';
 import * as M from '../match.js';
-import { Icon, PosBar, Confirm, go, toast } from '../ui.js';
+import { Icon, PosBar, HoldButton, go, toast } from '../ui.js';
 
 export function Afloop({ state, matchId }) {
   const match = state.matches.find((m) => m.id === matchId);
-  const [confirm, setConfirm] = useState(false);
   if (!match) return html`<main class="screen"><div class="empty"><p>Deze wedstrijd bestaat niet meer.</p><a class="btn primary" href="#/">Naar start</a></div></main>`;
   const team = state.teams.find((t) => t.id === match.teamId) || state.teams[0];
   const s = M.summary(match, team);
@@ -77,9 +76,7 @@ export function Afloop({ state, matchId }) {
     </section>`}
 
     <button type="button" class="btn primary block" onClick=${close}>Klaar</button>
-    <button type="button" class="btn danger block" onClick=${() => setConfirm(true)}>Wedstrijd verwijderen</button>
-    ${confirm && html`<${Confirm} title="Wedstrijd verwijderen?" text="Dit kan niet ongedaan worden gemaakt. Handig voor een testwedstrijd." yes="Verwijderen" danger
-      onYes=${() => { update((draft) => { draft.matches = draft.matches.filter((m) => m.id !== match.id); if (draft.currentMatchId === match.id) draft.currentMatchId = null; }); toast('Wedstrijd verwijderd'); go('/seizoen'); }}
-      onClose=${() => setConfirm(false)} />`}
+    <${HoldButton} cls="af-del" label="Wedstrijd verwijderen"
+      onHold=${() => { const undo = snapshot(); update((draft) => { draft.matches = draft.matches.filter((m) => m.id !== match.id); if (draft.currentMatchId === match.id) draft.currentMatchId = null; }); toast('Wedstrijd verwijderd', { label: 'Ongedaan', run: () => { undo(); go('/afloop/' + match.id); } }); go('/seizoen'); }} />
   </main>`;
 }

@@ -1,6 +1,6 @@
 // Eén Wedstrijd-scherm: voorbereiden → live → afgelopen. Past op één scherm, zonder scrollen.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/preact-htm.js';
-import { update, activeTeam, currentMatch, getState, makeGuest } from '../store.js';
+import { update, activeTeam, currentMatch, getState, makeGuest, snapshot } from '../store.js';
 import * as M from '../match.js';
 import { PlanView, useBenchFly, useBenchHold } from '../planview.js';
 import { keeperCounts, suggestKeeper, WHY_TEXT } from './home.js';
@@ -1243,8 +1243,8 @@ function LiveView({ match, team }) {
       onClose=${() => setSheet((s) => (s && s.type === 'end' ? null : s))} />`}
     ${sheet && sheet.type === 'finish' && html`<${Confirm} title="Wedstrijd nu afsluiten?" text="Bijvoorbeeld als hij eerder stopt. De tijd die niet gespeeld is telt niet mee."
       yes="Afsluiten" onYes=${() => { mutate((m, t) => M.finishNow(m, t)); setTimeout(() => go('/afloop/' + match.id), 0); }} onClose=${() => setSheet(null)} />`}
-    ${sheet && sheet.type === 'delete' && html`<${Confirm} title="Wedstrijd stoppen en weggooien?" text="Alles van deze wedstrijd verdwijnt (tijd, wissels, doelpunten)." yes="Weggooien" danger
-      onYes=${() => { update((dd) => { dd.matches = dd.matches.filter((x) => x.id !== match.id); if (dd.currentMatchId === match.id) dd.currentMatchId = null; }); toast('Wedstrijd weggegooid'); }} onClose=${() => setSheet(null)} />`}
+    ${sheet && sheet.type === 'delete' && html`<${Confirm} title="Wedstrijd stoppen en weggooien?" text="Alles van deze wedstrijd verdwijnt (tijd, wissels, doelpunten)." yes="Weggooien" danger done="Weggegooid"
+      onYes=${() => { const undo = snapshot(); update((dd) => { dd.matches = dd.matches.filter((x) => x.id !== match.id); if (dd.currentMatchId === match.id) dd.currentMatchId = null; }); toast('Wedstrijd weggegooid', { label: 'Ongedaan', run: undo }); }} onClose=${() => setSheet(null)} />`}
   </main>`;
 }
 
