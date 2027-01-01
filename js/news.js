@@ -5,6 +5,9 @@ import { devicePrefs, setDevicePref } from './motion.js';
 // Wat is er nieuw: na een update één keer een venster met de nieuwe dingen sinds de vorige versie op deze telefoon.
 // Alleen versies met iets om te vertellen staan hier; kleine reparaties niet. Nieuwste bovenaan.
 export const NEWS = [
+  { v: '0.48.9', items: [
+    { icon: 'clock', title: 'Herinnering voor de ouders', text: html`De dag voor een wedstrijd staat bovenaan het Wedstrijd-scherm <b>Taken van morgen</b>. Tik op <b>Sturen</b> en deel een kort bericht in de groepsapp: wanneer, waar en wie wat doet. Je vindt hem ook bij Seizoen → Teamtaken en bij de wedstrijd onder <b>Bericht</b> → <i>Herinnering</i>.` }
+  ] },
   { v: '0.47.19', items: [
     { icon: 'field', title: 'Posities op het veld', text: html`Bij Team → <b>Spelers en beoordeling</b> kies je per speler zijn posities op een veld: voor, midden en achter elk links, centraal en rechts, plus laatste man en keeper. <b>Tik</b> waar hij graag staat, <b>lang drukken</b> is zijn voorkeur. Links of rechts telt mee: binnen een linie zet de app hem op zijn kant.` }
   ] },
