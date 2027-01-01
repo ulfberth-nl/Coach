@@ -224,16 +224,17 @@ export function Spelers({ state, sub = null }) {
 // ---------- speelkracht-schuif: 9 klikpunten, wolkje met een woord (geen cijfers), golvende streepjes ----------
 // Alleen hier, achter de pincode. Tik = naar het dichtstbijzijnde punt; slepen = elk punt geeft een tikje.
 // De 9 niveaus van Raymond: label boven de balk, omschrijving eronder. Alleen hier, achter de pincode.
+// Gewone Nederlandse hoofdletters (v0.48.8, akkoord Raymond): 'Draagt het hele team', niet 'Draagt Het Hele Team'.
 export const KR_LEVELS = [
   ['Beginner', 'Ontdekt het spel met aandacht en inzet. De basis (stick vasthouden, lopen met de bal) is er nog niet helemaal, patronen en het overzicht zijn nog in opbouw.'],
-  ['Startende Speler', 'Rent enthousiast mee en raakt steeds vaker de bal, terwijl de blik nog geregeld omlaag gaat en het overzicht bij drukte soms wegglijdt.'],
-  ['Zoekende Basisspeler', 'Pakt in rustige fases de bal op en speelt die door, al wordt er soms nog wat laat geschakeld of gezocht naar de juiste plek op het veld.'],
-  ['Betrouwbare Schakel', 'Blijft netjes in de eigen zone en houdt het spel simpel met breedte- en terugballen, terwijl het zoeken naar voorwaartse opties nog groeit.'],
-  ['Stevige Middenmotor', 'Blijft volop in beweging over het veld en houdt het tempo goed bij, met nog ruimte om sneller om te gaan schakelen en vaker beslissend te zijn.'],
-  ['Vaste Waarde', 'Je brengt energie, overzicht en kwaliteit in het spel, zoekt teamgenoten op en houdt het spel levendig, soms laat je nog een kans liggen op intensieve momenten.'],
-  ['Bepalende Speler', 'Vraagt actief om de bal, zet gerichte acties of passes in en brengt beweging in het spel, met fases waarin het tempo iets kan terugzakken.'],
-  ['Motor van het Team', 'Houdt het tempo hoog, zet door als het spel stokt en trekt anderen mee, al vraagt dat veel energie en wordt de bal soms iets langer vastgehouden.'],
-  ['Draagt Het Hele Team', 'Is op veel plekken aanwezig, verdedigt, valt aan en stuurt het spel met veel initiatief, waarbij het lastig kan zijn om alles gedoseerd te houden en niet te veel naar zich toe te trekken.']
+  ['Startende speler', 'Rent enthousiast mee en raakt steeds vaker de bal, terwijl de blik nog geregeld omlaag gaat en het overzicht bij drukte soms wegglijdt.'],
+  ['Zoekende basisspeler', 'Pakt in rustige fases de bal op en speelt die door, al wordt er soms nog wat laat geschakeld of gezocht naar de juiste plek op het veld.'],
+  ['Betrouwbare schakel', 'Blijft netjes in de eigen zone en houdt het spel simpel met breedte- en terugballen, terwijl het zoeken naar voorwaartse opties nog groeit.'],
+  ['Stevige middenmotor', 'Blijft volop in beweging over het veld en houdt het tempo goed bij, met nog ruimte om sneller om te gaan schakelen en vaker beslissend te zijn.'],
+  ['Vaste waarde', 'Je brengt energie, overzicht en kwaliteit in het spel, zoekt teamgenoten op en houdt het spel levendig, soms laat je nog een kans liggen op intensieve momenten.'],
+  ['Bepalende speler', 'Vraagt actief om de bal, zet gerichte acties of passes in en brengt beweging in het spel, met fases waarin het tempo iets kan terugzakken.'],
+  ['Motor van het team', 'Houdt het tempo hoog, zet door als het spel stokt en trekt anderen mee, al vraagt dat veel energie en wordt de bal soms iets langer vastgehouden.'],
+  ['Draagt het hele team', 'Is op veel plekken aanwezig, verdedigt, valt aan en stuurt het spel met veel initiatief, waarbij het lastig kan zijn om alles gedoseerd te houden en niet te veel naar zich toe te trekken.']
 ];
 const levelOf = (kracht) => Math.max(0, Math.min(8, Math.round(kracht / 12.5)));
 const KR_KEY = Math.round(KEY_KRACHT / 12.5);

@@ -197,3 +197,26 @@ console.log('Takentest geslaagd');
   assert.match(buildMessage(bk, fv), /💧 Bidons: .+\n🥅 Keepershulp \(\+ ballentas en cornermaskers\): /);
 }
 console.log('Taken v0.47.11 geslaagd');
+
+// Herinnering voor de dag ervoor (v0.48.8)
+{
+  const { buildReminder, reminderEntry, dayWord } = await import('../js/screens/seizoen.js');
+  assert.equal(dayWord('2026-12-12', '2026-12-11'), 'Morgen');
+  assert.equal(dayWord('2026-12-12', '2026-12-12'), 'Vandaag');
+  assert.equal(dayWord('2026-12-31', '2026-12-30'), 'Morgen', 'over de jaargrens');
+  const f = fairTasks(veld, [], viewEntry(veld, entry('r')));
+  const r = buildReminder(veld, f, '2026-12-11');
+  assert.match(r, /^⏰ \*Morgen: Demoteam .+ – HC Voorbeeld\*\nAanvang 10:00 · verzamelen 09:30\n📍 Thuis · Sporthal\n\n🍎 Fruit: \w+\n🟨 Fluiten: \w+\n\nKun je niet\?/);
+  // open plek en eigen vorm: zonder tijd en plek
+  const o = { ...viewEntry(veld, entry('r2')) };
+  const r2 = buildReminder({ ...veld, msgCfg: { off: ['tijd', 'plek'] } }, o, '2026-12-12');
+  assert.match(r2, /^⏰ \*Vandaag: .+\*\n\n🍎 Fruit: nog open\n🟨 Fluiten: nog open/);
+  // wanneer het seintje komt: vandaag of morgen, alleen als iemand al een taak heeft, niet na versturen
+  const t = { ...veld, schedule: [f, { ...entry('later'), date: '2026-12-20' }] };
+  assert.equal(reminderEntry(t, [], {}, '2026-12-11').id, 'r');
+  assert.equal(reminderEntry(t, [], {}, '2026-12-09'), null, 'nog te vroeg');
+  assert.equal(reminderEntry(t, [], { remSent: { r: '2026-12-12' } }, '2026-12-11'), null, 'al verstuurd');
+  assert.equal(reminderEntry({ ...veld, schedule: [viewEntry(veld, entry('leeg'))] }, [], {}, '2026-12-11'), null, 'niemand ingedeeld');
+  assert.equal(reminderEntry(t, [{ finished: true, scheduleId: 'r' }], {}, '2026-12-11'), null, 'al gespeeld');
+}
+console.log('Herinnering v0.48.8 geslaagd');

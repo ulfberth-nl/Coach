@@ -12,7 +12,7 @@ import { TeamSwitcher } from '../teamswitch.js';
 import { SeasonCard, ArchiveCard } from '../newseason.js';
 import { openNews } from '../news.js';
 
-export const APP_VERSION = '0.48.7';
+export const APP_VERSION = '0.48.8';
 
 // regels die het wisselprofiel bepaalt; zet je er zelf een, dan wordt het profiel 'Eigen'
 const TUNED = ['marge', 'equalTime', 'evenOften', 'maxBenchOn', 'maxBench', 'minInterval', 'turnsPerPeriod', 'priority', 'strongBias'];
@@ -417,7 +417,7 @@ export function Team({ state, sub = null }) {
     <div class="tsw-head">
       <button type="button" class="tswitch" aria-haspopup="dialog" aria-label=${'Actief team: ' + team.name + '. Tik om te wisselen of een team toe te voegen'} onClick=${() => { haptic('select'); setSwitcher('pick'); }}>
         <${TeamBadge} team=${team} size=${44} />
-        <span class="tsw-name">${team.name}</span>
+        <span class=${'tsw-name' + (team.name.length > 12 ? ' long' : '') + (team.name.length > 18 ? ' xl' : '')}>${team.name}</span>
         <span class="tsw-chev" aria-hidden="true"><${Icon} name="chev" size=${20} /></span>
       </button>
       <a class="iconbtn gearbtn" href="#/instellingen" aria-label="Instellingen" onClick=${() => haptic('select')}><${Icon} name="gear" size=${22} /></a>

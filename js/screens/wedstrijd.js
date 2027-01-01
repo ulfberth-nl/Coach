@@ -4,7 +4,7 @@ import { update, activeTeam, currentMatch, getState, makeGuest, snapshot } from 
 import * as M from '../match.js';
 import { PlanView, useBenchFly, useBenchHold } from '../planview.js';
 import { keeperCounts, suggestKeeper, WHY_TEXT } from './home.js';
-import { nextScheduled, todayISO } from './seizoen.js';
+import { nextScheduled, todayISO, reminderEntry, buildReminder, shareText, markReminded, daysUntil } from './seizoen.js';
 import { LUIK } from '../taken.js';
 import { matchRules, PROFILES, PROFILE_ORDER, profileOf, profileRules, setProfile, cachedTune } from '../profiles.js';
 import { compute } from '../compute.js';
@@ -309,6 +309,7 @@ function PrepView({ state, match, team }) {
     viewTransition('start', () => mutateConcept((m) => { const snap = JSON.parse(JSON.stringify(m)); delete snap.preStart; m.preStart = snap; M.startClock(m); }));
   };
   return html`<main class="matchscreen with-dock">
+    <${RemNudge} state=${state} team=${team} />
     <${BackupNudge} state=${state} />
     <${PrepCard} match=${match} team=${team} think=${think} st=${gpSt} tooFew=${tooFew} onSheet=${setSheet} />
     ${tooFew
@@ -1392,6 +1393,27 @@ function playRange(match, team, st, own) {
 // Back-up-seintje (v0.47.23, Raymond: 'doe de herinnering voor de backup'): alles staat alleen op deze telefoon. Na de
 // eerste echte wedstrijd en daarna elke 14 dagen een rustige regel boven de wedstrijd, alleen vóór de aftrap.
 // Maken = meteen downloaden (met pincode eerst via Instellingen); het kruisje wacht 7 dagen.
+// Herinnering voor de ouders (v0.48.8): de dag voor een wedstrijd (en op de dag zelf, vóór de aftrap) één tik om
+// het korte bericht met wie wat doet te delen. Weg na versturen of wegtikken (apparaatvoorkeur remSent).
+function RemNudge({ state, team }) {
+  const [, bump] = useState(0);
+  const e = team && reminderEntry(team, state.matches, devicePrefs());
+  if (!e) return null;
+  const when = daysUntil(e.date) === 0 ? 'vandaag' : 'morgen';
+  const send = async () => {
+    haptic('select');
+    const r = await shareText(buildReminder(team, e));
+    if (r === 'shared' || r === 'copied') { markReminded(e); bump((n) => n + 1); }
+  };
+  const later = () => { markReminded(e); bump((n) => n + 1); toast('Staat ook bij de wedstrijd, onder Bericht'); };
+  return html`<div class="bk-nudge rem-nudge" role="status">
+    <span class="bkn-ic" aria-hidden="true"><${Icon} name="clock" size=${18} /></span>
+    <span class="bkn-t"><b>Taken van ${when.toLowerCase()}</b><small>Herinner de ouders</small></span>
+    <button type="button" class="bkn-go" onClick=${send}><${Icon} name="share" size=${14} />Sturen</button>
+    <button type="button" class="bkn-x" aria-label="Niet sturen" onClick=${later}><${Icon} name="x" size=${16} /></button>
+  </div>`;
+}
+
 function BackupNudge({ state }) {
   const [gone, setGone] = useState(false);
   if (gone || !backupDue(state, devicePrefs())) return null;

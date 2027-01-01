@@ -11,6 +11,7 @@ import { ALL_TASKS as ALL_TASKS_LIST, ZAAL_TASKS, tasksOf, setZaalwacht, setClub
 import { SlotPicker } from './slotpicker.js';
 import { TakenPlanner } from './takenplanner.js';
 import { MessageSettings } from './berichtvorm.js';
+import { devicePrefs, setDevicePref, haptic } from '../motion.js';
 
 export { todayISO, seasonOf };
 export { ZAAL_TASKS, tasksOf, setZaalwacht, setClubtaken, coachesOf, setBackupCoach };
@@ -106,6 +107,65 @@ export function buildMessage(team, raw) {
   const close = fillTeam(cfg.close, team);
   if (close) lines.push('', close);
   return lines.join('\n');
+}
+
+// Herinnering voor de ouders (v0.48.8, plan taken stap 2: 'kort bericht voor de dag ervoor'). Alleen wanneer, waar en
+// wie wat doet; volgt de onderdelen die in Bericht aanpassen aan staan (tijd, plek, taken, backup coach).
+const isoPlus = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+export const daysUntil = (iso, from = todayISO()) => Math.round((new Date(iso + 'T12:00:00') - new Date(from + 'T12:00:00')) / 864e5);
+export function dayWord(iso, from = todayISO()) {
+  const n = daysUntil(iso, from);
+  if (n === 0) return 'Vandaag';
+  if (n === 1) return 'Morgen';
+  return longDate(iso);
+}
+export function buildReminder(team, raw, from = todayISO()) {
+  const cfg = msgCfgOf(team);
+  const e = viewEntry(team, raw);
+  const games = gamesOf(team, raw);
+  const names = (ids) => { const n = (ids || []).filter(Boolean).map((id) => firstName(team, id)); return n.length > 1 ? n.slice(0, -1).join(', ') + ' en ' + n[n.length - 1] : n[0] || ''; };
+  const lines = [`⏰ *${dayWord(e.date, from)}: ${games ? team.name + ' · ' + luikName(e, games) : vsLine(team, e)}*`];
+  if (cfg.on('tijd')) {
+    if (games) { if (e.meet) lines.push('Verzamelen ' + e.meet); }
+    else if (e.time || e.meet) lines.push(`${e.time ? 'Aanvang ' + e.time : ''}${e.time && e.meet ? ' · ' : ''}${e.meet ? (e.time ? 'verzamelen ' : 'Verzamelen ') + e.meet : ''}`);
+  }
+  if (cfg.on('plek')) lines.push(`📍 ${whereOf(e)}${e.field ? ' · ' + e.field : ''}`);
+  const rows = [];
+  if (cfg.on('taken')) for (const t of tasksOf(e)) {
+    const s = (e.tasks && e.tasks[t.key]) || [];
+    if (!s.length) continue;
+    const who = names(s);
+    const open = s.length - s.filter(Boolean).length;
+    rows.push(`${t.emoji} ${t.label}${t.also ? ' (+ ' + t.also + ')' : ''}: ${who}${open ? (who ? ' + ' : '') + (open > 1 ? open + '× nog open' : 'nog open') : ''}`);
+  }
+  if (e.backupCoach && cfg.on('coach')) rows.push('📋 ' + coachLine(team, e, ' en '));
+  if (rows.length) lines.push('', ...rows);
+  lines.push('', 'Kun je niet? Ruil even met een andere ouder en laat het de coach weten. 🙏');
+  return lines.join('\n');
+}
+// welke wedstrijd nu een herinnering verdient: de eerstvolgende (vandaag of morgen) waarin al iemand een taak heeft,
+// als die nog niet verstuurd of weggetikt is (apparaatvoorkeur remSent: id → datum)
+export function reminderEntry(team, matches, dev = {}, from = todayISO()) {
+  const played = new Set(matches.filter((m) => m.finished && m.scheduleId).map((m) => m.scheduleId));
+  const sent = dev.remSent || {};
+  const next = (team.schedule || []).filter((x) => !isFollower(x) && !played.has(x.id) && x.date >= from && x.date <= isoPlus(from, 1))
+    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0];
+  if (!next || sent[next.id]) return null;
+  return duties(viewEntry(team, next)).length ? next : null;
+}
+export function markReminded(e) {
+  const t = todayISO();
+  const cur = devicePrefs().remSent || {};
+  const keep = Object.fromEntries(Object.entries(cur).filter(([, d]) => typeof d === 'string' && d >= t));
+  keep[e.id] = e.date;
+  setDevicePref('remSent', keep);
+}
+// delen via het deelmenu (WhatsApp), anders kopiëren. 'shared' | 'copied' | 'cancel' | 'fail'
+export async function shareText(text) {
+  if (navigator.share) {
+    try { await navigator.share({ text }); return 'shared'; } catch (err) { if (err && err.name === 'AbortError') return 'cancel'; }
+  }
+  return (await copyText(text)) ? 'copied' : 'fail';
 }
 
 // Overzicht van alle taken voor de groepsapp (WhatsApp kent geen tabellen): kort verhaaltje, per wedstrijd een blokje,
@@ -208,6 +268,8 @@ function TaskCard({ team, entries, onPlan, onOpen }) {
   const when = nextE && new Date(nextE.date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
   const title = nextE && (games ? cap(luikName(nextE, games)) : nextE.opponent || 'Tegenstander');
   const R = 19, C = 2 * Math.PI * R, frac = total ? filled / total : 1;
+  const dU = nextE ? daysUntil(nextE.date) : 99;
+  const remind = async () => { haptic('select'); const r = await shareText(buildReminder(team, nextE)); if (r === 'shared' || r === 'copied') markReminded(nextE); };
   const chips = v ? tasksOf(v).filter((t) => (v.tasks[t.key] || []).length).map((t) => {
     const ids = v.tasks[t.key] || [];
     const names = ids.filter(Boolean).map(nick);
@@ -237,6 +299,7 @@ function TaskCard({ team, entries, onPlan, onOpen }) {
       <span class="tt-nh"><span class="label">Eerstvolgende</span><b>${when} · ${title}</b><span class="prc-go" aria-hidden="true"><${Icon} name="chev" size=${16} /></span></span>
       <span class="tt-chips">${chips}</span>
     </button>`}
+    ${nextE && dU >= 0 && dU <= 2 && html`<button type="button" class="btn soft block tt-rem" onClick=${remind}><${Icon} name="clock" size=${18} /> Herinnering voor ${dU === 0 ? 'vandaag' : dU === 1 ? 'morgen' : 'overmorgen'} sturen</button>`}
   </section>`;
 }
 
@@ -596,19 +659,20 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
     return base.games ? { ...lead, games: items.map((g) => ({ id: g.id, opponent: g.opponent, time: g.time, home: g.home })) } : lead;
   };
   // bericht delen via het deelmenu van de telefoon (WhatsApp), anders kopiëren; eerst opslaan
+  const [kind, setKind] = useState('vol'); // vol = het hele bericht, kort = herinnering voor de dag ervoor (v0.48.8)
+  const msgOf = (x) => (kind === 'kort' ? buildReminder(team, x) : buildMessage(team, x));
   const share = async () => {
     const saved = save(false);
     setE(saved);
-    const text = buildMessage(team, saved);
-    if (navigator.share) {
-      try { await navigator.share({ text }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
-    }
-    if (!(await copyText(text))) setShowText(true);
+    const r = await shareText(msgOf(saved));
+    if (r === 'fail') setShowText(true);
+    if (kind === 'kort' && (r === 'shared' || r === 'copied')) markReminded(saved);
   };
   const copy = async () => {
     const saved = save(false);
     setE(saved);
-    if (!(await copyText(buildMessage(team, saved)))) setShowText(true);
+    if (!(await copyText(msgOf(saved)))) { setShowText(true); return; }
+    if (kind === 'kort') markReminded(saved);
   };
   const agenda = () => { const saved = save(false); setE(saved); shareFile('hockey-' + (saved.opponent || 'wedstrijd').replace(/[^A-Za-z0-9]+/g, '-') + '.ics', buildICS(team, [saved]), 'text/calendar'); };
   // tabbladen (v0.45.0, keuze Raymond): elk tabblad één taak, Opslaan blijft onderaan in beeld
@@ -777,16 +841,19 @@ function ScheduleSheet({ team, matches, entry, onClose, onSaved = null }) {
     </section>`}
 
     ${tab === 'bericht' && html`
-    <div class="col"><label class="label" for="s-note">Eigen mededeling</label>
+    <${Seg} value=${kind} onChange=${setKind} options=${[['vol', 'Volledig'], ['kort', 'Herinnering']]} />
+    ${kind === 'vol'
+      ? html`<div class="col"><label class="label" for="s-note">Eigen mededeling</label>
       <input id="s-note" class="input" value=${e.note || ''} placeholder="Neem een donker shirt mee" onInput=${(ev) => set('note', ev.target.value)} />
-      <span class="small">Komt in het bericht, onder datum en plaats. De rest blijft vanzelf kloppen.</span></div>
-    <div class="msgprev" aria-label="Voorbeeld van het bericht">${wa(buildMessage(team, e))}</div>
+      <span class="small">Komt in het bericht, onder datum en plaats. De rest blijft vanzelf kloppen.</span></div>`
+      : html`<span class="small">Kort bericht voor de dag ervoor: wanneer, waar en wie wat doet.</span>`}
+    <div class="msgprev" aria-label="Voorbeeld van het bericht">${wa(msgOf(e))}</div>
     <div class="row">
       <button type="button" class="btn soft grow" onClick=${share}><${Icon} name="share" size=${18} /> Delen</button>
       <button type="button" class="btn plain grow" onClick=${copy}><${Icon} name="copy" size=${18} /> Kopieer</button>
     </div>
-    <button type="button" class="btn plain block" onClick=${agenda}><${Icon} name="calendar" size=${18} /> In agenda zetten</button>
-    ${showText && html`<textarea class="input" style="height:180px;padding:10px;font-size:14px;font-weight:600" readonly value=${buildMessage(team, e)} onFocus=${(ev) => ev.target.select()}></textarea>
+    ${kind === 'vol' && html`<button type="button" class="btn plain block" onClick=${agenda}><${Icon} name="calendar" size=${18} /> In agenda zetten</button>`}
+    ${showText && html`<textarea class="input" style="height:180px;padding:10px;font-size:14px;font-weight:600" readonly value=${msgOf(e)} onFocus=${(ev) => ev.target.select()}></textarea>
       <span class="small">Kopiëren lukte niet automatisch: houd de tekst vast en kies Kopieer.</span>`}
     <button type="button" class="link bv-open" onClick=${() => setMsgOpen(true)}><${Icon} name="edit" size=${16} /> Standaardbericht aanpassen</button>`}
     </${TabPane}>
